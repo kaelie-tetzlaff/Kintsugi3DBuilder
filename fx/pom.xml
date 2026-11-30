@@ -30,15 +30,21 @@
         <javafx.classifier></javafx.classifier>
     </properties>
     <profiles>
+        <!-- macOS Apple Silicon only: OpenJFX publishes 'mac' = x86_64 natives and
+             'mac-aarch64' = ARM64 natives since JavaFX 17. We support aarch64 only,
+             so no Intel fallback profile is defined; an unmatched OS/architecture
+             yields an empty classifier and fails loudly at dependency resolution
+             rather than silently linking wrong-architecture natives. -->
         <profile>
-            <id>mac</id>
+            <id>mac-aarch64</id>
             <activation>
                 <os>
                     <family>mac</family>
+                    <arch>aarch64</arch>
                 </os>
             </activation>
             <properties>
-                <javafx.classifier>mac</javafx.classifier>
+                <javafx.classifier>mac-aarch64</javafx.classifier>
             </properties>
         </profile>
         <profile>
