@@ -52,12 +52,12 @@
 
 .dialog-pane > .content {
     -fx-font-style: normal;
-    -fx-font-size: 20px;
+    -fx-font-size: 14px;
 }
 
 .dialog-pane:header .header-panel {
     -fx-font-style: normal;
-    -fx-font-size: 28px;
+    -fx-font-size: 18px;
     -fx-padding: 0;
 }
 

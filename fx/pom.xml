@@ -25,6 +25,51 @@
         <version>1.7.0</version>
     </parent>
     <artifactId>fx</artifactId>
+    <properties>
+        <javafx.version>17.0.19</javafx.version>
+        <javafx.classifier></javafx.classifier>
+    </properties>
+    <profiles>
+        <!-- macOS Apple Silicon only: OpenJFX publishes 'mac' = x86_64 natives and
+             'mac-aarch64' = ARM64 natives since JavaFX 17. We support aarch64 only,
+             so no Intel fallback profile is defined; an unmatched OS/architecture
+             yields an empty classifier and fails loudly at dependency resolution
+             rather than silently linking wrong-architecture natives. -->
+        <profile>
+            <id>mac-aarch64</id>
+            <activation>
+                <os>
+                    <family>mac</family>
+                    <arch>aarch64</arch>
+                </os>
+            </activation>
+            <properties>
+                <javafx.classifier>mac-aarch64</javafx.classifier>
+            </properties>
+        </profile>
+        <profile>
+            <id>windows</id>
+            <activation>
+                <os>
+                    <family>windows</family>
+                </os>
+            </activation>
+            <properties>
+                <javafx.classifier>win</javafx.classifier>
+            </properties>
+        </profile>
+        <profile>
+            <id>linux</id>
+            <activation>
+                <os>
+                    <family>linux</family>
+                </os>
+            </activation>
+            <properties>
+                <javafx.classifier>linux</javafx.classifier>
+            </properties>
+        </profile>
+    </profiles>
     <build>
         <plugins>
             <plugin>
@@ -46,6 +91,59 @@
                     </execution>
                 </executions>
             </plugin>
+            <!-- Copy the OpenJFX jars (classifier matched to the current OS profile) to
+                 target/lib/javafx. These jars are consumed by the jlink step below: the
+                 JavaFX modules are linked into the bundled runtime image, which is why
+                 this runs in generate-resources, ahead of the prepare-package jlink. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>3.8.1</version>
+                <executions>
+                    <execution>
+                        <id>copy-javafx</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>copy</goal>
+                        </goals>
+                        <configuration>
+                            <artifactItems>
+                                <item>
+                                    <groupId>org.openjfx</groupId>
+                                    <artifactId>javafx-base</artifactId>
+                                    <version>${javafx.version}</version>
+                                    <classifier>${javafx.classifier}</classifier>
+                                </item>
+                                <item>
+                                    <groupId>org.openjfx</groupId>
+                                    <artifactId>javafx-graphics</artifactId>
+                                    <version>${javafx.version}</version>
+                                    <classifier>${javafx.classifier}</classifier>
+                                </item>
+                                <item>
+                                    <groupId>org.openjfx</groupId>
+                                    <artifactId>javafx-controls</artifactId>
+                                    <version>${javafx.version}</version>
+                                    <classifier>${javafx.classifier}</classifier>
+                                </item>
+                                <item>
+                                    <groupId>org.openjfx</groupId>
+                                    <artifactId>javafx-swing</artifactId>
+                                    <version>${javafx.version}</version>
+                                    <classifier>${javafx.classifier}</classifier>
+                                </item>
+                                <item>
+                                    <groupId>org.openjfx</groupId>
+                                    <artifactId>javafx-fxml</artifactId>
+                                    <version>${javafx.version}</version>
+                                    <classifier>${javafx.classifier}</classifier>
+                                </item>
+                            </artifactItems>
+                            <outputDirectory>${maven.multiModuleProjectDirectory}/target/lib/javafx</outputDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
         </plugins>
     </build>
     <dependencies>
@@ -54,102 +152,15 @@
             <artifactId>builder</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- Something like this might work if we want to try to build for both PC and Mac on the same platform? -->
-        <!--        <dependency>-->
-        <!--            <groupId>org.openjfx</groupId>-->
-        <!--            <artifactId>javafx-base</artifactId>-->
-        <!--            <version>17.0.2</version>-->
-        <!--        </dependency>-->
-        <!--        <dependency>-->
-        <!--            <groupId>org.openjfx</groupId>-->
-        <!--            <artifactId>javafx-controls</artifactId>-->
-        <!--            <version>17.0.2</version>-->
-        <!--        </dependency>-->
-        <!--        <dependency>-->
-        <!--            <groupId>org.openjfx</groupId>-->
-        <!--            <artifactId>javafx-fxml</artifactId>-->
-        <!--            <version>17.0.2</version>-->
-        <!--        </dependency>-->
-        <!--        <dependency>-->
-        <!--            <groupId>org.openjfx</groupId>-->
-        <!--            <artifactId>javafx-graphics</artifactId>-->
-        <!--            <version>17.0.2</version>-->
-        <!--        </dependency>-->
-        <!--        <dependency>-->
-        <!--            <groupId>org.openjfx</groupId>-->
-        <!--            <artifactId>javafx-swing</artifactId>-->
-        <!--            <version>17.0.2</version>-->
-        <!--        </dependency>-->
-        <!--        <dependency>-->
-        <!--            <groupId>org.openjfx</groupId>-->
-        <!--            <artifactId>javafx-base</artifactId>-->
-        <!--            <version>17.0.2</version>-->
-        <!--            <classifier>win</classifier>-->
-        <!--        </dependency>-->
-        <!--        <dependency>-->
-        <!--            <groupId>org.openjfx</groupId>-->
-        <!--            <artifactId>javafx-controls</artifactId>-->
-        <!--            <version>17.0.2</version>-->
-        <!--            <classifier>win</classifier>-->
-        <!--        </dependency>-->
-        <!--        <dependency>-->
-        <!--            <groupId>org.openjfx</groupId>-->
-        <!--            <artifactId>javafx-fxml</artifactId>-->
-        <!--            <version>17.0.2</version>-->
-        <!--            <classifier>win</classifier>-->
-        <!--        </dependency>-->
-        <!--        <dependency>-->
-        <!--            <groupId>org.openjfx</groupId>-->
-        <!--            <artifactId>javafx-graphics</artifactId>-->
-        <!--            <version>17.0.2</version>-->
-        <!--            <classifier>win</classifier>-->
-        <!--        </dependency>-->
-        <!--        <dependency>-->
-        <!--            <groupId>org.openjfx</groupId>-->
-        <!--            <artifactId>javafx-swing</artifactId>-->
-        <!--            <version>17.0.2</version>-->
-        <!--            <classifier>win</classifier>-->
-        <!--        </dependency>-->
-        <!--        <dependency>-->
-        <!--            <groupId>org.openjfx</groupId>-->
-        <!--            <artifactId>javafx-base</artifactId>-->
-        <!--            <version>17.0.2</version>-->
-        <!--            <classifier>mac</classifier>-->
-        <!--        </dependency>-->
-        <!--        <dependency>-->
-        <!--            <groupId>org.openjfx</groupId>-->
-        <!--            <artifactId>javafx-controls</artifactId>-->
-        <!--            <version>17.0.2</version>-->
-        <!--            <classifier>mac</classifier>-->
-        <!--        </dependency>-->
-        <!--        <dependency>-->
-        <!--            <groupId>org.openjfx</groupId>-->
-        <!--            <artifactId>javafx-fxml</artifactId>-->
-        <!--            <version>17.0.2</version>-->
-        <!--            <classifier>mac</classifier>-->
-        <!--        </dependency>-->
-        <!--        <dependency>-->
-        <!--            <groupId>org.openjfx</groupId>-->
-        <!--            <artifactId>javafx-graphics</artifactId>-->
-        <!--            <version>17.0.2</version>-->
-        <!--            <classifier>mac</classifier>-->
-        <!--        </dependency>-->
-        <!--        <dependency>-->
-        <!--            <groupId>org.openjfx</groupId>-->
-        <!--            <artifactId>javafx-swing</artifactId>-->
-        <!--            <version>17.0.2</version>-->
-        <!--            <classifier>mac</classifier>-->
-        <!--        </dependency>-->
-
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-fxml</artifactId>
-            <version>17.0.19</version>
+            <version>${javafx.version}</version>
         </dependency>
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-swing</artifactId>
-            <version>17.0.19</version>
+            <version>${javafx.version}</version>
         </dependency>
     </dependencies>
 </project>
