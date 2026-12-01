@@ -25,6 +25,7 @@ import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
+import javafx.scene.control.Label;
 import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.state.CacheModelBase;
 import kintsugi3d.builder.state.settings.GeneralSettingsModel;
@@ -184,11 +185,7 @@ public class ObservableCacheModel extends CacheModelBase
     {
         Map<File, Consumer<File[]>> deleteMethods = getDeleteMethods();
 
-        Dialog<ButtonType> confirm = StaticUtilities.createConfirmDialog();
-        confirm.setTitle("Clear Cache");
-        confirm.setHeaderText("Confirm cache clear?");
-        confirm.setContentText(String.format("This will permanently remove all files in %s, including the ones for your current project, and cannot be undone.  Are you sure?",
-            String.join(" and ", deleteMethods.keySet().stream().map(File::toString).toArray(String[]::new))));
+        Dialog<ButtonType> confirm = createConfirmDialog(deleteMethods, "Clear Cache", "Confirm cache clear?", "All files will be permamently removed from:");
 
         confirm.showAndWait().ifPresent(response ->
         {
@@ -213,12 +210,7 @@ public class ObservableCacheModel extends CacheModelBase
     {
         Map<File, Consumer<File[]>> deleteMethods = getDeleteMethods();
 
-        Dialog<ButtonType> confirm = StaticUtilities.createConfirmDialog();
-        confirm.setTitle("Clear Old Cache Files");
-        confirm.setHeaderText("Confirm cache clean up?");
-
-        confirm.setContentText(String.format("This will permanently remove files in %s, and cannot be undone.  Are you sure?",
-            String.join(" and ", deleteMethods.keySet().stream().map(File::toString).toArray(String[]::new))));
+        Dialog<ButtonType> confirm = createConfirmDialog(deleteMethods, "Clear Old Cache Files", "Confirm cache clean up?", "Files will be permanently removed from:");
 
         confirm.showAndWait().ifPresent(response ->
         {
@@ -227,6 +219,24 @@ public class ObservableCacheModel extends CacheModelBase
                 requestCleanUpBothCaches(deleteMethods);
             }
         });
+    }
+
+    private static @NotNull Dialog<ButtonType> createConfirmDialog(Map<File, Consumer<File[]>> deleteMethods, String title, String header, String description)
+    {
+        Dialog<ButtonType> confirm = StaticUtilities.createConfirmDialog();
+        confirm.setTitle(title);
+        confirm.setHeaderText(header);
+        confirm.setResizable(true); // Since we don't know how long the cache directories will actually be; could be quite long and overflow the window.
+
+        // Manually create a label to set preferred height.
+        Label content = new Label(String.format(String.format("This cannot be undone.  Are you sure?\n%s\n\n%%s", description),
+            String.join("\n", deleteMethods.keySet().stream().map(File::toString).toArray(String[]::new))));
+        content.getStyleClass().add("content"); // Use standard dialog content style.
+        content.setPrefHeight(160);
+        content.setWrapText(true);
+        confirm.getDialogPane().setContent(content);
+
+        return confirm;
     }
 
     /**

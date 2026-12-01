@@ -141,6 +141,12 @@ public class WelcomeWindowController
                 prompt.setContentText(String.format("The cache for Kintsugi 3D Builder contains older files that can be removed to free up disk space. Currently, the total size of the cache is %.2fGB. Would you like to clean up the cache by removing older files?",
                     promptCacheSize));
 
+                Button cancelButton = (Button) prompt.getDialogPane().lookupButton(ButtonType.CANCEL);
+                cancelButton.setText("No");
+
+                Button okButton = (Button) prompt.getDialogPane().lookupButton(ButtonType.OK);
+                okButton.setText("Yes");
+
                 prompt.showAndWait().ifPresent(response ->
                 {
                     if (response.equals(ButtonType.OK))
