@@ -141,7 +141,7 @@ public class ObservableCacheModel extends CacheModelBase
     }
 
     @Override
-    protected final void addCacheSizeChangeCallback(@Nullable DoubleConsumer cacheSizeChangeCallback)
+    protected final void addCacheSizeChangeCallback(@NotNull DoubleConsumer cacheSizeChangeCallback)
     {
         // Add one-shot listener with the specified callback before checking whether calculation is in progress.
         // Because cacheSize should only be modified in one place (within a Platform.runLater fired by the worker thread),
@@ -156,16 +156,13 @@ public class ObservableCacheModel extends CacheModelBase
                 cacheSizeGB.removeListener(this); // Remove first in case the callback throws an exception.
                 pendingCacheSizeCallbacks.remove(this);
 
-                if (cacheSizeChangeCallback != null)
+                try
                 {
-                    try
-                    {
-                        cacheSizeChangeCallback.accept(newValue.doubleValue());
-                    }
-                    catch (RuntimeException e)
-                    {
-                        LOG.error("Exception thrown by cache size callback", e);
-                    }
+                    cacheSizeChangeCallback.accept(newValue.doubleValue());
+                }
+                catch (RuntimeException e)
+                {
+                    LOG.error("Exception thrown by cache size callback", e);
                 }
             }
         };
@@ -252,48 +249,35 @@ public class ObservableCacheModel extends CacheModelBase
     public final void requestPromptForCacheCleanup(
         @NotNull Consumer<Double> promptWithCacheSizeGB, @NotNull Consumer<Double> noCleanupNeededWithCacheSizeGB)
     {
-        if (getCacheSizeBytes() < 0)
-        {
-            // Cache size needs to be calculated.
-            requestCacheSizeRefresh(
-                null, // If the cache size wasn't calculated previously, don't prompt now; wait until next startup.
-//                newCacheSize -> checkforCleanupPrompts(newCacheSize, promptWithCacheSizeGB, noCleanupNeededWithCacheSizeGB),
-                null);
-        }
-        else
+        if (getCacheSizeBytes() >= 0)
         {
             // Cache size is already calculated, just show the prompt.
-            checkforCleanupPrompts(getCacheSizeGB(), promptWithCacheSizeGB, noCleanupNeededWithCacheSizeGB);
-        }
-    }
+            double newCacheSizeGB = getCacheSizeGB();
+            GeneralSettingsModel settingsModel = Global.state().getSettingsModel();
+            if (settingsModel.getBoolean("sizePromptEnabled"))
+            {
+                if (newCacheSizeGB > settingsModel.getFloat("cacheSizeLimit"))
+                {
+                    promptWithCacheSizeGB.accept(newCacheSizeGB);
+                }
+            }
+            if (settingsModel.getBoolean("recentPromptEnabled"))
+            {
+                if (getNumCachedProjects() > settingsModel.getInt("recentProjectLimit"))
+                {
+                    promptWithCacheSizeGB.accept(newCacheSizeGB);
+                }
+            }
+            if (settingsModel.getBoolean("fileAgePromptEnabled"))
+            {
+                if (checkOldFilesExist())
+                {
+                    promptWithCacheSizeGB.accept(newCacheSizeGB);
+                }
+            }
 
-    private static void checkforCleanupPrompts(double newCacheSizeGB, @NotNull Consumer<Double> promptWithCacheSizeGB,
-                                               @NotNull Consumer<Double> noCleanupNeededWithCacheSizeGB)
-    {
-        GeneralSettingsModel settingsModel = Global.state().getSettingsModel();
-        if (settingsModel.getBoolean("sizePromptEnabled"))
-        {
-            if (newCacheSizeGB > settingsModel.getFloat("cacheSizeLimit"))
-            {
-                promptWithCacheSizeGB.accept(newCacheSizeGB);
-            }
+            // If the cache does not need to be cleaned up, then fire the "no cleanup needed" callback.
+            noCleanupNeededWithCacheSizeGB.accept(newCacheSizeGB);
         }
-        if (settingsModel.getBoolean("recentPromptEnabled"))
-        {
-            if (getNumCachedProjects() > settingsModel.getInt("recentProjectLimit"))
-            {
-                promptWithCacheSizeGB.accept(newCacheSizeGB);
-            }
-        }
-        if (settingsModel.getBoolean("fileAgePromptEnabled"))
-        {
-            if (checkOldFilesExist())
-            {
-                promptWithCacheSizeGB.accept(newCacheSizeGB);
-            }
-        }
-
-        // If the cache does not need to be cleaned up, then fire the "no cleanup needed" callback.
-        noCleanupNeededWithCacheSizeGB.accept(newCacheSizeGB);
     }
 }

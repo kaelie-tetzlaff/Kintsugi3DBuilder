@@ -15,6 +15,7 @@
 
 package kintsugi3d.builder.resources.project;
 
+import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.viewset.ReadonlyViewSet;
 import kintsugi3d.builder.core.viewset.View;
 import kintsugi3d.builder.core.viewset.ViewSet;
@@ -49,7 +50,10 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.text.MessageFormat;
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Date;
+import java.util.Objects;
 import java.util.concurrent.ForkJoinPool;
 
 /**
@@ -522,6 +526,10 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
                 });
             }
         });
+
+        // Request that the cache size be updated now that we've added to it.
+        // This should affect whether a cleanup prompt is displayed next time Kintsugi opens.
+        Global.state().getCacheModel().requestCacheSizeRefresh();
     }
 
     private double getMinDepthForView(@NotNull View view) throws IOException

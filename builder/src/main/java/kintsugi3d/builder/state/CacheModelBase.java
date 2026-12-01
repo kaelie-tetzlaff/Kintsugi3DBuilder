@@ -64,9 +64,27 @@ public abstract class CacheModelBase implements CacheModel
         cacheCleanupInProgress = new AtomicBoolean(false);
         cacheSizeCalcThreadLock = new Object();
         cacheSizeCalcThread = null;
+    }
 
-        // Note: individual project sizes aren't saved and will need to be rebuilt if cache cleanup is requested.
-        updateCacheSize(loadCacheSize(), Map.of());
+    /**
+     * Load cache size from file, replacing any current computed cache size and individual project cache sizes.
+     * If load fails, cache size calculation will be requested for the next time the application launches.
+     * @param callback Only runs if a real cache size was loaded successfully.
+     */
+    public final void initCacheSizeFromFile(Runnable callback)
+    {
+        // Must be called after object construction to avoid race conditions with subclass constructors.
+        long loadedCacheSize = loadCacheSize();
+        if (loadedCacheSize >= 0) // no-op if cache size was not loaded; don't trigger callback.
+        {
+            // Note: individual project sizes aren't saved and will need to be rebuilt if cache cleanup is requested.
+            updateCacheSize(loadedCacheSize, Map.of(), callback);
+        }
+        else
+        {
+            // Request cache size calculation for next time.
+            requestCacheSizeRefresh();
+        }
     }
 
     /**
@@ -77,7 +95,6 @@ public abstract class CacheModelBase implements CacheModel
      */
     protected abstract void updateCacheSize(long newCacheSize, Map<String, Long> newProjectSizes, @Nullable Runnable onCompleteCallback);
 
-
     protected final void updateCacheSize(long newCacheSize, Map<String, Long> newProjectSizes)
     {
         updateCacheSize(newCacheSize, newProjectSizes, null);
@@ -85,7 +102,7 @@ public abstract class CacheModelBase implements CacheModel
 
     protected abstract void setCacheSizeCalcInProgress(boolean cacheSizeCalcInProgress);
 
-    protected abstract void addCacheSizeChangeCallback(@Nullable DoubleConsumer cacheSizeChangeCallback);
+    protected abstract void addCacheSizeChangeCallback(@NotNull DoubleConsumer cacheSizeChangeCallback);
 
     protected abstract void removeAllCacheSizeChangeCallbacks();
 
@@ -698,7 +715,10 @@ public abstract class CacheModelBase implements CacheModel
     {
         synchronized (cacheSizeCalcThreadLock)
         {
-            addCacheSizeChangeCallback(cacheSizeChangeCallback);
+            if (cacheSizeChangeCallback != null)
+            {
+                addCacheSizeChangeCallback(cacheSizeChangeCallback);
+            }
 
             if (cacheSizeCalcThread == null) // only want one thread running at a time.
             {

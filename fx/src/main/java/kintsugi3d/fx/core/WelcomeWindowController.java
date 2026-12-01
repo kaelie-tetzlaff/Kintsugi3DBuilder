@@ -38,6 +38,7 @@ import kintsugi3d.builder.core.viewset.ViewSet;
 import kintsugi3d.builder.io.RecentProjects;
 import kintsugi3d.builder.io.ViewSetReaderFromVSET;
 import kintsugi3d.fx.experience.SystemSettings;
+import kintsugi3d.fx.internal.ObservableCacheModel;
 import kintsugi3d.fx.util.StaticUtilities;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
@@ -130,34 +131,45 @@ public class WelcomeWindowController
 
         LOG.info("Checking for cache cleanup...");
 
-        // Prompt user to clear cache if conditions are met
-        state.getCacheModel().requestPromptForCacheCleanup(
-            promptCacheSize ->
+        ObservableCacheModel cacheModel = state.getCacheModel();
+
+        // Load cache size from file to avoid waiting for prompt.
+        // If no cache size was stored in file, it shouldn't prompt until next time.
+        cacheModel.initCacheSizeFromFile(() ->
+            cacheModel.requestPromptForCacheCleanup(
+                promptCacheSize -> cacheCleanupPrompt(promptCacheSize, cacheModel),
+                promptCacheSize -> LOG.info("No cache cleanup needed (Size: {}GB)", promptCacheSize)));
+    }
+
+    /**
+     * Prompt user to clear cache if conditions are met
+     * @param promptCacheSize
+     * @param cacheModel
+     */
+    private static void cacheCleanupPrompt(Double promptCacheSize, ObservableCacheModel cacheModel)
+    {
+        LOG.info("Cache size: {}GB", promptCacheSize);
+
+        ButtonType settings = new ButtonType("Settings...");
+        Dialog<ButtonType> prompt = StaticUtilities.createConfirmDialog(
+            String.format("The cache for Kintsugi 3D Builder contains older files that can be removed to free up disk space. Currently, the total size of the cache is %.2fGB. Would you like to clean up the cache by removing older files?",
+                promptCacheSize),
+            ButtonType.NO, ButtonType.YES, settings);
+        prompt.setTitle("Clean Cache?");
+        prompt.setHeaderText("Clean up old cache files?");
+
+        prompt.showAndWait().ifPresent(response ->
+        {
+            if (response.equals(ButtonType.YES))
             {
-                LOG.info("Cache size: {}GB", promptCacheSize);
-
-                ButtonType settings = new ButtonType("Settings...");
-                Dialog<ButtonType> prompt = StaticUtilities.createConfirmDialog(
-                    String.format("The cache for Kintsugi 3D Builder contains older files that can be removed to free up disk space. Currently, the total size of the cache is %.2fGB. Would you like to clean up the cache by removing older files?",
-                        promptCacheSize),
-                    ButtonType.NO, ButtonType.YES, settings);
-                prompt.setTitle("Clean Cache?");
-                prompt.setHeaderText("Clean up old cache files?");
-
-                prompt.showAndWait().ifPresent(response ->
-                {
-                    if (response.equals(ButtonType.YES))
-                    {
-                        state.getCacheModel().checkForCleanUpCachePrompt();
-                    }
-                    else if (response.equals(settings))
-                    {
-                        SystemSettings systemSettings = ExperienceManager.getInstance().getExperience(ExperienceManager.SYSTEM_SETTINGS, SystemSettings.class);
-                        Objects.requireNonNull(systemSettings, "Could not open system settings.").tryOpen(SystemSettings.CACHE);
-                    }
-                });
-            },
-            promptCacheSize -> LOG.info("No cache cleanup needed (Size: {}GB)", promptCacheSize));
+                cacheModel.checkForCleanUpCachePrompt();
+            }
+            else if (response.equals(settings))
+            {
+                SystemSettings systemSettings = ExperienceManager.getInstance().getExperience(ExperienceManager.SYSTEM_SETTINGS, SystemSettings.class);
+                Objects.requireNonNull(systemSettings, "Could not open system settings.").tryOpen(SystemSettings.CACHE);
+            }
+        });
     }
 
     private static void handleMenuItemSelection(@NotNull MenuItem item)

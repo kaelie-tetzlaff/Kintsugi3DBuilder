@@ -110,14 +110,11 @@ public class TestingCacheModel extends CacheModelBase
     }
 
     @Override
-    protected final void addCacheSizeChangeCallback(@Nullable DoubleConsumer cacheSizeChangeCallback)
+    protected final void addCacheSizeChangeCallback(@NotNull DoubleConsumer cacheSizeChangeCallback)
     {
-        if (cacheSizeChangeCallback != null)
+        synchronized (cacheSizeChangedCallbacks)
         {
-            synchronized (cacheSizeChangedCallbacks)
-            {
-                cacheSizeChangedCallbacks.add(cacheSizeChangeCallback);
-            }
+            cacheSizeChangedCallbacks.add(cacheSizeChangeCallback);
         }
     }
 
