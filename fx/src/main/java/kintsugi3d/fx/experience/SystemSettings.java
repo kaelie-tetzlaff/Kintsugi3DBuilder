@@ -17,11 +17,22 @@ package kintsugi3d.fx.experience;
 
 import kintsugi3d.fx.controllers.modals.systemsettings.SystemSettingsController;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.Objects;
 
 public class SystemSettings extends ExperienceBase
 {
+    public static final String CACHE = "Cache Settings";
+    public static final String LIGHTING = "Lighting Settings";
+    public static final String PHOTO_PROJECTION = "Photo Projection Settings";
+    public static final String SYSTEM_MEMORY = "System Memory Settings";
+    public static final String VISUAL = "Visual Settings";
+    public static final String EXTERNAL_APPLICATION = "External Application Settings";
+
+    private @Nullable SystemSettingsController controller;
+
     @Override
     public final @NotNull String getName()
     {
@@ -31,7 +42,14 @@ public class SystemSettings extends ExperienceBase
     @Override
     protected final void open() throws IOException
     {
-        SystemSettingsController controller = openModal("/fxml/modals/systemsettings/SystemSettings.fxml");
+        @NotNull SystemSettingsController newController = openModal("/fxml/modals/systemsettings/SystemSettings.fxml");
+        controller = newController;
         controller.initializeSettingsPages(getParentWindow(), getState());
+    }
+
+    public final void tryOpen(String pageName)
+    {
+        tryOpen();
+        Objects.requireNonNull(controller, "Settings modal has not been initialized.").selectPage(pageName);
     }
 }

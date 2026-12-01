@@ -37,6 +37,7 @@ import kintsugi3d.builder.core.viewset.View;
 import kintsugi3d.builder.core.viewset.ViewSet;
 import kintsugi3d.builder.io.RecentProjects;
 import kintsugi3d.builder.io.ViewSetReaderFromVSET;
+import kintsugi3d.fx.experience.SystemSettings;
 import kintsugi3d.fx.util.StaticUtilities;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
@@ -135,23 +136,24 @@ public class WelcomeWindowController
             {
                 LOG.info("Cache size: {}GB", promptCacheSize);
 
-                Dialog<ButtonType> prompt = StaticUtilities.createConfirmDialog();
+                ButtonType settings = new ButtonType("Settings...");
+                Dialog<ButtonType> prompt = StaticUtilities.createConfirmDialog(
+                    String.format("The cache for Kintsugi 3D Builder contains older files that can be removed to free up disk space. Currently, the total size of the cache is %.2fGB. Would you like to clean up the cache by removing older files?",
+                        promptCacheSize),
+                    ButtonType.NO, ButtonType.YES, settings);
                 prompt.setTitle("Clean Cache?");
                 prompt.setHeaderText("Clean up old cache files?");
-                prompt.setContentText(String.format("The cache for Kintsugi 3D Builder contains older files that can be removed to free up disk space. Currently, the total size of the cache is %.2fGB. Would you like to clean up the cache by removing older files?",
-                    promptCacheSize));
-
-                Button cancelButton = (Button) prompt.getDialogPane().lookupButton(ButtonType.CANCEL);
-                cancelButton.setText("No");
-
-                Button okButton = (Button) prompt.getDialogPane().lookupButton(ButtonType.OK);
-                okButton.setText("Yes");
 
                 prompt.showAndWait().ifPresent(response ->
                 {
-                    if (response.equals(ButtonType.OK))
+                    if (response.equals(ButtonType.YES))
                     {
                         state.getCacheModel().checkForCleanUpCachePrompt();
+                    }
+                    else if (response.equals(settings))
+                    {
+                        SystemSettings systemSettings = ExperienceManager.getInstance().getExperience(ExperienceManager.SYSTEM_SETTINGS, SystemSettings.class);
+                        Objects.requireNonNull(systemSettings, "Could not open system settings.").tryOpen(SystemSettings.CACHE);
                     }
                 });
             },
