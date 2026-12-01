@@ -29,6 +29,7 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.NotDirectoryException;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -63,6 +64,9 @@ public abstract class CacheModelBase implements CacheModel
         cacheCleanupInProgress = new AtomicBoolean(false);
         cacheSizeCalcThreadLock = new Object();
         cacheSizeCalcThread = null;
+
+        // Note: individual project sizes aren't saved and will need to be rebuilt if cache cleanup is requested.
+        updateCacheSize(loadCacheSize(), Map.of());
     }
 
     /**
@@ -72,6 +76,12 @@ public abstract class CacheModelBase implements CacheModel
      * @param onCompleteCallback Called after the cache sizes have been fully posted.  May run on a separate thread (i.e. the JavaFX thread).
      */
     protected abstract void updateCacheSize(long newCacheSize, Map<String, Long> newProjectSizes, @Nullable Runnable onCompleteCallback);
+
+
+    protected final void updateCacheSize(long newCacheSize, Map<String, Long> newProjectSizes)
+    {
+        updateCacheSize(newCacheSize, newProjectSizes, null);
+    }
 
     protected abstract void setCacheSizeCalcInProgress(boolean cacheSizeCalcInProgress);
 
@@ -519,47 +529,58 @@ public abstract class CacheModelBase implements CacheModel
             prevProjectSizes = getProjectSizes();
         }
 
-        long freedSpace = 0;
-        int oldestProjectIndex = retainedProjectIDs.size() - 1;
-
-        while (oldestProjectIndex >= 0 &&
-            (prevCacheSize - freedSpace) * BYTES_TO_GB > Global.state().getSettingsModel().getDouble("cacheSizeLimit"))
+        if (prevCacheSize > 0 && prevProjectSizes.isEmpty())
         {
-            String oldestProjectID = retainedProjectIDs.get(oldestProjectIndex);
-            Long projectSize = prevProjectSizes.get(oldestProjectID);
+            LOG.info("Missing project cache sizes (total cache size is {} bytes); rebuilding project cache sizes.", prevCacheSize);
 
-            if (projectSize != null)
-            {
-                freedSpace += projectSize;
-                retainedProjectIDs.remove(oldestProjectIndex);
-            }
-            // If projectSizes doesn't contain the key, that probably means that a new project cache was generated
-            // concurrently that isn't in the map that we had when the cache sizes were calculated.
-            // Just skip it for now as it has no impact on our current disk space calculation.
-
-            // Regardless of which case, we always want to move to the next index.
-            oldestProjectIndex--;
+            // Missing individual project cache sizes (i.e. total cache size loaded from file on startup);
+            // rebuild project cache sizes and try again.
+            requestCacheSizeRefresh(null, this::cleanUpBySizeLimit);
         }
-
-        // Convert to hash table for more efficient lookup.
-        Collection<String> retainedProjectIDSet = new HashSet<>(retainedProjectIDs);
-
-        Collection<File> cacheDirsToClean = cleanableCacheProjects.entrySet().stream()
-            // Skip any projects that were designated for retention.
-            .filter(entry -> !retainedProjectIDSet.contains(entry.getKey()))
-            .filter(entry ->
-                // Skip the current project
-                !Objects.equals(Global.io().getLoadedViewSet().getUUID().toString(), entry.getKey()))
-            // Flatten to a stream of individual cache directories (for a specific project and a specific cache type)
-            .flatMap(entry -> entry.getValue().stream())
-            .collect(Collectors.toList());
-
-        for (var deleteMethod : getDeleteMethods().entrySet())
+        else
         {
-            // Clean up just the directories that are under the specific cache type (i.e. fit, preview)
-            deleteMethod.getValue().accept(cacheDirsToClean.stream()
-                .filter(cacheDir -> Objects.equals(deleteMethod.getKey(), cacheDir.getParentFile()))
-                .toArray(File[]::new));
+            long freedSpace = 0;
+            int oldestProjectIndex = retainedProjectIDs.size() - 1;
+
+            while (oldestProjectIndex >= 0 &&
+                (prevCacheSize - freedSpace) * BYTES_TO_GB > Global.state().getSettingsModel().getDouble("cacheSizeLimit"))
+            {
+                String oldestProjectID = retainedProjectIDs.get(oldestProjectIndex);
+                Long projectSize = prevProjectSizes.get(oldestProjectID);
+
+                if (projectSize != null)
+                {
+                    freedSpace += projectSize;
+                    retainedProjectIDs.remove(oldestProjectIndex);
+                }
+                // If projectSizes doesn't contain the key, that probably means that a new project cache was generated
+                // concurrently that isn't in the map that we had when the cache sizes were calculated.
+                // Just skip it for now as it has no impact on our current disk space calculation.
+
+                // Regardless of which case, we always want to move to the next index.
+                oldestProjectIndex--;
+            }
+
+            // Convert to hash table for more efficient lookup.
+            Collection<String> retainedProjectIDSet = new HashSet<>(retainedProjectIDs);
+
+            Collection<File> cacheDirsToClean = cleanableCacheProjects.entrySet().stream()
+                // Skip any projects that were designated for retention.
+                .filter(entry -> !retainedProjectIDSet.contains(entry.getKey()))
+                .filter(entry ->
+                    // Skip the current project
+                    !Objects.equals(Global.io().getLoadedViewSet().getUUID().toString(), entry.getKey()))
+                // Flatten to a stream of individual cache directories (for a specific project and a specific cache type)
+                .flatMap(entry -> entry.getValue().stream())
+                .collect(Collectors.toList());
+
+            for (var deleteMethod : getDeleteMethods().entrySet())
+            {
+                // Clean up just the directories that are under the specific cache type (i.e. fit, preview)
+                deleteMethod.getValue().accept(cacheDirsToClean.stream()
+                    .filter(cacheDir -> Objects.equals(deleteMethod.getKey(), cacheDir.getParentFile()))
+                    .toArray(File[]::new));
+            }
         }
     }
 
@@ -691,7 +712,9 @@ public abstract class CacheModelBase implements CacheModel
                         // Refresh the cache size.  This takes a while.
                         long newCacheSize = calcCacheSize(newProjectSizes);
 
-                        // This will trigger the listener created above.
+                        saveCacheSize(newCacheSize);
+
+                        // Implementation-provided cache size mutator
                         updateCacheSize(newCacheSize, newProjectSizes, onCompleteCallback);
                     }
                     catch (RuntimeException e)
@@ -721,6 +744,38 @@ public abstract class CacheModelBase implements CacheModel
             }
 
             // If cache size calc thread is already running, then it should eventually trigger the listener registered above.
+        }
+    }
+
+    private static void saveCacheSize(long newCacheSize)
+    {
+        File cacheSizeFile = new File(ApplicationFolders.getUserCacheDirectory().toFile(), "cache-size.txt");
+        try
+        {
+            Files.writeString(cacheSizeFile.toPath(), Long.toString(newCacheSize));
+        }
+        catch (IOException e)
+        {
+            LOG.error("Failed to save cache size: {}", cacheSizeFile, e);
+        }
+    }
+
+    protected static long loadCacheSize()
+    {
+        File cacheSizeFile = new File(ApplicationFolders.getUserCacheDirectory().toFile(), "cache-size.txt");
+        try
+        {
+            long cacheSize = Long.parseLong(Files.readString(cacheSizeFile.toPath()));
+            return cacheSize >= 0 ? cacheSize : -1;
+        }
+        catch (NoSuchFileException e)
+        {
+            return -1;
+        }
+        catch (IOException | NumberFormatException e)
+        {
+            LOG.error("Failed to load cache size: {}", cacheSizeFile, e);
+            return -1;
         }
     }
 

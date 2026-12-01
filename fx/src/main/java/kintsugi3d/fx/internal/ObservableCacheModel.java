@@ -255,8 +255,9 @@ public class ObservableCacheModel extends CacheModelBase
         if (getCacheSizeBytes() < 0)
         {
             // Cache size needs to be calculated.
-            requestCacheSizeRefresh(newCacheSize ->
-                checkforCleanupPrompts(newCacheSize, promptWithCacheSizeGB, noCleanupNeededWithCacheSizeGB),
+            requestCacheSizeRefresh(
+                null, // If the cache size wasn't calculated previously, don't prompt now; wait until next startup.
+//                newCacheSize -> checkforCleanupPrompts(newCacheSize, promptWithCacheSizeGB, noCleanupNeededWithCacheSizeGB),
                 null);
         }
         else
