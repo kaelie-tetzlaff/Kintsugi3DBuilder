@@ -33,7 +33,7 @@ jobs:
             artifact: '*macos.dmg'
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ github.sha }}
           lfs: true
@@ -108,7 +108,7 @@ jobs:
       - name: Cache compiled OSMesa
         if: runner.os == 'macOS'
         id: osmesa-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: ${{ steps.mesa-prefix.outputs.path }}
           key: ${{ steps.osmesa-key.outputs.key }}
@@ -163,7 +163,7 @@ jobs:
 
       - name: Save OSMesa cache
         if: runner.os == 'macOS' && steps.osmesa-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: ${{ steps.mesa-prefix.outputs.path }}
           key: ${{ steps.osmesa-key.outputs.key }}
@@ -227,7 +227,7 @@ jobs:
           echo "BUILD_DIR=$BUILD_DIR" >> "$GITHUB_OUTPUT"
 
       - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: ${{ matrix.os }}.zip
           path: ${{ steps.build-dir.outputs.BUILD_DIR }}/*.zip
