@@ -100,7 +100,9 @@ public abstract class CacheModelBase implements CacheModel
         else
         {
             // Request cache size calculation for next time.
-            requestCacheSizeRefresh();
+            // We just want something to populate the file,
+            // so we don't need to force a full refresh if there's already a cache size calculation in progress.
+            requestCacheSizeRefresh(false);
         }
     }
 
@@ -167,6 +169,8 @@ public abstract class CacheModelBase implements CacheModel
                             cacheCleanupInProgress.set(false);
                         }
 
+                        // Refresh the cache size again to display the final reduced size (should be zero in theory).
+                        // Force a refresh if a cache size calculation is in progress to make sure that it doesn't get stuck on stale data.
                         requestCacheSizeRefresh();
                     }
                 }
@@ -462,6 +466,7 @@ public abstract class CacheModelBase implements CacheModel
                                 cleanUpBySizeLimit();
 
                                 // Refresh the cache size again to display the final reduced size.
+                                // Force a refresh if a cache size calculation is in progress to make sure that it doesn't get stuck on stale data.
                                 requestCacheSizeRefresh();
                             }
                         }
@@ -569,7 +574,7 @@ public abstract class CacheModelBase implements CacheModel
             // Missing individual project cache sizes (i.e. total cache size loaded from file on startup);
             // rebuild project cache sizes and try again.
             // If a concurrent request is already building the cache size info, that's fine; we just need a consistent state to work from.
-            requestCacheSizeRefresh(null, this::cleanUpBySizeLimit);
+            requestCacheSizeRefresh(null, this::cleanUpBySizeLimit, false);
         }
         else
         {
@@ -705,19 +710,16 @@ public abstract class CacheModelBase implements CacheModel
         return length;
     }
 
-    /**
-     * Requests that the cache size be recalculated without any callback.
-     * If a request is already running when this method is invoked, another request will not be started.
-     */
     @Override
     public final void requestCacheSizeRefresh()
     {
-        requestCacheSizeRefresh(null, null);
+        requestCacheSizeRefresh(null, null, true);
     }
 
-    protected final void requestCacheSizeRefresh(@Nullable DoubleConsumer cacheSizeChangeCallback, @Nullable Runnable onCompleteCallback)
+    @Override
+    public final void requestCacheSizeRefresh(boolean forceNewRefresh)
     {
-        requestCacheSizeRefresh(cacheSizeChangeCallback, onCompleteCallback, false);
+        requestCacheSizeRefresh(null, null, forceNewRefresh);
     }
 
     /**
@@ -758,8 +760,11 @@ public abstract class CacheModelBase implements CacheModel
                 {
                     // If another thread is running and we need to force a refresh (i.e. as part of a cache cleanup routine)
                     // then add a callback to wait until the current thread is done and then try again.
+                    // If on the next attempt it's once again blocked by a concurrent thread,
+                    // we can conclude that the start of calculation thread was preceded by this request (due to the synchronized block)
+                    // and thus don't need to try another time.
                     cacheSizeCalcCompleteCallbacks.add(() ->
-                        requestCacheSizeRefresh(cacheSizeChangeCallback, onCompleteCallback, true));
+                        requestCacheSizeRefresh(cacheSizeChangeCallback, onCompleteCallback, false));
                 }
             }
             else

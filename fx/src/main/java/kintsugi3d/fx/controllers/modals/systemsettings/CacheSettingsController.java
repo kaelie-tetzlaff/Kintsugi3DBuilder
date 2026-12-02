@@ -76,7 +76,8 @@ public class CacheSettingsController implements SystemSettingsControllerBase
             .otherwise(new ReadOnlyStringWrapper("Cache Size: (calculating...)")));
 
         // Request a refresh of the cache size without an explicit callback.
-        cacheModel.requestCacheSizeRefresh();
+        // Don't force a new refresh since we don't want to essentially spam an endless queue of refresh requests.
+        cacheModel.requestCacheSizeRefresh(false);
 
         bind(state.getSettingsModel());
     }
