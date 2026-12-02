@@ -63,7 +63,7 @@ public class MasksImportController
 
         toggleGroup.selectedToggleProperty().addListener((observable, oldValue, newValue) ->
         {
-            if (Objects.equals(newValue, useProjectMasksButton))
+            if (Objects.equals(newValue, customMasksDirButton))
             {
                 chooseMasksDir((Stage) rootPane.getScene().getWindow());
             }
