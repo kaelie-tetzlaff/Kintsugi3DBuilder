@@ -117,15 +117,13 @@ public class ObservableCacheModel extends CacheModelBase
     protected final void updateCacheSize(long newCacheSize, @NotNull Map<String, Long> newProjectSizes)
     {
         Platform.runLater(() ->
-        {
             synchronizedCacheSizeCalcComplete(() ->
             {
                 projectSizes = Collections.unmodifiableMap(newProjectSizes);
 
                 // This will trigger any listeners attached to the property.
                 cacheSize.set(newCacheSize);
-            });
-        });
+            }));
     }
 
     @Override

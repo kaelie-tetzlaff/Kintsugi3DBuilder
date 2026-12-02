@@ -59,8 +59,10 @@ public abstract class CacheModelBase implements CacheModel
      */
     private volatile @Nullable Thread cacheSizeCalcThread;
 
-    // Guarded by cacheSizeCalcThreadLock.
-    private List<Runnable> cacheSizeCalcCompleteCallbacks = new ArrayList<>();
+    /**
+     * Guarded by cacheSizeCalcThreadLock.
+     */
+    private @NotNull Collection<Runnable> cacheSizeCalcCompleteCallbacks = new ArrayList<>(1);
 
     protected CacheModelBase()
     {
@@ -713,6 +715,7 @@ public abstract class CacheModelBase implements CacheModel
      *
      * @param cacheSizeChangeCallback Runs only if the cache size changed.
      * @param onCompleteCallback Called after the cache sizes have been fully posted (whether or not they changed).
+     *                           Will also be called on termination of a failed cache size calculation.
      *                           May run on a separate thread (i.e. the JavaFX thread).
      */
     protected final void requestCacheSizeRefresh(@Nullable DoubleConsumer cacheSizeChangeCallback, @Nullable Runnable onCompleteCallback)
@@ -750,7 +753,8 @@ public abstract class CacheModelBase implements CacheModel
                     {
                         LOG.error("Error calculating cache size", e);
 
-                        synchronizedCacheSizeCalcComplete(() -> { }, Thread.currentThread());
+                        Collection<Runnable> currentCompleteCallbacks = finishCacheSizeCalc();
+                        fireCacheSizeCalcCompleteCallbacks(currentCompleteCallbacks);
                     }
                 }, "Cache Size Calculation");
 
@@ -799,26 +803,17 @@ public abstract class CacheModelBase implements CacheModel
      * @param postNewCacheSizes Handles actually posting the new cache size and individual project sizes,
      *                          guaranteed to be invoked from a synchronized context.
      */
-    protected final void synchronizedCacheSizeCalcComplete(@NotNull Runnable postNewCacheSizes)
+    protected final void synchronizedCacheSizeCalcComplete(Runnable postNewCacheSizes)
     {
-        synchronizedCacheSizeCalcComplete(postNewCacheSizes, null);
-    }
-
-    private void synchronizedCacheSizeCalcComplete(Runnable postNewCacheSizes, @Nullable Thread failedCalculation)
-    {
-        // prevent race condition if another call to requestCacheSizeRefresh comes in
-        // while updating and cleaning up listeners.
-        List<Runnable> completeCallbacks = Collections.emptyList();
+        // Dummy initialization so that we can have finishCacheSizeCalc() in the same synchronized block.
+        // Default value should never be needed unless finishCacheSizeCalc throws due to a programming logic error.
+        Collection<Runnable> currentCompleteCallbacks = Collections.emptyList();
         try
         {
+            // prevent race condition if another call to requestCacheSizeRefresh comes in
+            // while updating and cleaning up listeners.
             synchronized (cacheSizeCalcThreadLock)
             {
-                // A synchronous update may have finished the calculation before throwing.
-                if (failedCalculation != null && failedCalculation != cacheSizeCalcThread)
-                {
-                    return;
-                }
-
                 try
                 {
                     // This should trigger any listeners attached to the property.
@@ -826,31 +821,49 @@ public abstract class CacheModelBase implements CacheModel
                 }
                 finally
                 {
-                    // Discard any listeners that didn't fire (i.e. if the value didn't change).
-                    removeAllCacheSizeChangeCallbacks();
-
-                    // Detach this batch before allowing another refresh to start.
-                    completeCallbacks = cacheSizeCalcCompleteCallbacks;
-                    cacheSizeCalcCompleteCallbacks = new ArrayList<>();
-
-                    // Wait until the update is fully processed before allowing another refresh.
-                    cacheSizeCalcThread = null;
-                    setCacheSizeCalcInProgress(false);
+                    currentCompleteCallbacks = finishCacheSizeCalc();
                 }
             }
         }
         finally
         {
-            for (Runnable callback : completeCallbacks)
+            fireCacheSizeCalcCompleteCallbacks(currentCompleteCallbacks);
+        }
+    }
+
+    /**
+     *
+     * @return The complete callbacks to be fired.
+     */
+    private @NotNull Collection<Runnable> finishCacheSizeCalc()
+    {
+        synchronized (cacheSizeCalcThreadLock)
+        {
+            // Discard any listeners that didn't fire (i.e. if the value didn't change).
+            removeAllCacheSizeChangeCallbacks();
+
+            // Detach this batch before allowing another refresh to start.
+            @NotNull Collection<Runnable> completeCallbacks = cacheSizeCalcCompleteCallbacks;
+            cacheSizeCalcCompleteCallbacks = new ArrayList<>(1);
+
+            // Wait until the update is fully processed before allowing another refresh.
+            cacheSizeCalcThread = null;
+            setCacheSizeCalcInProgress(false);
+            return completeCallbacks;
+        }
+    }
+
+    private static void fireCacheSizeCalcCompleteCallbacks(Iterable<Runnable> completeCallbacks)
+    {
+        for (Runnable callback : completeCallbacks)
+        {
+            try
             {
-                try
-                {
-                    callback.run();
-                }
-                catch (RuntimeException e)
-                {
-                    LOG.error("Exception thrown by cache size completion callback", e);
-                }
+                callback.run();
+            }
+            catch (RuntimeException e)
+            {
+                LOG.error("Exception thrown by cache size completion callback", e);
             }
         }
     }
