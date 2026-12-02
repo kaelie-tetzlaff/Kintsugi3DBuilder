@@ -531,8 +531,12 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
         }
         finally
         {
-            // Request that the cache size be updated now that we've added to it.
-            // This should affect whether a cleanup prompt is displayed next time Kintsugi opens.
+            // Request that the cache size be updated in case missing preview images were generated while loading.
+            // This may affect whether a cleanup prompt is displayed next time Kintsugi opens.
+            // This also means that the cache size is typically calculated twice while loading a project
+            // (since we also request cache size refresh after generating preview images, before entering this constructor
+            // in case cancellation or error occurs in between) but this is a reasonable tradeoff for robustness,
+            // especially since the cache size calculation happens in the background and should not interfere with app responsiveness.
             Global.state().getCacheModel().requestCacheSizeRefresh();
         }
     }
@@ -768,21 +772,30 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
             LOG.info("Generating preview and thumbnail images...");
             Date timestamp = new Date();
 
-            PreviewImageGenerator previewImageGenerator = PreviewImageGenerator.start(viewSet, progressMonitor);
-
-            if (MULTITHREAD_PREVIEW_IMAGE_GENERATION && maxLoadingThreads > 1)
+            try
             {
-                LOG.info("Using {} threads...", maxLoadingThreads);
-                generateAllPreviewImagesMultithread(previewImageGenerator, maxLoadingThreads);
+                PreviewImageGenerator previewImageGenerator = PreviewImageGenerator.start(viewSet, progressMonitor);
+
+                if (MULTITHREAD_PREVIEW_IMAGE_GENERATION && maxLoadingThreads > 1)
+                {
+                    LOG.info("Using {} threads...", maxLoadingThreads);
+                    generateAllPreviewImagesMultithread(previewImageGenerator, maxLoadingThreads);
+                }
+                else // sequential mode
+                {
+                    generateAllPreviewImagesSequential(previewImageGenerator);
+                }
+
+                previewImageGenerator.waitAndFinish();
+
+                LOG.info("Undistorted preview images generated in {} milliseconds.", new Date().getTime() - timestamp.getTime());
             }
-            else // sequential mode
+            finally
             {
-                generateAllPreviewImagesSequential(previewImageGenerator);
+                // Request that the cache size be updated now that we've added to it.
+                // This should affect whether a cleanup prompt is displayed next time Kintsugi opens.
+                Global.state().getCacheModel().requestCacheSizeRefresh();
             }
-
-            previewImageGenerator.waitAndFinish();
-
-            LOG.info("Undistorted preview images generated in {} milliseconds.", new Date().getTime() - timestamp.getTime());
         }
     }
 
