@@ -21,7 +21,6 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.control.Alert.AlertType;
-import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
@@ -51,7 +50,6 @@ public class CacheSettingsController implements SystemSettingsControllerBase
     @FXML private Label previewImageCacheLabel;
     @FXML private Label specularFitCacheLabel;
     @FXML private Label cacheSizeLabel;
-    @FXML private Button cleanCacheButton;
 
     private ObservableCacheModel cacheModel;
 
