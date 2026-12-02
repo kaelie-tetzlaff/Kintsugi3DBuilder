@@ -351,185 +351,190 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
                 (loadOptions != null) ? loadOptions.getTextureLoadOptions() : new TextureLoadOptions()),
             true);
 
-        // getViews makes a copy; save it here since we'll need it a couple times.
-        // Includes both enabled and disabled views which will all be allocated on the GPU.
-        Collection<View> views = viewSet.getViews();
-
-        // Read the images from a file
-        if (loadOptions != null && loadOptions.areColorImagesRequested() && viewSet.getFullResImageDirectory() != null
-            && viewSet.getGPUBufferSize() > 0)
+        try
         {
-            Date timestamp = new Date();
+            // getViews makes a copy; save it here since we'll need it a couple times.
+            // Includes both enabled and disabled views which will all be allocated on the GPU.
+            Collection<View> views = viewSet.getViews();
 
-            int width;
-            int height;
-
-            // Use preview-resolution images for the texture array due to VRAM limitations
-            try
+            // Read the images from a file
+            if (loadOptions != null && loadOptions.areColorImagesRequested() && viewSet.getFullResImageDirectory() != null
+                && viewSet.getGPUBufferSize() > 0)
             {
-                View primaryView = viewSet.getPrimaryView();
-                if (primaryView != null)
-                {
-                    File imageFile = primaryView.findPreviewImageFile();
-                    IntVector2 dimensions = ImageHelper.dimensionsOf(imageFile);
+                Date timestamp = new Date();
 
-                    width = dimensions.x;
-                    height = dimensions.y;
-                }
-                else
-                {
-                    // Fallback if there's no primary view (i.e. if there's no views at all)
-                    width = loadOptions.getPreviewImageWidth();
-                    height = loadOptions.getPreviewImageHeight();
-                }
-            }
-            catch (FileNotFoundException e)
-            {
-                // Need to regenerate preview-resolution images
-                width = loadOptions.getPreviewImageWidth();
-                height = loadOptions.getPreviewImageHeight();
-            }
+                int width;
+                int height;
 
-            ColorTextureBuilder<ContextType, ? extends Texture3D<ContextType>> textureArrayBuilder =
-                context.getTextureFactory().build2DColorTextureArray(width, height, viewSet.getGPUBufferSize());
-            loadOptions.configureColorTextureBuilder(textureArrayBuilder);
-            colorTextures = textureArrayBuilder.createTexture();
-
-            progressMonitor.setStage(0, "Loading preview-resolution images...");
-            progressMonitor.setMaxProgress(viewSet.getViewCount());
-
-            int progressCount = 0;
-
-            for (View view : views)
-            {
-                progressMonitor.setProgress(progressCount, MessageFormat.format("{0} ({1}/{2})",
-                    view, progressCount + 1, viewSet.getViewCount()));
-                progressMonitor.allowUserCancellation();
-
+                // Use preview-resolution images for the texture array due to VRAM limitations
                 try
                 {
-                    File imageFile = findOrGeneratePreviewImageFile(view);
+                    View primaryView = viewSet.getPrimaryView();
+                    if (primaryView != null)
+                    {
+                        File imageFile = primaryView.findPreviewImageFile();
+                        IntVector2 dimensions = ImageHelper.dimensionsOf(imageFile);
 
-                    colorTextures.loadLayer(view.getGPUViewIndex(), imageFile, true);
+                        width = dimensions.x;
+                        height = dimensions.y;
+                    }
+                    else
+                    {
+                        // Fallback if there's no primary view (i.e. if there's no views at all)
+                        width = loadOptions.getPreviewImageWidth();
+                        height = loadOptions.getPreviewImageHeight();
+                    }
                 }
                 catch (FileNotFoundException e)
                 {
-                    // If the file is not found, continue and try to load other images.
-                    LOG.error("Failed to load image.", e);
+                    // Need to regenerate preview-resolution images
+                    width = loadOptions.getPreviewImageWidth();
+                    height = loadOptions.getPreviewImageHeight();
                 }
 
-                progressCount++;
+                ColorTextureBuilder<ContextType, ? extends Texture3D<ContextType>> textureArrayBuilder =
+                    context.getTextureFactory().build2DColorTextureArray(width, height, viewSet.getGPUBufferSize());
+                loadOptions.configureColorTextureBuilder(textureArrayBuilder);
+                colorTextures = textureArrayBuilder.createTexture();
+
+                progressMonitor.setStage(0, "Loading preview-resolution images...");
+                progressMonitor.setMaxProgress(viewSet.getViewCount());
+
+                int progressCount = 0;
+
+                for (View view : views)
+                {
+                    progressMonitor.setProgress(progressCount, MessageFormat.format("{0} ({1}/{2})",
+                        view, progressCount + 1, viewSet.getViewCount()));
+                    progressMonitor.allowUserCancellation();
+
+                    try
+                    {
+                        File imageFile = findOrGeneratePreviewImageFile(view);
+
+                        colorTextures.loadLayer(view.getGPUViewIndex(), imageFile, true);
+                    }
+                    catch (FileNotFoundException e)
+                    {
+                        // If the file is not found, continue and try to load other images.
+                        LOG.error("Failed to load image.", e);
+                    }
+
+                    progressCount++;
+                }
+
+                progressMonitor.setProgress(viewSet.getViewCount(), "All images loaded.");
+
+                LOG.info("View Set textures loaded in {} milliseconds.", new Date().getTime() - timestamp.getTime());
+            }
+            else
+            {
+                colorTextures = null;
             }
 
-            progressMonitor.setProgress(viewSet.getViewCount(), "All images loaded.");
+            progressMonitor.setStage(1, "Finished loading images.");
 
-            LOG.info("View Set textures loaded in {} milliseconds.", new Date().getTime() - timestamp.getTime());
-        }
-        else
-        {
-            colorTextures = null;
-        }
-
-        progressMonitor.setStage(1, "Finished loading images.");
-
-        // Store the camera projections in a uniform buffer
-        if (viewSet.getCameraProjectionData() != null)
-        {
-            // Create the uniform buffer
-            cameraProjectionBuffer = context.createUniformBuffer();
-            cameraProjectionBuffer.setData(viewSet.getCameraProjectionData());
-        }
-        else
-        {
-            cameraProjectionBuffer = null;
-        }
-
-        // Store the camera projection indices in a uniform buffer
-        if (viewSet.getCameraProjectionIndexData() != null)
-        {
-            cameraProjectionIndexBuffer = context.createUniformBuffer();
-            cameraProjectionIndexBuffer.setData(viewSet.getCameraProjectionIndexData());
-        }
-        else
-        {
-            cameraProjectionIndexBuffer = null;
-        }
-
-        if (loadOptions != null && loadOptions.getDepthImageWidth() != 0 && loadOptions.getDepthImageHeight() != 0)
-        {
-            if (loadOptions.areDepthImagesRequested())
+            // Store the camera projections in a uniform buffer
+            if (viewSet.getCameraProjectionData() != null)
             {
-                // Build depth textures for each view
-                depthTextures = context.getTextureFactory().build2DDepthTextureArray(
-                        loadOptions.getDepthImageWidth(), loadOptions.getDepthImageHeight(), viewSet.getGPUBufferSize())
-                    .createTexture();
+                // Create the uniform buffer
+                cameraProjectionBuffer = context.createUniformBuffer();
+                cameraProjectionBuffer.setData(viewSet.getCameraProjectionData());
+            }
+            else
+            {
+                cameraProjectionBuffer = null;
+            }
 
-                try
-                (
-                    // Don't automatically generate any texture attachments for this framebuffer object
-                    FramebufferObject<ContextType> depthRenderingFBO =
-                        context.buildFramebufferObject(loadOptions.getDepthImageWidth(), loadOptions.getDepthImageHeight())
-                            .createFramebufferObject();
+            // Store the camera projection indices in a uniform buffer
+            if (viewSet.getCameraProjectionIndexData() != null)
+            {
+                cameraProjectionIndexBuffer = context.createUniformBuffer();
+                cameraProjectionIndexBuffer.setData(viewSet.getCameraProjectionIndexData());
+            }
+            else
+            {
+                cameraProjectionIndexBuffer = null;
+            }
 
-                    // Create a depth map generator -- includes the depth map program and drawable
-                    DepthMapGenerator<ContextType> depthMapGenerator =
-                        DepthMapGenerator.createFromGeometryResources(getGeometryResources())
-                )
+            if (loadOptions != null && loadOptions.getDepthImageWidth() != 0 && loadOptions.getDepthImageHeight() != 0)
+            {
+                if (loadOptions.areDepthImagesRequested())
                 {
-                    // Render each depth texture
-                    for (View view : views)
+                    // Build depth textures for each view
+                    depthTextures = context.getTextureFactory().build2DDepthTextureArray(
+                            loadOptions.getDepthImageWidth(), loadOptions.getDepthImageHeight(), viewSet.getGPUBufferSize())
+                        .createTexture();
+
+                    try
+                        (
+                            // Don't automatically generate any texture attachments for this framebuffer object
+                            FramebufferObject<ContextType> depthRenderingFBO =
+                                context.buildFramebufferObject(loadOptions.getDepthImageWidth(), loadOptions.getDepthImageHeight())
+                                    .createFramebufferObject();
+
+                            // Create a depth map generator -- includes the depth map program and drawable
+                            DepthMapGenerator<ContextType> depthMapGenerator =
+                                DepthMapGenerator.createFromGeometryResources(getGeometryResources())
+                        )
                     {
-                        depthRenderingFBO.setDepthAttachment(depthTextures.getLayerAsFramebufferAttachment(view.getGPUViewIndex()));
-                        depthMapGenerator.generateDepthMap(view, depthRenderingFBO);
+                        // Render each depth texture
+                        for (View view : views)
+                        {
+                            depthRenderingFBO.setDepthAttachment(depthTextures.getLayerAsFramebufferAttachment(view.getGPUViewIndex()));
+                            depthMapGenerator.generateDepthMap(view, depthRenderingFBO);
+                        }
                     }
+                }
+                else
+                {
+                    depthTextures = null;
                 }
             }
             else
             {
                 depthTextures = null;
             }
-        }
-        else
-        {
-            depthTextures = null;
-        }
 
-        if (depthTextures != null)
-        {
-            shadowTextures = context.getTextureFactory().build2DDepthTextureArray(
-                    depthTextures.getWidth(), depthTextures.getHeight(), getViewSet().getGPUBufferSize())
-                .createTexture();
-            shadowMatrixBuffer = context.createUniformBuffer();
-
-            updateShadowTextures(views);
-        }
-        else
-        {
-            shadowTextures = null;
-            shadowMatrixBuffer = null;
-        }
-
-        viewSet.lightCalibrationChangedListeners().register(event ->
-        {
-            if (event.wereLightPositionsChanged())
+            if (depthTextures != null)
             {
-                Rendering.runLater(() ->
-                {
-                    try
-                    {
-                        updateShadowTextures();
-                    }
-                    catch (IOException e)
-                    {
-                        LOG.error("Error updating light calibration:", e);
-                    }
-                });
-            }
-        });
+                shadowTextures = context.getTextureFactory().build2DDepthTextureArray(
+                        depthTextures.getWidth(), depthTextures.getHeight(), getViewSet().getGPUBufferSize())
+                    .createTexture();
+                shadowMatrixBuffer = context.createUniformBuffer();
 
-        // Request that the cache size be updated now that we've added to it.
-        // This should affect whether a cleanup prompt is displayed next time Kintsugi opens.
-        Global.state().getCacheModel().requestCacheSizeRefresh();
+                updateShadowTextures(views);
+            }
+            else
+            {
+                shadowTextures = null;
+                shadowMatrixBuffer = null;
+            }
+
+            viewSet.lightCalibrationChangedListeners().register(event ->
+            {
+                if (event.wereLightPositionsChanged())
+                {
+                    Rendering.runLater(() ->
+                    {
+                        try
+                        {
+                            updateShadowTextures();
+                        }
+                        catch (IOException e)
+                        {
+                            LOG.error("Error updating light calibration:", e);
+                        }
+                    });
+                }
+            });
+        }
+        finally
+        {
+            // Request that the cache size be updated now that we've added to it.
+            // This should affect whether a cleanup prompt is displayed next time Kintsugi opens.
+            Global.state().getCacheModel().requestCacheSizeRefresh();
+        }
     }
 
     private double getMinDepthForView(@NotNull View view) throws IOException
