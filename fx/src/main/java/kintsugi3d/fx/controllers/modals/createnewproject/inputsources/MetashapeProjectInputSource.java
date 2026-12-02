@@ -20,6 +20,7 @@ import kintsugi3d.builder.io.imageset.MetashapeImageSetInfo;
 import kintsugi3d.builder.io.metashape.MetashapeModel;
 import kintsugi3d.builder.resources.project.MissingImagesException;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -35,9 +36,29 @@ public class MetashapeProjectInputSource extends NonValidatedInputSourceBase
     }
 
     @Override
-    public final File getMasksDirectory()
+    public final @Nullable File getMasksDirectory()
     {
         return model.getChunk().getMasksDirectory();
+    }
+
+    @Override
+    public final void setMasksDirectory(File file)
+    {
+        // If null, then there is no override, so it reverts to the original masks directory.
+        model.getChunk().setMasksDirectoryOverride(file);
+        setMasksEnabled(true);
+    }
+
+    @Override
+    public final boolean areMasksEnabled()
+    {
+        return model.getChunk().areMasksEnabled();
+    }
+
+    @Override
+    public final void setMasksEnabled(boolean masksEnabled)
+    {
+        model.getChunk().setMasksEnabled(masksEnabled);
     }
 
     @Override
@@ -52,12 +73,6 @@ public class MetashapeProjectInputSource extends NonValidatedInputSourceBase
     public final boolean hasProjectMasks()
     {
         return model.getChunk().getMasksDirectory() != null;
-    }
-
-    @Override
-    public final void setMasksDirectory(File file)
-    {
-        model.getChunk().setMasksDirectoryOverride(file);
     }
 
     public final @NotNull MetashapeProjectInputSource setMetashapeModel(MetashapeModel model)

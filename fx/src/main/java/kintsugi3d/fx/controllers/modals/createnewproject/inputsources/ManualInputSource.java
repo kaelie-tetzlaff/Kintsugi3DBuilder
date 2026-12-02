@@ -24,6 +24,7 @@ import kintsugi3d.builder.io.imageset.GenericImageSetInfo;
 import kintsugi3d.builder.io.imageset.ImageSetInfo;
 import kintsugi3d.builder.io.imageset.MetashapeImageSetInfo;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.text.MessageFormat;
@@ -34,7 +35,8 @@ public class ManualInputSource extends NonValidatedInputSourceBase
     private File cameraFile;
     private File meshFile;
     private File photosDir;
-    private File masksDir;
+    private @Nullable File masksDir;
+    private boolean masksEnabled;
     private boolean needsUndistort;
 
     private boolean hotSwap;
@@ -136,9 +138,21 @@ public class ManualInputSource extends NonValidatedInputSourceBase
     }
 
     @Override
-    public final File getMasksDirectory()
+    public final boolean areMasksEnabled()
     {
-        return masksDir;
+        return masksEnabled;
+    }
+
+    @Override
+    public final void setMasksEnabled(boolean masksEnabled)
+    {
+        this.masksEnabled = masksEnabled;
+    }
+
+    @Override
+    public final @Nullable File getMasksDirectory()
+    {
+        return masksEnabled ? masksDir : null;
     }
 
     @Override
@@ -154,9 +168,11 @@ public class ManualInputSource extends NonValidatedInputSourceBase
     }
 
     @Override
-    public final void setMasksDirectory(File file)
+    public final void setMasksDirectory(@Nullable File file)
     {
+        // If null, then this implicitly resets to its initial value (also null).
         masksDir = file;
+        masksEnabled = true;
     }
 
     private static class ValidatedManualInputSource extends ValidatedInputSourceBase

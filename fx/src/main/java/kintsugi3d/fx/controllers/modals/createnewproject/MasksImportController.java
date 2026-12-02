@@ -85,12 +85,20 @@ public class MasksImportController extends DataReceiverPageControllerBase<Valida
         if (customMasksDirButton.isSelected())
         {
             source.setMasksDirectory(fileChooserMasksDir);
+            source.setMasksEnabled(true);
         }
         else if (noMasksButton.isSelected())
         {
             source.setMasksDirectory(null);
+            source.setMasksEnabled(false);
         }
-        // Otherwise, project should already have this masks directory initialized from earlier page
+        else
+        {
+            // Otherwise, project should already have this masks directory initialized from earlier page
+            // "null" is the indicator for setMasksDirectory to set back to default, when setMasksEnabled is also true.
+            source.setMasksDirectory(null);
+            source.setMasksEnabled(true);
+        }
 
         return true;
     }
