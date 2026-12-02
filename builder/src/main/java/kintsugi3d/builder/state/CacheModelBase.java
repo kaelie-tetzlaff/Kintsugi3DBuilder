@@ -606,6 +606,9 @@ public abstract class CacheModelBase implements CacheModel
                             {
                                 cacheCleanupInProgress.set(false);
                             }
+
+                            // Request a full refresh after cleaning up.
+                            requestCacheSizeRefresh();
                         }
                         else
                         {
