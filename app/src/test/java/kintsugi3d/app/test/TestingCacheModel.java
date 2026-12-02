@@ -17,7 +17,6 @@ package kintsugi3d.app.test;
 
 import kintsugi3d.builder.state.CacheModelBase;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -60,47 +59,36 @@ public class TestingCacheModel extends CacheModelBase
     }
 
     @Override
-    protected final void updateCacheSize(long newCacheSize, @NotNull Map<String, Long> newProjectSizes, @Nullable Runnable onCompleteCallback)
+    protected final void updateCacheSize(long newCacheSize, @NotNull Map<String, Long> newProjectSizes)
     {
-        try
+        synchronizedCacheSizeCalcComplete(() ->
         {
-            synchronizedCacheSizeCalcComplete(() ->
+            projectSizes = Collections.unmodifiableMap(newProjectSizes);
+            cacheSize = newCacheSize;
+
+            Collection<DoubleConsumer> callbacks;
+            synchronized (cacheSizeChangedCallbacks)
             {
-                projectSizes = Collections.unmodifiableMap(newProjectSizes);
-                cacheSize = newCacheSize;
+                // Copy the callback list for synchronization
+                callbacks = new ArrayList<>(cacheSizeChangedCallbacks);
 
-                Collection<DoubleConsumer> callbacks;
-                synchronized (cacheSizeChangedCallbacks)
-                {
-                    // Copy the callback list for synchronization
-                    callbacks = new ArrayList<>(cacheSizeChangedCallbacks);
-
-                    // Make sure callbacks aren't called twice.
-                    cacheSizeChangedCallbacks.clear();
-                }
-
-                // Run all the callbacks
-                for (DoubleConsumer callback : callbacks)
-                {
-                    try
-                    {
-                        callback.accept(getCacheSizeGB());
-                    }
-                    catch (RuntimeException e)
-                    {
-                        LOG.error("Exception thrown by cache size callback", e);
-                    }
-                }
-            });
-        }
-        finally // Another finally block that isn't synchronized to avoid blocking other threads.
-        {
-            // Callback that should always run regardless of whether the cache size changed or not.
-            if (onCompleteCallback != null)
-            {
-                onCompleteCallback.run();
+                // Make sure callbacks aren't called twice.
+                cacheSizeChangedCallbacks.clear();
             }
-        }
+
+            // Run all the callbacks
+            for (DoubleConsumer callback : callbacks)
+            {
+                try
+                {
+                    callback.accept(getCacheSizeGB());
+                }
+                catch (RuntimeException e)
+                {
+                    LOG.error("Exception thrown by cache size callback", e);
+                }
+            }
+        });
     }
 
     @Override
@@ -110,14 +98,11 @@ public class TestingCacheModel extends CacheModelBase
     }
 
     @Override
-    protected final void addCacheSizeChangeCallback(@Nullable DoubleConsumer cacheSizeChangeCallback)
+    protected final void addCacheSizeChangeCallback(@NotNull DoubleConsumer cacheSizeChangeCallback)
     {
-        if (cacheSizeChangeCallback != null)
+        synchronized (cacheSizeChangedCallbacks)
         {
-            synchronized (cacheSizeChangedCallbacks)
-            {
-                cacheSizeChangedCallbacks.add(cacheSizeChangeCallback);
-            }
+            cacheSizeChangedCallbacks.add(cacheSizeChangeCallback);
         }
     }
 

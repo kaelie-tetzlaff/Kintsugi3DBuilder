@@ -15,6 +15,7 @@
 
 package kintsugi3d.builder.resources.project;
 
+import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.viewset.ReadonlyViewSet;
 import kintsugi3d.builder.core.viewset.View;
 import kintsugi3d.builder.io.LoadOptionsModel;
@@ -338,8 +339,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
                     texSpaceDrawable.draw(fbo);
 
                     // Force PNG format for lossless encoding
-                    String pngFilename = ImageFinder.getImageFileNameWithExtension(
-                        view.getImageFile().getName(), "png");
+                    String pngFilename = ImageFinder.getImageFileNameWithExtension(view.getImageFile().getName(), "png");
 
                     // "Sampled" image to store randomly selected pixels for preliminary optimization at a lower resolution.
                     BufferedImage sampled = new BufferedImage(settings.getSampledSize(), settings.getSampledSize(), BufferedImage.TYPE_INT_ARGB);
@@ -428,6 +428,12 @@ public class ImageCache<ContextType extends Context<ContextType>>
             }
 
             monitor.setProgress(resources.getViewSet().getViewCount(), "All images completed.");
+        }
+        finally
+        {
+            // Request that the cache size be updated now that we've added to it.
+            // This should affect whether a cleanup prompt is displayed next time Kintsugi opens.
+            Global.state().getCacheModel().requestCacheSizeRefresh();
         }
     }
 
