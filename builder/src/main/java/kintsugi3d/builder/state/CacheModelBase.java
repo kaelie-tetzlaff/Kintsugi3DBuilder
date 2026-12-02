@@ -619,7 +619,8 @@ public abstract class CacheModelBase implements CacheModel
                 String oldestProjectID = retainedProjectIDs.get(oldestProjectIndex);
                 Long projectSize = prevProjectSizes.get(oldestProjectID);
 
-                if (projectSize != null)
+                if (projectSize != null
+                    && !isCurrentLoadedProject(oldestProjectID)) // Make sure we skip the current project which can't be cleaned up right now.
                 {
                     freedSpace += projectSize;
                     retainedProjectIDs.remove(oldestProjectIndex);
@@ -638,12 +639,7 @@ public abstract class CacheModelBase implements CacheModel
             Collection<File> cacheDirsToClean = cleanableCacheProjects.entrySet().stream()
                 // Skip any projects that were designated for retention.
                 .filter(entry -> !retainedProjectIDSet.contains(entry.getKey()))
-                .filter(entry ->
-                {
-                    // Skip the current project
-                    ViewSet loadedViewSet = Global.io().getLoadedViewSetOrNull();
-                    return loadedViewSet == null || !Objects.equals(loadedViewSet.getUUID().toString(), entry.getKey());
-                })
+                .filter(entry -> isCurrentLoadedProject(entry.getKey()))
                 // Flatten to a stream of individual cache directories (for a specific project and a specific cache type)
                 .flatMap(entry -> entry.getValue().stream())
                 .collect(Collectors.toList());
@@ -656,6 +652,13 @@ public abstract class CacheModelBase implements CacheModel
                     .toArray(File[]::new));
             }
         }
+    }
+
+    private static boolean isCurrentLoadedProject(String uuid)
+    {
+        // Skip the current project
+        ViewSet loadedViewSet = Global.io().getLoadedViewSetOrNull();
+        return loadedViewSet == null || !Objects.equals(loadedViewSet.getUUID().toString(), uuid);
     }
 
     private static void warnConcurrentCleanup()
