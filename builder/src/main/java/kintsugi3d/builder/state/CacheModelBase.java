@@ -177,6 +177,10 @@ public abstract class CacheModelBase implements CacheModel
                         // Force a refresh if a cache size calculation is in progress to make sure that it doesn't get stuck on stale data.
                         requestCacheSizeRefresh();
                     }
+                    else
+                    {
+                        warnConcurrentCleanup();
+                    }
                 }
                 catch (IOException e)
                 {
@@ -497,6 +501,10 @@ public abstract class CacheModelBase implements CacheModel
                 }
             }
         }
+        else
+        {
+            warnConcurrentCleanup();
+        }
     }
 
     private static File @NotNull [] listFiles(@NotNull File directory)
@@ -578,7 +586,27 @@ public abstract class CacheModelBase implements CacheModel
             // Missing individual project cache sizes (i.e. total cache size loaded from file on startup);
             // rebuild project cache sizes and try again.
             // If a concurrent request is already building the cache size info, that's fine; we just need a consistent state to work from.
-            requestCacheSizeRefresh(null, this::cleanUpBySizeLimit, false);
+            requestCacheSizeRefresh(null,
+                () ->
+                {
+                    // Check for a concurrent process that started while recalculating cache size.
+                    if (cacheCleanupInProgress.compareAndSet(false, true))
+                    {
+                        try
+                        {
+                            cleanUpBySizeLimit();
+                        }
+                        finally
+                        {
+                            cacheCleanupInProgress.set(false);
+                        }
+                    }
+                    else
+                    {
+                        warnConcurrentCleanup();
+                    }
+                },
+                false);
         }
         else
         {
@@ -625,6 +653,11 @@ public abstract class CacheModelBase implements CacheModel
                     .toArray(File[]::new));
             }
         }
+    }
+
+    private static void warnConcurrentCleanup()
+    {
+        LOG.warn("Another cache cleanup process is already running.");
     }
 
     private static @NotNull Map<String, Collection<File>> getCleanableCacheProjects()
