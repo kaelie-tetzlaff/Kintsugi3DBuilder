@@ -29,8 +29,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.File;
 import java.util.Objects;
 
-public class MasksImportController
-    extends DataReceiverPageControllerBase<ValidatedInputSource>
+public class MasksImportController extends DataReceiverPageControllerBase<ValidatedInputSource>
 {
     @FXML private Pane rootPane;
 
@@ -42,6 +41,7 @@ public class MasksImportController
 
     private ValidatedInputSource source;
     private File fileChooserMasksDir; //represents the file chosen through file chooser, which may or may not be the final masks selection
+    private ToggleGroup toggleGroup;
 
     @Override
     public final Region getRootNode()
@@ -54,7 +54,7 @@ public class MasksImportController
     {
         masksDirectoryChooser = new DirectoryChooser();
 
-        ToggleGroup toggleGroup = new ToggleGroup();
+        toggleGroup = new ToggleGroup();
         toggleGroup.getToggles().add(useProjectMasksButton);
         toggleGroup.getToggles().add(customMasksDirButton);
         toggleGroup.getToggles().add(noMasksButton);
@@ -105,16 +105,18 @@ public class MasksImportController
     private void chooseMasksDir(@NotNull Stage stage)
     {
         // Don't show directory chooser when deselecting
-        if (!customMasksDirButton.isSelected())
+        if (customMasksDirButton.isSelected())
         {
-            return;
-        }
-
-        File file = masksDirectoryChooser.showDialog(stage.getOwner());
-        if (file != null)
-        {
-            masksDirectoryChooser.setInitialDirectory(file);
-            fileChooserMasksDir = file;
+            File file = masksDirectoryChooser.showDialog(stage.getOwner());
+            if (file != null)
+            {
+                masksDirectoryChooser.setInitialDirectory(file);
+                fileChooserMasksDir = file;
+            }
+            else
+            {
+                toggleGroup.selectToggle(null);
+            }
         }
     }
 
