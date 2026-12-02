@@ -444,9 +444,9 @@ public abstract class CacheModelBase implements CacheModel
                 // cache, meaning that it may be possible to keep the cache for one or more older projects that have not been
                 // deleted while keeping within the cache size limit.
                 // On the other hand, if the cache size limit is not enabled, this will just be the final refresh.
-                requestCacheSizeRefresh(null, () ->
+                requestCacheSizeRefresh(null,
                     // Callback will be on the JavaFX thread so we need to spawn a new thread
-                    new Thread(() ->
+                    () -> new Thread(() ->
                     {
                         try
                         {
@@ -463,7 +463,12 @@ public abstract class CacheModelBase implements CacheModel
                         {
                             cacheCleanupInProgress.set(false);
                         }
-                    }, "Clean Up Cache By Size Limit").start());
+                    }, "Clean Up Cache By Size Limit").start(),
+                    // Force a complete refresh here because we want to make sure we're working from the most up-to-date cache size
+                    // (otherwise we might clear more than needed).
+                    // This is particularly important in case of a race condition where something triggered cache size calculation
+                    // in the middle of the previous cache cleanup phase.
+                    true);
 
                 responsibleForLockRelease = false;
             }
@@ -557,6 +562,7 @@ public abstract class CacheModelBase implements CacheModel
 
             // Missing individual project cache sizes (i.e. total cache size loaded from file on startup);
             // rebuild project cache sizes and try again.
+            // If a concurrent request is already building the cache size info, that's fine; we just need a consistent state to work from.
             requestCacheSizeRefresh(null, this::cleanUpBySizeLimit);
         }
         else
@@ -703,6 +709,11 @@ public abstract class CacheModelBase implements CacheModel
         requestCacheSizeRefresh(null, null);
     }
 
+    protected final void requestCacheSizeRefresh(@Nullable DoubleConsumer cacheSizeChangeCallback, @Nullable Runnable onCompleteCallback)
+    {
+        requestCacheSizeRefresh(cacheSizeChangeCallback, onCompleteCallback, false);
+    }
+
     /**
      * Requests that the cache size be recalculated.
      * If (and only if) the cache size is updated to a different value
@@ -717,8 +728,11 @@ public abstract class CacheModelBase implements CacheModel
      * @param onCompleteCallback Called after the cache sizes have been fully posted (whether or not they changed).
      *                           Will also be called on termination of a failed cache size calculation.
      *                           May run on a separate thread (i.e. the JavaFX thread).
+     * @param forceNewRefresh Whether to force another refresh if a scan is already in progress
      */
-    protected final void requestCacheSizeRefresh(@Nullable DoubleConsumer cacheSizeChangeCallback, @Nullable Runnable onCompleteCallback)
+    private void requestCacheSizeRefresh(
+        @Nullable DoubleConsumer cacheSizeChangeCallback, @Nullable Runnable onCompleteCallback,
+        boolean forceNewRefresh)
     {
         synchronized (cacheSizeCalcThreadLock)
         {
@@ -732,7 +746,17 @@ public abstract class CacheModelBase implements CacheModel
                 cacheSizeCalcCompleteCallbacks.add(onCompleteCallback);
             }
 
-            if (cacheSizeCalcThread == null) // only want one thread running at a time.
+            if (cacheSizeCalcThread != null) // only want one thread running at a time.
+            {
+                if (forceNewRefresh)
+                {
+                    // If another thread is running and we need to force a refresh (i.e. as part of a cache cleanup routine)
+                    // then add a callback to wait until the current thread is done and then try again.
+                    cacheSizeCalcCompleteCallbacks.add(() ->
+                        requestCacheSizeRefresh(cacheSizeChangeCallback, onCompleteCallback, true));
+                }
+            }
+            else
             {
                 setCacheSizeCalcInProgress(true);
                 Thread newThread = new Thread(() ->
