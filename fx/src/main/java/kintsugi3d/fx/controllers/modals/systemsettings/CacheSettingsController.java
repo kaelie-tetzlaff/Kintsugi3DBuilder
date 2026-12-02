@@ -33,6 +33,7 @@ import kintsugi3d.fx.internal.ObservableCacheModel;
 import kintsugi3d.fx.internal.ObservableGeneralSettingsModel;
 import kintsugi3d.fx.util.SafeFloatStringConverter;
 import kintsugi3d.fx.util.SafeNumberStringConverter;
+import kintsugi3d.fx.util.StaticUtilities;
 import org.jetbrains.annotations.NotNull;
 
 import java.awt.*;
@@ -88,10 +89,15 @@ public class CacheSettingsController implements SystemSettingsControllerBase
 
         numGB.textProperty().bindBidirectional(injectedSettingsModel.getNumericProperty("cacheSizeLimit"),
             new SafeFloatStringConverter(32.0f));
+        StaticUtilities.makeClampedNumeric(0.0, Double.POSITIVE_INFINITY, numGB);
+
         numRecent.textProperty().bindBidirectional(injectedSettingsModel.getNumericProperty("recentProjectLimit"),
             new SafeNumberStringConverter(5));
+        StaticUtilities.makeClampedInteger(0, Integer.MAX_VALUE, numRecent);
+
         numDays.textProperty().bindBidirectional(injectedSettingsModel.getNumericProperty("fileAgeLimit"),
             new SafeNumberStringConverter(30));
+        StaticUtilities.makeClampedInteger(0, Integer.MAX_VALUE, numDays);
     }
 
     @FXML private void openDirectory(@NotNull MouseEvent e)

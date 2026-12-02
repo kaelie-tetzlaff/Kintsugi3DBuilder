@@ -468,7 +468,11 @@ public abstract class CacheModelBase implements CacheModel
                     {
                         try
                         {
-                            if (settingsModel.getBoolean("sizePromptEnabled") && (getCacheSizeGB() > settingsModel.getFloat("cacheSizeLimit")))
+                            double cacheSizeGB = getCacheSizeGB();
+                            if (settingsModel.getBoolean("sizePromptEnabled")
+                                // Double check that there is actually a real value for newCacheSizeGB (otherwise it will be negative).
+                                // (Probably not an issue unless cacheSizeLimit is negative, which shouldn't be allowed but is theoretically possible.)
+                                && cacheSizeGB > 0 && cacheSizeGB > settingsModel.getFloat("cacheSizeLimit"))
                             {
                                 // This method will keep deleting projects until we're within the cache size limit.
                                 cleanUpBySizeLimit();
@@ -579,78 +583,85 @@ public abstract class CacheModelBase implements CacheModel
             prevProjectSizes = getProjectSizes();
         }
 
-        if (prevCacheSize > 0 && prevProjectSizes.isEmpty())
+        if (prevCacheSize > 0)
         {
-            LOG.info("Missing project cache sizes (total cache size is {} bytes); rebuilding project cache sizes.", prevCacheSize);
+            if (prevProjectSizes.isEmpty())
+            {
+                LOG.info("Missing project cache sizes (total cache size is {} bytes); rebuilding project cache sizes.", prevCacheSize);
 
-            // Missing individual project cache sizes (i.e. total cache size loaded from file on startup);
-            // rebuild project cache sizes and try again.
-            // If a concurrent request is already building the cache size info, that's fine; we just need a consistent state to work from.
-            requestCacheSizeRefresh(null,
-                () ->
+                // Missing individual project cache sizes (i.e. total cache size loaded from file on startup);
+                // rebuild project cache sizes and try again.
+                // If a concurrent request is already building the cache size info, that's fine; we just need a consistent state to work from.
+                requestCacheSizeRefresh(null,
+                    () ->
+                    {
+                        // Check for a concurrent process that started while recalculating cache size.
+                        if (cacheCleanupInProgress.compareAndSet(false, true))
+                        {
+                            try
+                            {
+                                cleanUpBySizeLimit();
+                            }
+                            finally
+                            {
+                                cacheCleanupInProgress.set(false);
+                            }
+                        }
+                        else
+                        {
+                            warnConcurrentCleanup();
+                        }
+                    },
+                    false);
+            }
+            else
+            {
+                long freedSpace = 0;
+                int oldestProjectIndex = retainedProjectIDs.size() - 1;
+
+                while (oldestProjectIndex >= 0 &&
+                    (prevCacheSize - freedSpace) * BYTES_TO_GB > Math.max(0, Global.state().getSettingsModel().getDouble("cacheSizeLimit")))
                 {
-                    // Check for a concurrent process that started while recalculating cache size.
-                    if (cacheCleanupInProgress.compareAndSet(false, true))
+                    String oldestProjectID = retainedProjectIDs.get(oldestProjectIndex);
+                    Long projectSize = prevProjectSizes.get(oldestProjectID);
+
+                    if (projectSize != null
+                        && isNotCurrentLoadedProject(oldestProjectID)) // Make sure we skip the current project which can't be cleaned up right now.
                     {
-                        try
-                        {
-                            cleanUpBySizeLimit();
-                        }
-                        finally
-                        {
-                            cacheCleanupInProgress.set(false);
-                        }
+                        freedSpace += projectSize;
+                        retainedProjectIDs.remove(oldestProjectIndex);
                     }
-                    else
-                    {
-                        warnConcurrentCleanup();
-                    }
-                },
-                false);
+                    // If projectSizes doesn't contain the key, that probably means that a new project cache was generated
+                    // concurrently that isn't in the map that we had when the cache sizes were calculated.
+                    // Just skip it for now as it has no impact on our current disk space calculation.
+
+                    // Regardless of which case, we always want to move to the next index.
+                    oldestProjectIndex--;
+                }
+
+                // Convert to hash table for more efficient lookup.
+                Collection<String> retainedProjectIDSet = new HashSet<>(retainedProjectIDs);
+
+                Collection<File> cacheDirsToClean = cleanableCacheProjects.entrySet().stream()
+                    // Skip any projects that were designated for retention.
+                    .filter(entry -> !retainedProjectIDSet.contains(entry.getKey()))
+                    .filter(entry -> isNotCurrentLoadedProject(entry.getKey()))
+                    // Flatten to a stream of individual cache directories (for a specific project and a specific cache type)
+                    .flatMap(entry -> entry.getValue().stream())
+                    .collect(Collectors.toList());
+
+                for (var deleteMethod : getDeleteMethods().entrySet())
+                {
+                    // Clean up just the directories that are under the specific cache type (i.e. fit, preview)
+                    deleteMethod.getValue().accept(cacheDirsToClean.stream()
+                        .filter(cacheDir -> Objects.equals(deleteMethod.getKey(), cacheDir.getParentFile()))
+                        .toArray(File[]::new));
+                }
+            }
         }
         else
         {
-            long freedSpace = 0;
-            int oldestProjectIndex = retainedProjectIDs.size() - 1;
-
-            while (oldestProjectIndex >= 0 &&
-                (prevCacheSize - freedSpace) * BYTES_TO_GB > Global.state().getSettingsModel().getDouble("cacheSizeLimit"))
-            {
-                String oldestProjectID = retainedProjectIDs.get(oldestProjectIndex);
-                Long projectSize = prevProjectSizes.get(oldestProjectID);
-
-                if (projectSize != null
-                    && isNotCurrentLoadedProject(oldestProjectID)) // Make sure we skip the current project which can't be cleaned up right now.
-                {
-                    freedSpace += projectSize;
-                    retainedProjectIDs.remove(oldestProjectIndex);
-                }
-                // If projectSizes doesn't contain the key, that probably means that a new project cache was generated
-                // concurrently that isn't in the map that we had when the cache sizes were calculated.
-                // Just skip it for now as it has no impact on our current disk space calculation.
-
-                // Regardless of which case, we always want to move to the next index.
-                oldestProjectIndex--;
-            }
-
-            // Convert to hash table for more efficient lookup.
-            Collection<String> retainedProjectIDSet = new HashSet<>(retainedProjectIDs);
-
-            Collection<File> cacheDirsToClean = cleanableCacheProjects.entrySet().stream()
-                // Skip any projects that were designated for retention.
-                .filter(entry -> !retainedProjectIDSet.contains(entry.getKey()))
-                .filter(entry -> isNotCurrentLoadedProject(entry.getKey()))
-                // Flatten to a stream of individual cache directories (for a specific project and a specific cache type)
-                .flatMap(entry -> entry.getValue().stream())
-                .collect(Collectors.toList());
-
-            for (var deleteMethod : getDeleteMethods().entrySet())
-            {
-                // Clean up just the directories that are under the specific cache type (i.e. fit, preview)
-                deleteMethod.getValue().accept(cacheDirsToClean.stream()
-                    .filter(cacheDir -> Objects.equals(deleteMethod.getKey(), cacheDir.getParentFile()))
-                    .toArray(File[]::new));
-            }
+            LOG.warn("Could not clean up cache by size limit since the total cache size is unknown.");
         }
     }
 

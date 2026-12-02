@@ -242,7 +242,9 @@ public class ObservableCacheModel extends CacheModelBase
             GeneralSettingsModel settingsModel = Global.state().getSettingsModel();
             if (settingsModel.getBoolean("sizePromptEnabled"))
             {
-                if (newCacheSizeGB > settingsModel.getFloat("cacheSizeLimit"))
+                // Double check that there is actually a real value for newCacheSizeGB (otherwise it will be negative).
+                // (Probably not an issue unless cacheSizeLimit is negative, which shouldn't be allowed but is theoretically possible.)
+                if (newCacheSizeGB > 0 && newCacheSizeGB > settingsModel.getFloat("cacheSizeLimit"))
                 {
                     promptWithCacheSizeGB.accept(newCacheSizeGB);
                 }
