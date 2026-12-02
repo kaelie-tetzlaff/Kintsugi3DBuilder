@@ -84,6 +84,7 @@ public abstract class CacheModelBase implements CacheModel
         long loadedCacheSize = loadCacheSize();
         if (loadedCacheSize >= 0) // no-op if cache size was not loaded; only add a callback if we're actually loading from the file.
         {
+            Thread currentThread = Thread.currentThread();
             synchronized (cacheSizeCalcThreadLock)
             {
                 cacheSizeCalcCompleteCallbacks.add(cacheSizeLoadCallback);
@@ -92,6 +93,9 @@ public abstract class CacheModelBase implements CacheModel
                 // any inconsistencies don't persist across application launches, so schedule a cache size calculation
                 // to start as soon as the callbacks finish.
                 cacheSizeCalcCompleteCallbacks.add(this::requestCacheSizeRefresh);
+
+                // Set current thread as cache size calc thread to avoid a race condition with an actual cache size calculation.
+                cacheSizeCalcThread = currentThread;
             }
 
             // Note: individual project sizes aren't saved and will need to be rebuilt if cache cleanup is requested.
@@ -749,11 +753,6 @@ public abstract class CacheModelBase implements CacheModel
                 addCacheSizeChangeCallback(cacheSizeChangeCallback);
             }
 
-            if (onCompleteCallback != null)
-            {
-                cacheSizeCalcCompleteCallbacks.add(onCompleteCallback);
-            }
-
             if (cacheSizeCalcThread != null) // only want one thread running at a time.
             {
                 if (forceNewRefresh)
@@ -766,9 +765,21 @@ public abstract class CacheModelBase implements CacheModel
                     cacheSizeCalcCompleteCallbacks.add(() ->
                         requestCacheSizeRefresh(cacheSizeChangeCallback, onCompleteCallback, false));
                 }
+                else if (onCompleteCallback != null)
+                {
+                    // If no reattempt is being forced, just add the callback for the currently active thread.
+                    cacheSizeCalcCompleteCallbacks.add(onCompleteCallback);
+                }
             }
             else
             {
+                // Only add the cache size callback once we know that this request is going to actually be fulfilled.
+                // (otherwise it would have been forwarded to the reattempt if requested)
+                if (onCompleteCallback != null)
+                {
+                    cacheSizeCalcCompleteCallbacks.add(onCompleteCallback);
+                }
+
                 setCacheSizeCalcInProgress(true);
                 Thread newThread = new Thread(() ->
                 {
