@@ -82,12 +82,16 @@ public abstract class CacheModelBase implements CacheModel
     {
         // Must be called after object construction to avoid race conditions with subclass constructors.
         long loadedCacheSize = loadCacheSize();
-        if (loadedCacheSize >= 0) // no-op if cache size was not loaded; don't trigger callback.
+        if (loadedCacheSize >= 0) // no-op if cache size was not loaded; only add a callback if we're actually loading from the file.
         {
-            // Only add a callback if we're actually loading from the file.
             synchronized (cacheSizeCalcThreadLock)
             {
                 cacheSizeCalcCompleteCallbacks.add(cacheSizeLoadCallback);
+
+                // We also want to double-check the cache size after the immediate callback runs to make sure that
+                // any inconsistencies don't persist across application launches, so schedule a cache size calculation
+                // to start as soon as the callbacks finish.
+                cacheSizeCalcCompleteCallbacks.add(this::requestCacheSizeRefresh);
             }
 
             // Note: individual project sizes aren't saved and will need to be rebuilt if cache cleanup is requested.
