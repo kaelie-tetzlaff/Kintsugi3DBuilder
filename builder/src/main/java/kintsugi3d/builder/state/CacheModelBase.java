@@ -639,8 +639,11 @@ public abstract class CacheModelBase implements CacheModel
                 // Skip any projects that were designated for retention.
                 .filter(entry -> !retainedProjectIDSet.contains(entry.getKey()))
                 .filter(entry ->
+                {
                     // Skip the current project
-                    !Objects.equals(Global.io().getLoadedViewSet().getUUID().toString(), entry.getKey()))
+                    ViewSet loadedViewSet = Global.io().getLoadedViewSetOrNull();
+                    return loadedViewSet == null || !Objects.equals(loadedViewSet.getUUID().toString(), entry.getKey());
+                })
                 // Flatten to a stream of individual cache directories (for a specific project and a specific cache type)
                 .flatMap(entry -> entry.getValue().stream())
                 .collect(Collectors.toList());
