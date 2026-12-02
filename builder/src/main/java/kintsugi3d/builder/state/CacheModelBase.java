@@ -772,24 +772,28 @@ public abstract class CacheModelBase implements CacheModel
                 setCacheSizeCalcInProgress(true);
                 Thread newThread = new Thread(() ->
                 {
+                    // Default values in case of failure.
+                    long newCacheSize = -1;
+                    Map<String, Long> newProjectSizes = Map.of();
+
                     try
                     {
-                        Map<String, Long> newProjectSizes = new HashMap<>(getNumCachedProjects());
+                        newProjectSizes = new HashMap<>(getNumCachedProjects());
 
                         // Refresh the cache size.  This takes a while.
-                        long newCacheSize = calcCacheSize(newProjectSizes);
-
-                        saveCacheSize(newCacheSize);
-
-                        // Implementation-provided cache size mutator
-                        updateCacheSize(newCacheSize, newProjectSizes);
+                        newCacheSize = calcCacheSize(newProjectSizes);
                     }
                     catch (RuntimeException e)
                     {
                         LOG.error("Error calculating cache size", e);
+                        // Reset to default values so that we don't continue with the impression that stale cache values are current.
+                    }
+                    finally
+                    {
+                        saveCacheSize(newCacheSize);
 
-                        Collection<Runnable> currentCompleteCallbacks = finishCacheSizeCalc();
-                        fireCacheSizeCalcCompleteCallbacks(currentCompleteCallbacks);
+                        // Implementation-provided cache size mutator
+                        updateCacheSize(newCacheSize, newProjectSizes);
                     }
                 }, "Cache Size Calculation");
 
