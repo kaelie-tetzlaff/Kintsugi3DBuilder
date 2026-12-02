@@ -84,25 +84,39 @@ public abstract class CacheModelBase implements CacheModel
         long loadedCacheSize = loadCacheSize();
         if (loadedCacheSize >= 0) // no-op if cache size was not loaded; only add a callback if we're actually loading from the file.
         {
+            LOG.info("Cache size loaded from file: {}", loadedCacheSize);
+
             Thread currentThread = Thread.currentThread();
             synchronized (cacheSizeCalcThreadLock)
             {
-                cacheSizeCalcCompleteCallbacks.add(cacheSizeLoadCallback);
+                if (cacheSizeCalcThread != null)
+                {
+                    LOG.warn("Cache size calculation started before the cache size loaded from file could be applied.  Cache size loaded from file will be ignored.");
+                    return; // Early return to prevent cache size update outside of synchronized block.
+                }
+                else
+                {
+                    cacheSizeCalcCompleteCallbacks.add(cacheSizeLoadCallback);
 
-                // We also want to double-check the cache size after the immediate callback runs to make sure that
-                // any inconsistencies don't persist across application launches, so schedule a cache size calculation
-                // to start as soon as the callbacks finish.
-                cacheSizeCalcCompleteCallbacks.add(this::requestCacheSizeRefresh);
+                    // We also want to double-check the cache size after the immediate callback runs to make sure that
+                    // any inconsistencies don't persist across application launches, so schedule a cache size calculation
+                    // to start as soon as the callbacks finish.
+                    cacheSizeCalcCompleteCallbacks.add(this::requestCacheSizeRefresh);
 
-                // Set current thread as cache size calc thread to avoid a race condition with an actual cache size calculation.
-                cacheSizeCalcThread = currentThread;
+                    // Set current thread as cache size calc thread to avoid a race condition with an actual cache size calculation.
+                    cacheSizeCalcThread = currentThread;
+                }
             }
 
             // Note: individual project sizes aren't saved and will need to be rebuilt if cache cleanup is requested.
             updateCacheSize(loadedCacheSize, Map.of());
+
+            LOG.info("Cache size loaded from file successfully applied.");
         }
         else
         {
+            LOG.info("No previous cache size found; requesting cache size refresh.  No prompt for cache cleanup will occur this session.");
+
             // Request cache size calculation for next time.
             // We just want something to populate the file,
             // so we don't need to force a full refresh if there's already a cache size calculation in progress.
