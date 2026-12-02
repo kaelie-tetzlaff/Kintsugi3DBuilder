@@ -36,7 +36,6 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.*;
 import java.util.Map.Entry;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
@@ -60,7 +59,8 @@ public abstract class CacheModelBase implements CacheModel
      */
     private volatile @Nullable Thread cacheSizeCalcThread;
 
-    private final Collection<Runnable> cacheSizeCalcCompleteCallbacks = new CopyOnWriteArrayList<>();
+    // Guarded by cacheSizeCalcThreadLock.
+    private List<Runnable> cacheSizeCalcCompleteCallbacks = new ArrayList<>();
 
     protected CacheModelBase()
     {
@@ -81,7 +81,10 @@ public abstract class CacheModelBase implements CacheModel
         if (loadedCacheSize >= 0) // no-op if cache size was not loaded; don't trigger callback.
         {
             // Only add a callback if we're actually loading from the file.
-            cacheSizeCalcCompleteCallbacks.add(cacheSizeLoadCallback);
+            synchronized (cacheSizeCalcThreadLock)
+            {
+                cacheSizeCalcCompleteCallbacks.add(cacheSizeLoadCallback);
+            }
 
             // Note: individual project sizes aren't saved and will need to be rebuilt if cache cleanup is requested.
             updateCacheSize(loadedCacheSize, Map.of());
@@ -747,17 +750,7 @@ public abstract class CacheModelBase implements CacheModel
                     {
                         LOG.error("Error calculating cache size", e);
 
-                        synchronized (cacheSizeCalcThreadLock)
-                        {
-                            // Discard any listeners that didn't fire since an exception was thrown.
-                            removeAllCacheSizeChangeCallbacks();
-
-                            // If an exception occurs, we want to still note that the thread is done.
-                            cacheSizeCalcThread = null;
-                            setCacheSizeCalcInProgress(false);
-                        }
-
-                        cacheSizeCalcComplete();
+                        synchronizedCacheSizeCalcComplete(() -> { }, Thread.currentThread());
                     }
                 }, "Cache Size Calculation");
 
@@ -766,15 +759,6 @@ public abstract class CacheModelBase implements CacheModel
             }
 
             // If cache size calc thread is already running, then it should eventually trigger the listener registered above.
-        }
-    }
-
-    protected final void cacheSizeCalcComplete()
-    {
-        // Callback that should always run regardless of whether the cache size changed or not.
-        synchronized (cacheSizeCalcCompleteCallbacks)
-        {
-            cacheSizeCalcCompleteCallbacks.forEach(Runnable::run);
         }
     }
 
@@ -817,27 +801,56 @@ public abstract class CacheModelBase implements CacheModel
      */
     protected final void synchronizedCacheSizeCalcComplete(@NotNull Runnable postNewCacheSizes)
     {
+        synchronizedCacheSizeCalcComplete(postNewCacheSizes, null);
+    }
+
+    private void synchronizedCacheSizeCalcComplete(Runnable postNewCacheSizes, @Nullable Thread failedCalculation)
+    {
         // prevent race condition if another call to requestCacheSizeRefresh comes in
         // while updating and cleaning up listeners.
-        synchronized (cacheSizeCalcThreadLock)
+        List<Runnable> completeCallbacks = Collections.emptyList();
+        try
         {
-            try
+            synchronized (cacheSizeCalcThreadLock)
             {
-                // This should trigger any listeners attached to the property.
-                postNewCacheSizes.run();
-            }
-            finally
-            {
-                // Discard any listeners that didn't fire (i.e. if the value didn't change).
-                removeAllCacheSizeChangeCallbacks();
+                // A synchronous update may have finished the calculation before throwing.
+                if (failedCalculation != null && failedCalculation != cacheSizeCalcThread)
+                {
+                    return;
+                }
 
-                // This thread is now done.
-                // Set the thread reference to null to indicate that future refresh requests
-                // should actually start a new thread.
-                // We actually wait until after the JavaFX update via Platform.runLater
-                // so that another thread doesn't start before the update is fully processed.
-                cacheSizeCalcThread = null;
-                setCacheSizeCalcInProgress(false);
+                try
+                {
+                    // This should trigger any listeners attached to the property.
+                    postNewCacheSizes.run();
+                }
+                finally
+                {
+                    // Discard any listeners that didn't fire (i.e. if the value didn't change).
+                    removeAllCacheSizeChangeCallbacks();
+
+                    // Detach this batch before allowing another refresh to start.
+                    completeCallbacks = cacheSizeCalcCompleteCallbacks;
+                    cacheSizeCalcCompleteCallbacks = new ArrayList<>();
+
+                    // Wait until the update is fully processed before allowing another refresh.
+                    cacheSizeCalcThread = null;
+                    setCacheSizeCalcInProgress(false);
+                }
+            }
+        }
+        finally
+        {
+            for (Runnable callback : completeCallbacks)
+            {
+                try
+                {
+                    callback.run();
+                }
+                catch (RuntimeException e)
+                {
+                    LOG.error("Exception thrown by cache size completion callback", e);
+                }
             }
         }
     }

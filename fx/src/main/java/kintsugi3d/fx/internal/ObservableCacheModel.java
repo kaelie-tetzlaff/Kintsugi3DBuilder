@@ -118,20 +118,13 @@ public class ObservableCacheModel extends CacheModelBase
     {
         Platform.runLater(() ->
         {
-            try
+            synchronizedCacheSizeCalcComplete(() ->
             {
-                synchronizedCacheSizeCalcComplete(() ->
-                {
-                    projectSizes = Collections.unmodifiableMap(newProjectSizes);
+                projectSizes = Collections.unmodifiableMap(newProjectSizes);
 
-                    // This will trigger any listeners attached to the property.
-                    cacheSize.set(newCacheSize);
-                });
-            }
-            finally // Another finally block that isn't synchronized to avoid blocking other threads.
-            {
-                cacheSizeCalcComplete();
-            }
+                // This will trigger any listeners attached to the property.
+                cacheSize.set(newCacheSize);
+            });
         });
     }
 

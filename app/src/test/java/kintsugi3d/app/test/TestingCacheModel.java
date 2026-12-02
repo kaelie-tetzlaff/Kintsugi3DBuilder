@@ -61,42 +61,34 @@ public class TestingCacheModel extends CacheModelBase
     @Override
     protected final void updateCacheSize(long newCacheSize, @NotNull Map<String, Long> newProjectSizes)
     {
-        try
+        synchronizedCacheSizeCalcComplete(() ->
         {
-            synchronizedCacheSizeCalcComplete(() ->
+            projectSizes = Collections.unmodifiableMap(newProjectSizes);
+            cacheSize = newCacheSize;
+
+            Collection<DoubleConsumer> callbacks;
+            synchronized (cacheSizeChangedCallbacks)
             {
-                projectSizes = Collections.unmodifiableMap(newProjectSizes);
-                cacheSize = newCacheSize;
+                // Copy the callback list for synchronization
+                callbacks = new ArrayList<>(cacheSizeChangedCallbacks);
 
-                Collection<DoubleConsumer> callbacks;
-                synchronized (cacheSizeChangedCallbacks)
+                // Make sure callbacks aren't called twice.
+                cacheSizeChangedCallbacks.clear();
+            }
+
+            // Run all the callbacks
+            for (DoubleConsumer callback : callbacks)
+            {
+                try
                 {
-                    // Copy the callback list for synchronization
-                    callbacks = new ArrayList<>(cacheSizeChangedCallbacks);
-
-                    // Make sure callbacks aren't called twice.
-                    cacheSizeChangedCallbacks.clear();
+                    callback.accept(getCacheSizeGB());
                 }
-
-                // Run all the callbacks
-                for (DoubleConsumer callback : callbacks)
+                catch (RuntimeException e)
                 {
-                    try
-                    {
-                        callback.accept(getCacheSizeGB());
-                    }
-                    catch (RuntimeException e)
-                    {
-                        LOG.error("Exception thrown by cache size callback", e);
-                    }
+                    LOG.error("Exception thrown by cache size callback", e);
                 }
-            });
-        }
-        finally // Another finally block that isn't synchronized to avoid blocking other threads.
-        {
-            // Callback that should always run regardless of whether the cache size changed or not.
-            cacheSizeCalcComplete();
-        }
+            }
+        });
     }
 
     @Override
