@@ -29,7 +29,9 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Arrays;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 /**
  * A general utilities class.
@@ -220,14 +222,30 @@ public final class StaticUtilities
      * @param contentText
      * @return
      */
-    public static @NotNull Dialog<ButtonType> createConfirmDialog(String contentText)
+    public static @NotNull Dialog<ButtonType> createConfirmDialog(String contentText, ButtonType cancelButtonType, ButtonType... otherButtons)
     {
-        Dialog<ButtonType> confirm = new Alert(AlertType.CONFIRMATION, contentText);
+        Dialog<ButtonType> confirm;
+        if (otherButtons == null || otherButtons.length == 0)
+        {
+            if (cancelButtonType == null || Objects.equals(cancelButtonType, ButtonType.CANCEL))
+            {
+                confirm = new Alert(AlertType.CONFIRMATION, contentText);
+            }
+            else
+            {
+                confirm = new Alert(AlertType.CONFIRMATION, contentText, cancelButtonType);
+            }
+        }
+        else
+        {
+            confirm = new Alert(AlertType.CONFIRMATION, contentText,
+                Stream.concat(Stream.of(cancelButtonType),Arrays.stream(otherButtons)).toArray(ButtonType[]::new));
+        }
 
         // Try to left-align the cancel button.
         try
         {
-            Button cancelButton = (Button) confirm.getDialogPane().lookupButton(ButtonType.CANCEL);
+            Button cancelButton = (Button) confirm.getDialogPane().lookupButton(cancelButtonType);
             if (cancelButton != null)
             {
                 ButtonBar.setButtonData(cancelButton, ButtonData.LEFT);
@@ -243,6 +261,16 @@ public final class StaticUtilities
         }
 
         return confirm;
+    }
+
+    /**
+     * Creates a confirm dialog according to Kintsugi style standards (i.e. Cancel button left-aligned)
+     * @param contentText
+     * @return
+     */
+    public static @NotNull Dialog<ButtonType> createConfirmDialog(String contentText)
+    {
+        return createConfirmDialog(contentText, ButtonType.CANCEL);
     }
 
     public static @NotNull Dialog<ButtonType> createConfirmDialog()
