@@ -429,10 +429,12 @@ public class ImageCache<ContextType extends Context<ContextType>>
 
             monitor.setProgress(resources.getViewSet().getViewCount(), "All images completed.");
         }
-
-        // Request that the cache size be updated now that we've added to it.
-        // This should affect whether a cleanup prompt is displayed next time Kintsugi opens.
-        Global.state().getCacheModel().requestCacheSizeRefresh();
+        finally
+        {
+            // Request that the cache size be updated now that we've added to it.
+            // This should affect whether a cleanup prompt is displayed next time Kintsugi opens.
+            Global.state().getCacheModel().requestCacheSizeRefresh();
+        }
     }
 
     public final GraphicsResourcesTextureSpace<ContextType> createSampledResources(@NotNull ProgressMonitor monitor) throws IOException, UserCancellationException
