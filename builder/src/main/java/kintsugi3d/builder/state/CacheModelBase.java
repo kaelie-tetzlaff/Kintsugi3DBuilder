@@ -46,7 +46,8 @@ public abstract class CacheModelBase implements CacheModel
 {
     private static final Logger LOG = LoggerFactory.getLogger(CacheModelBase.class);
 
-    public static final File CACHE_SIZE_FILE = new File(ApplicationFolders.getUserCacheDirectory().toFile(), "cache-size.txt");
+    private static final File CACHE_SIZE_FILE = new File(ApplicationFolders.getUserCacheDirectory().toFile(), "cache-size.txt");
+    private static final String CLEAN_BY_SIZE_LIMIT_THREAD_NAME = "Clean Up Cache By Size Limit";
 
     private final @NotNull AtomicBoolean cacheCleanupInProgress;
 
@@ -500,7 +501,7 @@ public abstract class CacheModelBase implements CacheModel
                         {
                             cacheCleanupInProgress.set(false);
                         }
-                    }, "Clean Up Cache By Size Limit").start(),
+                    }, CLEAN_BY_SIZE_LIMIT_THREAD_NAME).start(),
                     // Force a complete refresh here because we want to make sure we're working from the most up-to-date cache size
                     // (otherwise we might clear more than needed).
                     // This is particularly important in case of a race condition where something triggered cache size calculation
@@ -607,7 +608,7 @@ public abstract class CacheModelBase implements CacheModel
                 // rebuild project cache sizes and try again.
                 // If a concurrent request is already building the cache size info, that's fine; we just need a consistent state to work from.
                 requestCacheSizeRefresh(null,
-                    () ->
+                    () -> new Thread(() ->
                     {
                         // Check for a concurrent process that started while recalculating cache size.
                         if (cacheCleanupInProgress.compareAndSet(false, true))
@@ -628,7 +629,7 @@ public abstract class CacheModelBase implements CacheModel
                         {
                             warnConcurrentCleanup();
                         }
-                    },
+                    }, CLEAN_BY_SIZE_LIMIT_THREAD_NAME).start(),
                     false);
             }
             else
