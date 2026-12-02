@@ -46,6 +46,8 @@ public abstract class CacheModelBase implements CacheModel
 {
     private static final Logger LOG = LoggerFactory.getLogger(CacheModelBase.class);
 
+    public static final File CACHE_SIZE_FILE = new File(ApplicationFolders.getUserCacheDirectory().toFile(), "cache-size.txt");
+
     private final @NotNull AtomicBoolean cacheCleanupInProgress;
 
     /**
@@ -792,32 +794,31 @@ public abstract class CacheModelBase implements CacheModel
 
     private static void saveCacheSize(long newCacheSize)
     {
-        File cacheSizeFile = new File(ApplicationFolders.getUserCacheDirectory().toFile(), "cache-size.txt");
         try
         {
-            Files.writeString(cacheSizeFile.toPath(), Long.toString(newCacheSize));
+            Files.writeString(CACHE_SIZE_FILE.toPath(), Long.toString(newCacheSize));
         }
         catch (IOException e)
         {
-            LOG.error("Failed to save cache size: {}", cacheSizeFile, e);
+            LOG.error("Failed to save cache size: {}", CACHE_SIZE_FILE, e);
         }
     }
 
     protected static long loadCacheSize()
     {
-        File cacheSizeFile = new File(ApplicationFolders.getUserCacheDirectory().toFile(), "cache-size.txt");
         try
         {
-            long cacheSize = Long.parseLong(Files.readString(cacheSizeFile.toPath()));
+            long cacheSize = Long.parseLong(Files.readString(CACHE_SIZE_FILE.toPath()));
             return cacheSize >= 0 ? cacheSize : -1;
         }
         catch (NoSuchFileException e)
         {
+            LOG.info("No prior cache size file: {}", CACHE_SIZE_FILE, e);
             return -1;
         }
         catch (IOException | NumberFormatException e)
         {
-            LOG.error("Failed to load cache size: {}", cacheSizeFile, e);
+            LOG.error("Failed to load cache size: {}", CACHE_SIZE_FILE, e);
             return -1;
         }
     }
