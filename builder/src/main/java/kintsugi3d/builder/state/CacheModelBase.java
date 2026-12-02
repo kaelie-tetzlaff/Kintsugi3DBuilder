@@ -36,6 +36,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.*;
 import java.util.Map.Entry;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
@@ -59,6 +60,8 @@ public abstract class CacheModelBase implements CacheModel
      */
     private volatile @Nullable Thread cacheSizeCalcThread;
 
+    private final Collection<Runnable> cacheSizeCalcCompleteCallbacks = new CopyOnWriteArrayList<>();
+
     protected CacheModelBase()
     {
         cacheCleanupInProgress = new AtomicBoolean(false);
@@ -69,16 +72,19 @@ public abstract class CacheModelBase implements CacheModel
     /**
      * Load cache size from file, replacing any current computed cache size and individual project cache sizes.
      * If load fails, cache size calculation will be requested for the next time the application launches.
-     * @param callback Only runs if a real cache size was loaded successfully.
+     * @param cacheSizeLoadCallback Only runs if a real cache size was loaded successfully.
      */
-    public final void initCacheSizeFromFile(Runnable callback)
+    public final void initCacheSizeFromFile(Runnable cacheSizeLoadCallback)
     {
         // Must be called after object construction to avoid race conditions with subclass constructors.
         long loadedCacheSize = loadCacheSize();
         if (loadedCacheSize >= 0) // no-op if cache size was not loaded; don't trigger callback.
         {
+            // Only add a callback if we're actually loading from the file.
+            cacheSizeCalcCompleteCallbacks.add(cacheSizeLoadCallback);
+
             // Note: individual project sizes aren't saved and will need to be rebuilt if cache cleanup is requested.
-            updateCacheSize(loadedCacheSize, Map.of(), callback);
+            updateCacheSize(loadedCacheSize, Map.of());
         }
         else
         {
@@ -91,14 +97,8 @@ public abstract class CacheModelBase implements CacheModel
      *
      * @param newCacheSize
      * @param newProjectSizes
-     * @param onCompleteCallback Called after the cache sizes have been fully posted.  May run on a separate thread (i.e. the JavaFX thread).
      */
-    protected abstract void updateCacheSize(long newCacheSize, Map<String, Long> newProjectSizes, @Nullable Runnable onCompleteCallback);
-
-    protected final void updateCacheSize(long newCacheSize, Map<String, Long> newProjectSizes)
-    {
-        updateCacheSize(newCacheSize, newProjectSizes, null);
-    }
+    protected abstract void updateCacheSize(long newCacheSize, Map<String, Long> newProjectSizes);
 
     protected abstract void setCacheSizeCalcInProgress(boolean cacheSizeCalcInProgress);
 
@@ -709,7 +709,8 @@ public abstract class CacheModelBase implements CacheModel
      * If invoked, the callback will always be invoked from the JavaFX Application Thread.
      *
      * @param cacheSizeChangeCallback Runs only if the cache size changed.
-     * @param onCompleteCallback      Always runs regardless of whether the cache size changed.  Also runs on the JavaFX thread.
+     * @param onCompleteCallback Called after the cache sizes have been fully posted (whether or not they changed).
+     *                           May run on a separate thread (i.e. the JavaFX thread).
      */
     protected final void requestCacheSizeRefresh(@Nullable DoubleConsumer cacheSizeChangeCallback, @Nullable Runnable onCompleteCallback)
     {
@@ -718,6 +719,11 @@ public abstract class CacheModelBase implements CacheModel
             if (cacheSizeChangeCallback != null)
             {
                 addCacheSizeChangeCallback(cacheSizeChangeCallback);
+            }
+
+            if (onCompleteCallback != null)
+            {
+                cacheSizeCalcCompleteCallbacks.add(onCompleteCallback);
             }
 
             if (cacheSizeCalcThread == null) // only want one thread running at a time.
@@ -735,7 +741,7 @@ public abstract class CacheModelBase implements CacheModel
                         saveCacheSize(newCacheSize);
 
                         // Implementation-provided cache size mutator
-                        updateCacheSize(newCacheSize, newProjectSizes, onCompleteCallback);
+                        updateCacheSize(newCacheSize, newProjectSizes);
                     }
                     catch (RuntimeException e)
                     {
@@ -751,11 +757,7 @@ public abstract class CacheModelBase implements CacheModel
                             setCacheSizeCalcInProgress(false);
                         }
 
-                        // Callback that should always run regardless of whether the cache size changed or not.
-                        if (onCompleteCallback != null)
-                        {
-                            onCompleteCallback.run();
-                        }
+                        cacheSizeCalcComplete();
                     }
                 }, "Cache Size Calculation");
 
@@ -764,6 +766,15 @@ public abstract class CacheModelBase implements CacheModel
             }
 
             // If cache size calc thread is already running, then it should eventually trigger the listener registered above.
+        }
+    }
+
+    protected final void cacheSizeCalcComplete()
+    {
+        // Callback that should always run regardless of whether the cache size changed or not.
+        synchronized (cacheSizeCalcCompleteCallbacks)
+        {
+            cacheSizeCalcCompleteCallbacks.forEach(Runnable::run);
         }
     }
 

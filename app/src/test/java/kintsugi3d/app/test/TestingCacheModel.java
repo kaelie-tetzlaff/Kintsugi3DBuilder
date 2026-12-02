@@ -17,7 +17,6 @@ package kintsugi3d.app.test;
 
 import kintsugi3d.builder.state.CacheModelBase;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -60,7 +59,7 @@ public class TestingCacheModel extends CacheModelBase
     }
 
     @Override
-    protected final void updateCacheSize(long newCacheSize, @NotNull Map<String, Long> newProjectSizes, @Nullable Runnable onCompleteCallback)
+    protected final void updateCacheSize(long newCacheSize, @NotNull Map<String, Long> newProjectSizes)
     {
         try
         {
@@ -96,10 +95,7 @@ public class TestingCacheModel extends CacheModelBase
         finally // Another finally block that isn't synchronized to avoid blocking other threads.
         {
             // Callback that should always run regardless of whether the cache size changed or not.
-            if (onCompleteCallback != null)
-            {
-                onCompleteCallback.run();
-            }
+            cacheSizeCalcComplete();
         }
     }
 
