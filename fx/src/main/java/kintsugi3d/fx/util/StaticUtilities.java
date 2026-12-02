@@ -29,8 +29,6 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.text.NumberFormat;
-import java.text.ParseException;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.stream.Stream;
@@ -83,11 +81,10 @@ public final class StaticUtilities
             {
                 try
                 {
-                    NumberFormat numberInstance = NumberFormat.getNumberInstance();
-                    double value = numberInstance.parse(textField.getText()).doubleValue();
-                    textField.setText(numberInstance.format(wrapAround(min, max, value)));
+                    double value = Double.parseDouble(textField.getText());
+                    textField.setText(Double.toString(wrapAround(min, max, value)));
                 }
-                catch (ParseException e)
+                catch (NumberFormatException nfe)
                 {
                     //do nothing
                 }
@@ -104,11 +101,10 @@ public final class StaticUtilities
             {
                 try
                 {
-                    NumberFormat numberInstance = NumberFormat.getNumberInstance();
-                    double value = numberInstance.parse(textField.getText()).doubleValue();
-                    textField.setText(numberInstance.format(clamp(min, max, value)));
+                    double value = Double.parseDouble(textField.getText());
+                    textField.setText(Double.toString(clamp(min, max, value)));
                 }
-                catch (ParseException e)
+                catch (NumberFormatException nfe)
                 {
                     //do nothing
                 }
@@ -136,10 +132,10 @@ public final class StaticUtilities
         {
             try
             {
-                NumberFormat.getNumberInstance().parse(text);
+                Double.parseDouble(text);
                 return change;
             }
-            catch (ParseException e)
+            catch (NumberFormatException e)
             {
                 return null;
             }
@@ -155,11 +151,10 @@ public final class StaticUtilities
             {
                 try
                 {
-                    NumberFormat numberInstance = NumberFormat.getNumberInstance();
-                    double value = numberInstance.parse(textField.getText()).doubleValue();
-                    textField.setText(numberInstance.format(Math.round(clamp(min, max, value))));
+                    double value = Double.parseDouble(textField.getText());
+                    textField.setText(Long.toString(Math.round(clamp(min, max, value))));
                 }
-                catch (ParseException e)
+                catch (NumberFormatException nfe)
                 {
                     //do nothing
                 }
