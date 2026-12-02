@@ -45,14 +45,13 @@
     -fx-background-color: -kintsugi3d-palette-4;
 }
 
-.dialog-pane {
-    -fx-min-width: 766;
-    -fx-min-height: 335;
-}
-
 .dialog-pane > .content {
     -fx-font-style: normal;
     -fx-font-size: 14px;
+    -fx-min-width: 24em;
+    -fx-pref-width: 24em;
+    -fx-max-width: 24em;
+    -fx-min-height: 9em;
 }
 
 .dialog-pane:header .header-panel {
@@ -62,7 +61,7 @@
 }
 
 .dialog-pane .button-bar > .container {
-    -fx-padding: 52 0 0 0;
+    -fx-padding: 24 0 0 0;
 }
 
 .dialog-pane > .button-bar .button {

@@ -22,6 +22,7 @@ import javafx.scene.control.ListView;
 import javafx.scene.layout.Pane;
 import javafx.stage.Window;
 import kintsugi3d.fx.core.JavaFXState;
+import kintsugi3d.fx.experience.SystemSettings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -47,14 +48,13 @@ public class SystemSettingsController
     private static final Map<String, String> SETTINGS_PAGES =
         Collections.unmodifiableMap(
             Stream.of(
-                Map.entry("Cache Settings", "/fxml/modals/systemsettings/CacheSettings.fxml"),
-                Map.entry("Lighting Settings", "/fxml/modals/systemsettings/LightingSettings.fxml"),
-                Map.entry("Photo Projection Settings", "/fxml/modals/systemsettings/PhotoProjectionSettings.fxml"),
-                Map.entry("System Memory Settings", "/fxml/modals/systemsettings/SystemMemorySettings.fxml"),
-                Map.entry("Visual Settings", "/fxml/modals/systemsettings/VisualSettings.fxml"),
-                Map.entry("External Application Settings", "/fxml/modals/systemsettings/ExternalApplicationSettings.fxml")
-            )
-            .collect(Collectors.toMap(Entry::getKey, Entry::getValue, (u, v) -> u, LinkedHashMap::new)));
+                Map.entry(SystemSettings.CACHE, "/fxml/modals/systemsettings/CacheSettings.fxml"),
+                Map.entry(SystemSettings.LIGHTING, "/fxml/modals/systemsettings/LightingSettings.fxml"),
+                Map.entry(SystemSettings.PHOTO_PROJECTION, "/fxml/modals/systemsettings/PhotoProjectionSettings.fxml"),
+                Map.entry(SystemSettings.SYSTEM_MEMORY, "/fxml/modals/systemsettings/SystemMemorySettings.fxml"),
+                Map.entry(SystemSettings.VISUAL, "/fxml/modals/systemsettings/VisualSettings.fxml"),
+                Map.entry(SystemSettings.EXTERNAL_APPLICATION, "/fxml/modals/systemsettings/ExternalApplicationSettings.fxml"))
+        .collect(Collectors.toMap(Entry::getKey, Entry::getValue, (u, v) -> u, LinkedHashMap::new)));
 
     public final void initializeSettingsPages(Window parentWindow, JavaFXState state)
     {
@@ -87,6 +87,11 @@ public class SystemSettingsController
             }
         });
         settingsListView.setFixedCellSize(40);
+    }
+
+    public final void selectPage(String pageName)
+    {
+        settingsListView.getSelectionModel().select(pageName);
     }
 
     //fill the listView with the fxml files in String folderPath

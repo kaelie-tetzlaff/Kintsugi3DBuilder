@@ -24,7 +24,7 @@
       xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="kintsugi3d.fx.controllers.modals.systemsettings.CacheSettingsController">
     <Label fx:id="cacheSizeLabel" styleClass="wireframeBody" text="Cache Size: (calculating...)"/>
-    <Button mnemonicParsing="false" fx:id="cleanCacheButton" onAction="#cleanUpCacheButton" styleClass="wireframeBodyLarge" text="Clean Up Cache"/>
+    <Button mnemonicParsing="false" onAction="#cleanUpCacheButton" styleClass="wireframeBodyLarge" text="Clean Up Cache"/>
     <VBox spacing="8" alignment="CENTER">
         <HBox spacing="8" alignment="CENTER_LEFT">
             <CheckBox styleClass="wireframeBody" fx:id="sizeCheck"/>

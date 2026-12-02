@@ -21,7 +21,6 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.control.Alert.AlertType;
-import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
@@ -34,6 +33,7 @@ import kintsugi3d.fx.internal.ObservableCacheModel;
 import kintsugi3d.fx.internal.ObservableGeneralSettingsModel;
 import kintsugi3d.fx.util.SafeFloatStringConverter;
 import kintsugi3d.fx.util.SafeNumberStringConverter;
+import kintsugi3d.fx.util.StaticUtilities;
 import org.jetbrains.annotations.NotNull;
 
 import java.awt.*;
@@ -51,7 +51,6 @@ public class CacheSettingsController implements SystemSettingsControllerBase
     @FXML private Label previewImageCacheLabel;
     @FXML private Label specularFitCacheLabel;
     @FXML private Label cacheSizeLabel;
-    @FXML private Button cleanCacheButton;
 
     private ObservableCacheModel cacheModel;
 
@@ -76,7 +75,8 @@ public class CacheSettingsController implements SystemSettingsControllerBase
             .otherwise(new ReadOnlyStringWrapper("Cache Size: (calculating...)")));
 
         // Request a refresh of the cache size without an explicit callback.
-        cacheModel.requestCacheSizeRefresh();
+        // Don't force a new refresh since we don't want to essentially spam an endless queue of refresh requests.
+        cacheModel.requestCacheSizeRefresh(false);
 
         bind(state.getSettingsModel());
     }
@@ -89,10 +89,15 @@ public class CacheSettingsController implements SystemSettingsControllerBase
 
         numGB.textProperty().bindBidirectional(injectedSettingsModel.getNumericProperty("cacheSizeLimit"),
             new SafeFloatStringConverter(32.0f));
+        StaticUtilities.makeClampedNumeric(0.0, Double.POSITIVE_INFINITY, numGB);
+
         numRecent.textProperty().bindBidirectional(injectedSettingsModel.getNumericProperty("recentProjectLimit"),
             new SafeNumberStringConverter(5));
+        StaticUtilities.makeClampedInteger(0, Integer.MAX_VALUE, numRecent);
+
         numDays.textProperty().bindBidirectional(injectedSettingsModel.getNumericProperty("fileAgeLimit"),
             new SafeNumberStringConverter(30));
+        StaticUtilities.makeClampedInteger(0, Integer.MAX_VALUE, numDays);
     }
 
     @FXML private void openDirectory(@NotNull MouseEvent e)

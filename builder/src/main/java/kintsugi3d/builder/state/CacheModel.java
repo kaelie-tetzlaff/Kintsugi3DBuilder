@@ -43,9 +43,20 @@ public interface CacheModel
 
     boolean isCacheSizeCalcInProgress();
 
+    /**
+     * Requests that the cache size be recalculated without any callback.
+     * If a request is already running when this method is invoked, another request will not be started.
+     */
     void requestCacheSizeRefresh();
+
+    /**
+     * Requests that the cache size be recalculated without any callback.
+     * @param forceNewRefresh Whether or not to start another request if another request is already running when this method is invoked.
+     */
+    void requestCacheSizeRefresh(boolean forceNewRefresh);
 
     void requestClearCache();
 
     void requestCleanUpBothCaches(Map<File, Consumer<File[]>> deleteMethods);
+
 }
