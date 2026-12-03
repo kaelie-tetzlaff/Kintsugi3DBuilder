@@ -27,9 +27,22 @@ public interface InputSource
      *
      * @return the masks directory
      */
-    File getMasksDirectory();
+    @Nullable File getMasksDirectory();
 
+    /**
+     * Implicitly also sets masksEnabled to true.
+     * @param file If null, indicates that the masks directory should be reset to its original value.
+     */
     void setMasksDirectory(@Nullable File file);
+
+    boolean areMasksEnabled();
+
+    /**
+     * Enable or disable masks.  After disabling and re-enabling,getMasksDirectory should retain the same file path
+     * that it had before it was first disabled.
+     * @param masksEnabled
+     */
+    void setMasksEnabled(boolean masksEnabled);
 
     /**
      * For setting the initial directory of the masks directory chooser. Not guaranteed to be the actual masks directory.

@@ -52,8 +52,11 @@ public final class MetashapeChunk
     private @Nullable Integer defaultModelID;
     private MetashapeModel currentModel;
     private File thumbnailsDir;
-    private File masksDir;
-    private File masksDirOverride;
+
+    private @Nullable File masksDir;
+    private @Nullable File masksDirOverride;
+
+    private boolean masksEnabled;
 
     public static @NotNull MetashapeChunk parseFromElement(@NotNull MetashapeDocument document, @NotNull Element chunkElement) throws IOException
     {
@@ -431,15 +434,38 @@ public final class MetashapeChunk
         return metashapeDocument;
     }
 
-    public File getMasksDirectory()
+    public boolean hasImportedMasks()
     {
-        return masksDirOverride == null ? masksDir : masksDirOverride;
+        return masksDir != null;
     }
 
-    public void setMasksDirectoryOverride(File dir)
+    public @Nullable File getMasksDirectory()
+    {
+        if (masksEnabled)
+        {
+            return masksDirOverride == null ? masksDir : masksDirOverride;
+        }
+        else
+        {
+            return null;
+        }
+    }
+
+    public void setMasksDirectoryOverride(@Nullable File dir)
     {
         masksDirOverride = dir;
     }
+
+    public boolean areMasksEnabled()
+    {
+        return masksEnabled;
+    }
+
+    public void setMasksEnabled(boolean masksEnabled)
+    {
+        this.masksEnabled = masksEnabled;
+    }
+
 
     @Override
     public boolean equals(Object obj)

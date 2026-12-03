@@ -28,7 +28,7 @@ public class ViewSetLoadOptions
 {
     private ViewSetDirectories mainDirectories = new ViewSetDirectories();
     private File geometryFile;
-    private File masksDirectory;
+    private @Nullable File masksDirectory;
     private String orientationViewName;
     private double orientationViewRotation;
     private @Nullable UUID uuid;
@@ -54,12 +54,12 @@ public class ViewSetLoadOptions
         this.geometryFile = geometryFile;
     }
 
-    public final File getMasksDirectory()
+    public final @Nullable File getMasksDirectory()
     {
         return masksDirectory;
     }
 
-    public final void setMasksDirectory(File masksDirectory)
+    public final void setMasksDirectory(@Nullable File masksDirectory)
     {
         this.masksDirectory = masksDirectory;
     }

@@ -45,6 +45,18 @@ public abstract class ValidatedInputSourceBase extends ViewSelectableBase implem
     }
 
     @Override
+    public final boolean areMasksEnabled()
+    {
+        return original.areMasksEnabled();
+    }
+
+    @Override
+    public final void setMasksEnabled(boolean masksEnabled)
+    {
+        original.setMasksEnabled(masksEnabled);
+    }
+
+    @Override
     public final File getInitialMasksDirectory()
     {
         return original.getInitialMasksDirectory();
