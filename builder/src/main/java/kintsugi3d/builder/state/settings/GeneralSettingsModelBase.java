@@ -23,7 +23,7 @@ import java.util.NoSuchElementException;
 
 public abstract class GeneralSettingsModelBase implements GeneralSettingsModel
 {
-    protected abstract Object getUnchecked(String name);
+    protected abstract @Nullable Object getUnchecked(String name);
     protected abstract void setUnchecked(String name, @Nullable Object value);
 
     @Override

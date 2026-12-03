@@ -32,7 +32,7 @@ import java.util.stream.Stream;
  */
 public class ShaderDataCard extends ProjectDataCard
 {
-    private final ShaderInfo shader;
+    private final @NotNull ShaderInfo shader;
 
     /**
      * Used in initialization
