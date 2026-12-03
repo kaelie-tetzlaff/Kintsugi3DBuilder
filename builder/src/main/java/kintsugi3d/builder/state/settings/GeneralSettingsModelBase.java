@@ -27,7 +27,7 @@ public abstract class GeneralSettingsModelBase implements GeneralSettingsModel
     protected abstract void setUnchecked(String name, @Nullable Object value);
 
     @Override
-    public final Object getObject(String name)
+    public final @Nullable Object getObject(String name)
     {
         if (exists(name))
         {
@@ -46,7 +46,7 @@ public abstract class GeneralSettingsModelBase implements GeneralSettingsModel
         if (exists(name))
         {
             Object value = getUnchecked(name);
-            if (settingType.isAssignableFrom(value.getClass()))
+            if (value != null && settingType.isAssignableFrom(value.getClass()))
             {
                 return (T) value;
             }

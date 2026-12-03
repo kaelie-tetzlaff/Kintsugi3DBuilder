@@ -103,7 +103,7 @@ public class ShaderDataCard extends ProjectDataCard
             actionGroups, isEnabled);
     }
 
-    public final ShaderInfo getShader()
+    public final @NotNull ShaderInfo getShader()
     {
         return shader;
     }
