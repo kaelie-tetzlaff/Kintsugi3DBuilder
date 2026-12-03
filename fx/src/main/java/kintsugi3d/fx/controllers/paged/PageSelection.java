@@ -38,7 +38,8 @@ public class PageSelection<T> implements Selection
     }
 
     @Override
-    public final void advanceAsSelection()
+    public final boolean tryAdvanceAsSelection()
     {
+        return true;
     }
 }

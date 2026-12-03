@@ -16,54 +16,37 @@
 package kintsugi3d.fx.controllers.paged;
 
 import javafx.stage.DirectoryChooser;
-import javafx.stage.Stage;
 import javafx.stage.Window;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
-import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
-public final class DirectoryChooserSelection implements Selection
+public final class DirectoryChooserSelection extends FilesystemChooserSelection
 {
-    private final Supplier<File> initialDirectorySupplier;
-    private final Consumer<File> advanceMethod;
     private final DirectoryChooser directoryChooser = new DirectoryChooser();
-    private final SelectionPageController<?, ?> selectionPageController;
-    private File chosenFile; // represents the file chosen through file chooser, which may or may not be the final selection
 
     public DirectoryChooserSelection(
-        SelectionPageController<?, ?> selectionPageController, Supplier<File> initialDirectorySupplier, Consumer<File> advanceMethod)
+        SelectionPageController<?, ?> selectionPageController, Predicate<File> advanceMethod, @Nullable Supplier<File> initialDirectorySupplier)
     {
-        this.selectionPageController = selectionPageController;
-        this.initialDirectorySupplier = initialDirectorySupplier;
-        this.advanceMethod = advanceMethod;
+        super(selectionPageController, advanceMethod, initialDirectorySupplier);
+    }
+
+    public DirectoryChooser getDirectoryChooser()
+    {
+        return directoryChooser;
     }
 
     @Override
-    public void onRefresh()
+    protected void setInitialDirectory(File file)
     {
-        directoryChooser.setInitialDirectory(initialDirectorySupplier.get());
+        getDirectoryChooser().setInitialDirectory(file);
     }
 
     @Override
-    public void onSelect()
+    protected File showDialog(Window owner)
     {
-        Window owner = ((Stage) selectionPageController.getRootNode().getScene().getWindow()).getOwner();
-        File file = directoryChooser.showDialog(owner);
-        if (file != null)
-        {
-            directoryChooser.setInitialDirectory(file);
-            chosenFile = file;
-        }
-        else
-        {
-            selectionPageController.deselect();
-        }
-    }
-
-    @Override
-    public void advanceAsSelection()
-    {
-        advanceMethod.accept(chosenFile);
+        return directoryChooser.showDialog(owner);
     }
 }

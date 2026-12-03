@@ -15,6 +15,8 @@
 
 package kintsugi3d.fx.controllers.paged;
 
+import org.jetbrains.annotations.Nullable;
+
 @FunctionalInterface
 public interface Selection
 {
@@ -31,5 +33,10 @@ public interface Selection
         return true;
     }
 
-    void advanceAsSelection();
+    default @Nullable String getDetails()
+    {
+        return null;
+    }
+
+    boolean tryAdvanceAsSelection();
 }

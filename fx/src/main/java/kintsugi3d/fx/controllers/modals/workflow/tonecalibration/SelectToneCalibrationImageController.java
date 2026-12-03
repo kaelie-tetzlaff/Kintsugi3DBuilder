@@ -15,109 +15,123 @@
 
 package kintsugi3d.fx.controllers.modals.workflow.tonecalibration;
 
-import javafx.beans.property.ObjectProperty;
-import javafx.beans.property.SimpleObjectProperty;
-import javafx.fxml.FXML;
-import javafx.scene.control.*;
-import javafx.scene.layout.Pane;
-import javafx.scene.layout.Region;
-import javafx.stage.FileChooser;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
 import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.viewset.View;
 import kintsugi3d.builder.core.viewset.ViewSet;
-import kintsugi3d.fx.controllers.paged.NonDataPageControllerBase;
+import kintsugi3d.fx.controllers.paged.FileChooserSelection;
+import kintsugi3d.fx.controllers.paged.NonDataSelectionPageController;
+import kintsugi3d.fx.controllers.paged.Selection;
 import kintsugi3d.fx.internal.ObservableProjectModel;
 import kintsugi3d.fx.util.StaticUtilities;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
-public class SelectToneCalibrationImageController extends NonDataPageControllerBase
+public class SelectToneCalibrationImageController extends NonDataSelectionPageController
 {
     private static final Logger LOG = LoggerFactory.getLogger(SelectToneCalibrationImageController.class);
 
-    @FXML private Pane rootPane;
-
-    @FXML private ToggleButton primaryViewImageButton;
-    @FXML private ToggleButton previousImageButton;
-    @FXML private ToggleButton selectImageFileButton;
-    @FXML private Label selectImageFileLabel;
-
-    private final @NotNull FileChooser imageFileChooser;
-    private final ObjectProperty<File> selectedImageFile = new SimpleObjectProperty<>(null);
-
-    private final ToggleGroup buttonGroup = new ToggleGroup();
-
-    public SelectToneCalibrationImageController()
+    private final Selection primaryView = () ->
     {
-        imageFileChooser = new FileChooser();
-        imageFileChooser.setTitle("Select tone calibration image");
-    }
-
-    @Override
-    public final Region getRootNode()
-    {
-        return rootPane;
-    }
-
-    @Override
-    public final void initPage()
-    {
-        buttonGroup.getToggles().add(primaryViewImageButton);
-        buttonGroup.getToggles().add(previousImageButton);
-        buttonGroup.getToggles().add(selectImageFileButton);
-
-        buttonGroup.selectToggle(primaryViewImageButton);
-
-        buttonGroup.selectedToggleProperty().addListener((observable, oldValue, newValue) ->
+        View view = Global.io().getLoadedViewSet().getPrimaryView();
+        if (view != null)
         {
-            if (Objects.equals(newValue, selectImageFileButton))
+            try
             {
-                selectImageFileAction();
+                // Just validate that the full res image file exists.
+                view.findFullResImageFile();
+
+                // Don't remember the image if it was just the calibrated primary view.
+                // (We don't want users to be given the default option to use the old view for the eyedropper step
+                // if they switch to a new calibrated view.)
+                return tryAdvanceForFile(null);
             }
-            else if (Objects.equals(newValue, previousImageButton))
+            catch (FileNotFoundException e)
             {
-                if (hasPreviousColorCheckerImage())
-                {
-                    selectedImageFile.set(getState().getProjectModel().getColorCheckerFile());
-                    refreshImageLabel();
-                }
-                else
-                {
-                    selectedImageFile.set(null);
-                }
+                error("File not found", String.format("Could not find file: %s", view.getFullResImageFile()));
+                return false;
             }
-        });
-
-        selectImageFileLabel.visibleProperty().bind(selectImageFileButton.selectedProperty()
-            .or(previousImageButton.selectedProperty().and(selectedImageFile.isNotNull())));
-
-        getCanAdvanceObservable().bind(buttonGroup.selectedToggleProperty().isNotNull());
-    }
-
-    @Override
-    public final void refresh()
-    {
-        if (hasPreviousColorCheckerImage())
-        {
-            previousImageButton.setText("Use previously chosen image");
-            selectedImageFile.set(getState().getProjectModel().getColorCheckerFile());
-            refreshImageLabel();
         }
         else
         {
-            previousImageButton.setText("Skip (no tone curve)");
+            error("No primary view selected", "No primary view selected.");
+            return false;
         }
+    };
+
+    private final FileChooserSelection selectImageFile =
+        new FileChooserSelection(this, this::tryAdvanceForFile, this::getInitialDirectory);
+
+    private final Selection previousImage = new Selection()
+    {
+        @Override
+        public @NotNull String getDetails()
+        {
+            return getState().getProjectModel().getColorCheckerFile().getName();
+        }
+
+        @Override
+        public boolean tryAdvanceAsSelection()
+        {
+            ensureLuminanceEncodingExists();
+            return true;
+        }
+    };
+
+    public SelectToneCalibrationImageController()
+    {
+    }
+
+    @Override
+    protected final Selection getInitialSelection()
+    {
+        if (hasPreviousColorCheckerImage())
+        {
+            return previousImage;
+        }
+        else
+        {
+            return primaryView;
+        }
+    }
+
+
+    @Override
+    protected final String getPrompt()
+    {
+        return "What image do you want to use for tone calibration?";
+    }
+
+    @Override
+    protected final Set<Map.Entry<String, Selection>> getChoices()
+    {
+        // Lazily apply custom options to the file chooser.
+        selectImageFile.getFileChooser().setTitle("Select tone calibration image");
+
+        var commonOptions = Map.of(
+            "Use calibrated reference view", primaryView,
+            "Select image from file...", selectImageFile).entrySet();
 
         if (hasPreviousColorCheckerImage())
         {
-            // Default unless the user has never selected a calibration image.
-            buttonGroup.selectToggle(previousImageButton);
+            return Stream.concat(commonOptions.stream(),
+                    Stream.of(new AbstractMap.SimpleEntry<>("Use previously chosen image", previousImage)))
+                .collect(Collectors.toSet());
+        }
+        else
+        {
+            return Stream.concat(commonOptions.stream(),
+                    Stream.of(new AbstractMap.SimpleEntry<>("Skip (no tone curve)", (Selection)() -> true)))
+                .collect(Collectors.toSet());
         }
     }
 
@@ -127,109 +141,79 @@ public class SelectToneCalibrationImageController extends NonDataPageControllerB
         return project.getColorCheckerFile() != null && project.getColorCheckerFile().exists();
     }
 
-    @Override
-    public final boolean tryAdvance()
+    private boolean tryAdvanceForFile(@Nullable File imageFile)
     {
-        ViewSet viewSet = Global.io().getLoadedViewSet();
-
-        File imageFile = null;
-        if (Objects.equals(buttonGroup.getSelectedToggle(), primaryViewImageButton))
+        if (confirmAndClearLuminanceEncoding())
         {
-            View primaryView = viewSet.getPrimaryView();
-            if (primaryView != null)
+            // Luminance encoding was cleared.
+
+            if (imageFile != null)
             {
-                try
-                {
-                    imageFile = primaryView.findFullResImageFile();
-                }
-                catch (FileNotFoundException e)
-                {
-                    error("File not found", String.format("Could not find file: %s", primaryView.getFullResImageFile()));
-                    return false;
-                }
+                LOG.debug("Setting new color calibration image: {}", imageFile);
             }
             else
             {
-                error("No primary view selected", "No primary view selected.");
+                LOG.debug("No explicit color calibration image set.");
+            }
+
+            getState().getProjectModel().setColorCheckerFile(imageFile);
+
+            // Now create a default luminance encoding.
+            ensureLuminanceEncodingExists();
+
+            return true;
+        }
+        else
+        {
+            // User canceled after warning.
+            return false;
+        }
+    }
+
+    /**
+     *
+     * @return true if user cancelled; false otherwise (luminance encoding is cleared).
+     */
+    private static boolean confirmAndClearLuminanceEncoding()
+    {
+        ViewSet viewSet = Global.io().getLoadedViewSet();
+        if (viewSet.hasCustomLuminanceEncoding())
+        {
+            Dialog<ButtonType> alert = StaticUtilities.createConfirmDialog("This will clear any previous tone calibration values!");
+            alert.setHeaderText("Change tone calibration image?");
+            Optional<@NotNull ButtonType> confirmResult = alert.showAndWait();
+            if (confirmResult.isEmpty() || !Objects.equals(confirmResult.get(), ButtonType.OK))
+            {
                 return false;
             }
         }
-        else if (Objects.equals(buttonGroup.getSelectedToggle(), selectImageFileButton))
-        {
-            imageFile = selectedImageFile.get();
-        }
 
-        if (imageFile != null)
-        {
-            if (viewSet.hasCustomLuminanceEncoding())
-            {
-                Dialog<ButtonType> alert = StaticUtilities.createConfirmDialog("This will clear any previous tone calibration values!");
-                alert.setHeaderText("Change tone calibration image?");
-                Optional<@NotNull ButtonType> confirmResult = alert.showAndWait();
-                if (confirmResult.isEmpty() || !Objects.equals(confirmResult.get(), ButtonType.OK))
-                {
-                    return false;
-                }
-            }
-
-            viewSet.clearLuminanceEncoding();
-
-            // Don't remember the image if it was just the calibrated primary view.
-            // (We don't want users to be given the default option to use the old view for the eyedropper step
-            // if they switch to a new calibrated view.)
-            if (Objects.equals(buttonGroup.getSelectedToggle(), primaryViewImageButton))
-            {
-                getState().getProjectModel().setColorCheckerFile(null);
-            }
-            else
-            {
-                LOG.debug("Setting new color calibration image: {}", imageFile);
-                getState().getProjectModel().setColorCheckerFile(imageFile);
-            }
-        }
-
-        // Skip is selected if and only if there is no previous image (i.e. button is actually labelled "Skip")
-        // and the button itself is selected.
-        // Thus is there is a previous image or the button is not selected, some image has been selected.
-        if ((!Objects.equals(buttonGroup.getSelectedToggle(), previousImageButton) || hasPreviousColorCheckerImage()) && !viewSet.hasCustomLuminanceEncoding())
-        {
-            // Skip was not selected and view set doesn't currently have a luminance encoding:
-            // Give it a "dummy" encoding so that the checkbox is selected by default on the next page.
-            viewSet.setLuminanceEncoding(new double[] { 1.0 }, new byte[] { (byte)0xFF });
-        }
-
+        viewSet.clearLuminanceEncoding();
         return true;
     }
 
-    private void selectImageFileAction()
+    private static void ensureLuminanceEncodingExists()
     {
-        // Don't show file chooser when deselecting
-        if (!selectImageFileButton.isSelected())
+        ViewSet viewSet = Global.io().getLoadedViewSet();
+        if (!viewSet.hasCustomLuminanceEncoding())
         {
-            return;
+            // Skip was not selected and view set doesn't currently have a luminance encoding:
+            // Give it a "dummy" encoding so that the checkbox is selected by default on the next page.
+            viewSet.setLuminanceEncoding(new double[]{1.0}, new byte[]{(byte) 0xFF});
         }
+    }
 
-        ObservableProjectModel project = getState().getProjectModel();
-        File colorCheckerFile = project.getColorCheckerFile();
+    private File getInitialDirectory()
+    {
+        File colorCheckerFile = getState().getProjectModel().getColorCheckerFile();
         if (colorCheckerFile != null && colorCheckerFile.exists())
         {
-            imageFileChooser.setInitialDirectory(colorCheckerFile.getParentFile());
+            return colorCheckerFile.getParentFile();
         }
         else
         {
             ViewSet viewSet = Global.io().getLoadedViewSet();
-            imageFileChooser.setInitialDirectory(viewSet.getFullResImageDirectory());
+            return viewSet.getFullResImageDirectory();
         }
-        File temp = imageFileChooser.showOpenDialog(rootPane.getScene().getWindow());
-        if (temp != null)
-        {
-            selectedImageFile.set(temp);
-            refreshImageLabel();
-        }
-    }
-
-    private void refreshImageLabel()
-    {
-        selectImageFileLabel.setText(String.format("Selected: %s", selectedImageFile.get().getName()));
     }
 }

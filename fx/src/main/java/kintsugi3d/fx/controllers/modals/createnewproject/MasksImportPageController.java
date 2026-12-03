@@ -19,14 +19,55 @@ import kintsugi3d.fx.controllers.modals.createnewproject.inputsources.ValidatedI
 import kintsugi3d.fx.controllers.paged.DirectoryChooserSelection;
 import kintsugi3d.fx.controllers.paged.NonSupplierSelectionPageController;
 import kintsugi3d.fx.controllers.paged.Selection;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Objects;
 import java.util.Set;
 
 public class MasksImportPageController extends NonSupplierSelectionPageController<ValidatedInputSource>
 {
-    private ValidatedInputSource source;
+    private @Nullable ValidatedInputSource source;
+
+    private final Selection useImported = new Selection()
+    {
+        @Override
+        public boolean isEnabled()
+        {
+            return validateSource().hasProjectMasks();
+        }
+
+        @Override
+        public boolean tryAdvanceAsSelection()
+        {
+            // Project should already have this masks directory initialized from earlier page
+            // "null" is the indicator for setMasksDirectory to set back to default, when setMasksEnabled is also true.
+            ValidatedInputSource source = validateSource();
+            source.setMasksDirectory(null);
+            source.setMasksEnabled(true);
+            return true;
+        }
+    };
+
+    private final Selection customMasks = new DirectoryChooserSelection(this,
+        chosenFile ->
+        {
+            ValidatedInputSource source = validateSource();
+            source.setMasksDirectory(chosenFile);
+            source.setMasksEnabled(true);
+            return true;
+        },
+        () -> validateSource().getInitialMasksDirectory()
+    );
+
+    private final Selection noMasks = () ->
+    {
+        ValidatedInputSource source = validateSource();
+        source.setMasksDirectory(null);
+        source.setMasksEnabled(false);
+        return true;
+    };
 
     @Override
     protected final String getPrompt()
@@ -38,40 +79,13 @@ public class MasksImportPageController extends NonSupplierSelectionPageControlle
     protected final Set<Entry<String, Selection>> getChoices()
     {
         return Map.of(
-                "Use imported project masks", new Selection()
-                {
-                    @Override
-                    public boolean isEnabled()
-                    {
-                        return source.hasProjectMasks();
-                    }
-
-                    @Override
-                    public void advanceAsSelection()
-                    {
-                        // Project should already have this masks directory initialized from earlier page
-                        // "null" is the indicator for setMasksDirectory to set back to default, when setMasksEnabled is also true.
-                        source.setMasksDirectory(null);
-                        source.setMasksEnabled(true);
-                    }
-                },
-                "Choose masks directory", new DirectoryChooserSelection(this,
-                    () -> source.getInitialMasksDirectory(),
-                    chosenFile ->
-                    {
-                        source.setMasksDirectory(chosenFile);
-                        source.setMasksEnabled(true);
-                    }),
-                "Do not use masks", () ->
-                {
-                    source.setMasksDirectory(null);
-                    source.setMasksEnabled(false);
-                })
-            .entrySet();
+            "Use imported project masks", useImported,
+            "Choose masks directory", customMasks,
+            "Do not use masks", noMasks).entrySet();
     }
 
     @Override
-    protected final boolean alwaysConfirms()
+    protected final boolean canBeConfirmation()
     {
         return true;
     }
@@ -79,7 +93,12 @@ public class MasksImportPageController extends NonSupplierSelectionPageControlle
     @Override
     public final boolean tryConfirm()
     {
-        return source.confirm();
+        return validateSource().confirm();
+    }
+
+    private ValidatedInputSource validateSource()
+    {
+        return Objects.requireNonNull(source, "Input source was not specified.");
     }
 
     @Override

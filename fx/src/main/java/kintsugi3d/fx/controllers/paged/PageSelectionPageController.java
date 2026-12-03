@@ -20,16 +20,16 @@ import java.util.Map.Entry;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-public class PageSelectionPageController<T> extends SelectionPageController<T, PageSelectionPage<T>>
+public final class PageSelectionPageController<T> extends SelectionPageController<T, PageSelectionPage<T>>
 {
     @Override
-    protected final String getPrompt()
+    protected String getPrompt()
     {
         return getPage().getPrompt();
     }
 
     @Override
-    protected final Set<Entry<String, Selection>> getChoices()
+    protected Set<Entry<String, Selection>> getChoices()
     {
         return getPage().getChoices().stream()
             .map(entry -> new SimpleEntry<String, Selection>(entry.getKey(),
@@ -38,15 +38,9 @@ public class PageSelectionPageController<T> extends SelectionPageController<T, P
     }
 
     @Override
-    protected final void onDeselect()
+    protected void onDeselect()
     {
         getPage().setNextPage(null);
-    }
-
-    @Override
-    protected final boolean alwaysConfirms()
-    {
-        return false;
     }
 
     @Override
