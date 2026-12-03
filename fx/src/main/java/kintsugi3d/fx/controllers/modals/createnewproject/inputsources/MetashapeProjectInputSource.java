@@ -72,7 +72,7 @@ public class MetashapeProjectInputSource extends NonValidatedInputSourceBase
     @Override
     public final boolean hasProjectMasks()
     {
-        return model.getChunk().getMasksDirectory() != null;
+        return model.getChunk().hasImportedMasks();
     }
 
     public final @NotNull MetashapeProjectInputSource setMetashapeModel(MetashapeModel model)

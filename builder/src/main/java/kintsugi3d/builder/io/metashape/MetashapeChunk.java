@@ -434,6 +434,11 @@ public final class MetashapeChunk
         return metashapeDocument;
     }
 
+    public boolean hasImportedMasks()
+    {
+        return masksDir != null;
+    }
+
     public @Nullable File getMasksDirectory()
     {
         if (masksEnabled)
