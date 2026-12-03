@@ -28,7 +28,7 @@ public interface Page<InType, OutType>
 
     void initController();
 
-    Page<?, ? extends InType> getPrevPage();
+    @Nullable Page<?, ? extends InType> getPrevPage();
     boolean hasPrevPage();
     void setPrevPage(@Nullable Page<?, ? extends InType> page);
 

@@ -69,7 +69,7 @@ public class CardTabController
     @FXML private VBox buttonBox;
 
     private double scrollPosition = 0;
-    private @Nullable @Nullable String path;
+    private @Nullable String path;
 
     private final ObservableList<CardController> cardControllers = FXCollections.observableArrayList();
     private final FilteredList<CardController> searchList = new FilteredList<>(cardControllers);

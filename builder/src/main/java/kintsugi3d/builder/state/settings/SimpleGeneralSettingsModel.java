@@ -62,7 +62,7 @@ public class SimpleGeneralSettingsModel extends GeneralSettingsModelBase
     }
 
     @Override
-    protected final Object getUnchecked(String name)
+    protected final @Nullable Object getUnchecked(String name)
     {
         return settingMap.get(name).getValue();
     }

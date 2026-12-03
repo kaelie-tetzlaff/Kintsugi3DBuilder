@@ -107,13 +107,13 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
 
 
     @Override
-    protected final String getPrompt()
+    protected final @NotNull String getPrompt()
     {
         return "What image do you want to use for tone calibration?";
     }
 
     @Override
-    protected final List<Entry<String, Selection>> getChoices()
+    protected final @NotNull List<Entry<String, Selection>> getChoices()
     {
         if (selectImageFile == null)
         {

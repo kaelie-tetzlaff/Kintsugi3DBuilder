@@ -117,7 +117,7 @@ public abstract class GeneralSettingsModelBase implements GeneralSettingsModel
     {
         private final String name;
         private final Class<?> type;
-        private final Object initialValue;
+        private final @Nullable Object initialValue;
         private final boolean serialize;
 
         public GeneralSetting(String name, Class<?> type, @Nullable Object value, boolean serialize)

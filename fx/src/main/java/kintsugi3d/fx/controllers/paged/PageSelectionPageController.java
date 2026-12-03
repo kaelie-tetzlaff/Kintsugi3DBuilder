@@ -15,6 +15,7 @@
 
 package kintsugi3d.fx.controllers.paged;
 
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.AbstractMap.SimpleEntry;
@@ -31,7 +32,7 @@ public class PageSelectionPageController<T> extends SelectionPageController<T, P
     }
 
     @Override
-    protected final List<Entry<String, Selection>> getChoices()
+    protected final @NotNull List<Entry<String, Selection>> getChoices()
     {
         return getPage().getChoices().stream()
             .map(entry -> new SimpleEntry<String, Selection>(entry.getKey(),

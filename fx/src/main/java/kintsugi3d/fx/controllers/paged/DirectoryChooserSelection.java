@@ -17,6 +17,7 @@ package kintsugi3d.fx.controllers.paged;
 
 import javafx.stage.DirectoryChooser;
 import javafx.stage.Window;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
@@ -33,7 +34,7 @@ public final class DirectoryChooserSelection extends FilesystemChooserSelection
         super(selectionPageController, advanceMethod, initialDirectorySupplier);
     }
 
-    public DirectoryChooser getDirectoryChooser()
+    public @NotNull DirectoryChooser getDirectoryChooser()
     {
         return directoryChooser;
     }

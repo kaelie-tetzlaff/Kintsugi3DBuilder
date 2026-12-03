@@ -83,7 +83,7 @@ public abstract class SimplePageBuilder<InType, OutType, FinishType> extends Pag
     }
 
     public final <PageType extends Page<? super OutType, NextOutType>, NextOutType, ControllerType extends SelectionPageController<?, ?>>
-    SimplePageBuilder<OutType, NextOutType, FinishType> thenSelectionPage(
+    @NotNull SimplePageBuilder<OutType, NextOutType, FinishType> thenSelectionPage(
         @NotNull Function<FXMLLoader, PageType> pageConstructor, Supplier<ControllerType> controllerConstructor)
     {
         return then(SELECTION_PAGE_FXML, pageConstructor, controllerConstructor);
@@ -96,7 +96,7 @@ public abstract class SimplePageBuilder<InType, OutType, FinishType> extends Pag
     }
 
     public final <ControllerType extends NonSupplierSelectionPageController<? super Object>>
-    NonDataPageBuilder<FinishType> thenNonDataSelectionPage(Supplier<ControllerType> controllerConstructor)
+    @NotNull NonDataPageBuilder<FinishType> thenNonDataSelectionPage(Supplier<ControllerType> controllerConstructor)
     {
         return thenNonData(SELECTION_PAGE_FXML, controllerConstructor);
     }

@@ -222,7 +222,7 @@ public final class StaticUtilities
      * @param contentText
      * @return
      */
-    public static @NotNull Dialog<ButtonType> createConfirmDialog(String contentText, ButtonType cancelButtonType, ButtonType... otherButtons)
+    public static @NotNull Dialog<ButtonType> createConfirmDialog(String contentText, @Nullable ButtonType cancelButtonType, ButtonType @Nullable ... otherButtons)
     {
         Dialog<ButtonType> confirm;
         if (otherButtons == null || otherButtons.length == 0)

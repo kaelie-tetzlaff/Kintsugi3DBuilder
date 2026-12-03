@@ -42,7 +42,7 @@ import java.util.stream.Collectors;
 public class ObservableCardsModel<T> implements CardsModel<T>
 {
     private final String label;
-    private final String path;
+    private final @Nullable String path;
 
     private final UUIDSelectionModel selectedCardsModel = new UUIDSelectionModel();
     private final UUIDSelectionModel expandedCardsModel = new UUIDSelectionModel();
@@ -125,7 +125,7 @@ public class ObservableCardsModel<T> implements CardsModel<T>
         return label;
     }
 
-    public final String getPath()
+    public final @Nullable String getPath()
     {
         return path;
     }

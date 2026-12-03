@@ -24,6 +24,7 @@ import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
@@ -149,7 +150,7 @@ public abstract class SelectionPageController<T, PageType extends Page<?, ?>> ex
         toggleGroup.selectToggle(null);
     }
 
-    private void onSelectedToggleChanged(@Nullable Toggle button, Selection selection)
+    private void onSelectedToggleChanged(@Nullable Toggle button, @NotNull Selection selection)
     {
         if (button != null && button.isSelected())
         {

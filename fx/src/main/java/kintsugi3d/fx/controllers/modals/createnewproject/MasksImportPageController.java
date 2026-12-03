@@ -19,6 +19,7 @@ import kintsugi3d.fx.controllers.modals.createnewproject.inputsources.ValidatedI
 import kintsugi3d.fx.controllers.paged.DirectoryChooserSelection;
 import kintsugi3d.fx.controllers.paged.NonSupplierSelectionPageController;
 import kintsugi3d.fx.controllers.paged.Selection;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.AbstractMap.SimpleEntry;
@@ -64,13 +65,13 @@ public class MasksImportPageController extends NonSupplierSelectionPageControlle
     };
 
     @Override
-    protected final String getPrompt()
+    protected final @NotNull String getPrompt()
     {
         return "Do you want to import masks?";
     }
 
     @Override
-    protected final List<Entry<String, Selection>> getChoices()
+    protected final @NotNull List<Entry<String, Selection>> getChoices()
     {
         if (customMasks == null)
         {
@@ -104,7 +105,7 @@ public class MasksImportPageController extends NonSupplierSelectionPageControlle
         return validateSource().confirm();
     }
 
-    private ValidatedInputSource validateSource()
+    private @NotNull ValidatedInputSource validateSource()
     {
         return Objects.requireNonNull(source, "Input source was not specified.");
     }

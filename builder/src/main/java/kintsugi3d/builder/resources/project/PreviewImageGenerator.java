@@ -31,7 +31,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 public final class PreviewImageGenerator
 {
-    private final ViewSet viewSet;
+    private final @NotNull ViewSet viewSet;
     private final @NotNull ProgressMonitor progressMonitor;
 
     private final AtomicInteger finishedCount = new AtomicInteger(0);
