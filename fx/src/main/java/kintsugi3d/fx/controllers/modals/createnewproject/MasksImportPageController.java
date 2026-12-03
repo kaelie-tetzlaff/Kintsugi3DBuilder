@@ -21,10 +21,10 @@ import kintsugi3d.fx.controllers.paged.NonSupplierSelectionPageController;
 import kintsugi3d.fx.controllers.paged.Selection;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Map;
+import java.util.AbstractMap.SimpleEntry;
+import java.util.List;
 import java.util.Map.Entry;
 import java.util.Objects;
-import java.util.Set;
 
 public class MasksImportPageController extends NonSupplierSelectionPageController<ValidatedInputSource>
 {
@@ -76,12 +76,12 @@ public class MasksImportPageController extends NonSupplierSelectionPageControlle
     }
 
     @Override
-    protected final Set<Entry<String, Selection>> getChoices()
+    protected final List<Entry<String, Selection>> getChoices()
     {
-        return Map.of(
-            "Use imported project masks", useImported,
-            "Choose masks directory", customMasks,
-            "Do not use masks", noMasks).entrySet();
+        return List.of(
+            new SimpleEntry<>("Use imported project masks", useImported),
+            new SimpleEntry<>("Choose masks directory", customMasks),
+            new SimpleEntry<>("Do not use masks", noMasks));
     }
 
     @Override

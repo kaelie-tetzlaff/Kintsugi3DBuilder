@@ -33,8 +33,7 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.util.*;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
+import java.util.AbstractMap.SimpleEntry;
 
 public class SelectToneCalibrationImageController extends NonDataSelectionPageController
 {
@@ -112,27 +111,25 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
     }
 
     @Override
-    protected final Set<Map.Entry<String, Selection>> getChoices()
+    protected final List<Map.Entry<String, Selection>> getChoices()
     {
         // Lazily apply custom options to the file chooser.
         selectImageFile.getFileChooser().setTitle("Select tone calibration image");
 
-        var commonOptions = Map.of(
-            "Use calibrated reference view", primaryView,
-            "Select image from file...", selectImageFile).entrySet();
+        List<Map.Entry<String, Selection>> choices = new ArrayList<>(3);
+        choices.add(new SimpleEntry<>("Use calibrated reference view", primaryView));
+        choices.add(new SimpleEntry<>("Select image from file...", selectImageFile));
 
         if (hasPreviousColorCheckerImage())
         {
-            return Stream.concat(commonOptions.stream(),
-                    Stream.of(new AbstractMap.SimpleEntry<>("Use previously chosen image", previousImage)))
-                .collect(Collectors.toSet());
+            choices.add(new AbstractMap.SimpleEntry<>("Use previously chosen image", previousImage));
         }
         else
         {
-            return Stream.concat(commonOptions.stream(),
-                    Stream.of(new AbstractMap.SimpleEntry<>("Skip (no tone curve)", (Selection)() -> true)))
-                .collect(Collectors.toSet());
+            choices.add(new AbstractMap.SimpleEntry<>("Skip (no tone curve)", () -> true));
         }
+
+        return choices;
     }
 
     private boolean hasPreviousColorCheckerImage()

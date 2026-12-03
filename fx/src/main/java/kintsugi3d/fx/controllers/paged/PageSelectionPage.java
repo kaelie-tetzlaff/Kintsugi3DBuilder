@@ -15,15 +15,15 @@
 
 package kintsugi3d.fx.controllers.paged;
 
+import java.util.Collection;
 import java.util.Map.Entry;
-import java.util.Set;
 
 public interface PageSelectionPage<T> extends Page<T, T>
 {
     String getPrompt();
     void setPrompt(String prompt);
 
-    Set<Entry<String, Page<? super T, ?>>> getChoices();
+    Collection<Entry<String, Page<? super T, ?>>> getChoices();
     Page<? super T, ?> getChoicePage(String choiceLabel);
     void addChoice(String choiceLabel, Page<? super T, ?> page);
 

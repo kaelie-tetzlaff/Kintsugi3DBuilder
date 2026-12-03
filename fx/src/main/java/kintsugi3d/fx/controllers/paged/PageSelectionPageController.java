@@ -16,8 +16,8 @@
 package kintsugi3d.fx.controllers.paged;
 
 import java.util.AbstractMap.SimpleEntry;
+import java.util.List;
 import java.util.Map.Entry;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 public final class PageSelectionPageController<T> extends SelectionPageController<T, PageSelectionPage<T>>
@@ -29,12 +29,12 @@ public final class PageSelectionPageController<T> extends SelectionPageControlle
     }
 
     @Override
-    protected Set<Entry<String, Selection>> getChoices()
+    protected List<Entry<String, Selection>> getChoices()
     {
         return getPage().getChoices().stream()
             .map(entry -> new SimpleEntry<String, Selection>(entry.getKey(),
                 new PageSelection<>(this, entry.getValue())))
-            .collect(Collectors.<Entry<String, Selection>>toUnmodifiableSet());
+            .collect(Collectors.<Entry<String, Selection>>toUnmodifiableList());
     }
 
     @Override

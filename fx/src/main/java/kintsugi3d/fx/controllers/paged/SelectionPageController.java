@@ -24,14 +24,13 @@ import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
-import java.util.Set;
 
 public abstract class SelectionPageController<T, PageType extends Page<?, ?>> extends PageControllerBase<T, PageType>
 {
@@ -86,7 +85,7 @@ public abstract class SelectionPageController<T, PageType extends Page<?, ?>> ex
         toggleGroup.getToggles().clear();
         optionsRoot.getChildren().clear();
 
-        Set<Entry<String, Selection>> choices = getChoices();
+        List<Entry<String, Selection>> choices = getChoices();
         toggleMapping = new HashMap<>(choices.size());
 
         toggleGroup.selectedToggleProperty().addListener((observable, oldValue, newValue) ->
@@ -150,9 +149,9 @@ public abstract class SelectionPageController<T, PageType extends Page<?, ?>> ex
         toggleGroup.selectToggle(null);
     }
 
-    private void onSelectedToggleChanged(@NotNull Toggle button, Selection selection)
+    private void onSelectedToggleChanged(@Nullable Toggle button, Selection selection)
     {
-        if (button.isSelected())
+        if (button != null && button.isSelected())
         {
             selection.onSelect();
 
@@ -207,5 +206,5 @@ public abstract class SelectionPageController<T, PageType extends Page<?, ?>> ex
      *
      * @return
      */
-    protected abstract Set<Entry<String, Selection>> getChoices();
+    protected abstract List<Entry<String, Selection>> getChoices();
 }
