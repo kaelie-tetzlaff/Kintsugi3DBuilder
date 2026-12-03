@@ -31,7 +31,7 @@ public class SimpleNonDataPage<ControllerType extends NonSupplierPageController<
      * @param data
      */
     @Override
-    public final void receiveData(Object data)
+    public final void receiveData(@Nullable Object data)
     {
         // Suppress as we don't expect the incoming data to be useful.
     }

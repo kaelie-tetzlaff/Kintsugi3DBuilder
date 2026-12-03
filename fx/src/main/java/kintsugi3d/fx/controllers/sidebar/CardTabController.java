@@ -37,6 +37,7 @@ import javafx.util.Duration;
 import kintsugi3d.builder.state.cards.ProjectDataCard;
 import kintsugi3d.fx.internal.ObservableCardsModel;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -68,7 +69,7 @@ public class CardTabController
     @FXML private VBox buttonBox;
 
     private double scrollPosition = 0;
-    private String path;
+    private @Nullable @Nullable String path;
 
     private final ObservableList<CardController> cardControllers = FXCollections.observableArrayList();
     private final FilteredList<CardController> searchList = new FilteredList<>(cardControllers);

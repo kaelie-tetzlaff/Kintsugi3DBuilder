@@ -16,11 +16,12 @@
 package kintsugi3d.fx.controllers.paged;
 
 import javafx.fxml.FXMLLoader;
+import org.jetbrains.annotations.Nullable;
 
 public final class SimplePageSelectionPage<T, ControllerType extends PageSelectionPageController<T>>
     extends PageSelectionPageBase<T, ControllerType>
 {
-    private T data;
+    private @Nullable T data;
 
     SimplePageSelectionPage(FXMLLoader loader)
     {
@@ -28,7 +29,7 @@ public final class SimplePageSelectionPage<T, ControllerType extends PageSelecti
     }
 
     @Override
-    public void receiveData(T inData)
+    public void receiveData(@Nullable T inData)
     {
         sendDataToController(inData);
         data = inData;

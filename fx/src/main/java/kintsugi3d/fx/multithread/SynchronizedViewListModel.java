@@ -18,6 +18,7 @@ package kintsugi3d.fx.multithread;
 import kintsugi3d.builder.core.viewset.View;
 import kintsugi3d.builder.state.SelectableViewListModel;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -48,7 +49,7 @@ public class SynchronizedViewListModel implements SelectableViewListModel
     }
 
     @Override
-    public final void setSelectedView(View cameraView)
+    public final void setSelectedView(@Nullable View cameraView)
     {
         selectedCameraView.setValue(cameraView);
     }

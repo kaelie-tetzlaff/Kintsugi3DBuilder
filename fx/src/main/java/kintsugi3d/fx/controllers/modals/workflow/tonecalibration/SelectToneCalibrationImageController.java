@@ -32,8 +32,12 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.util.*;
 import java.util.AbstractMap.SimpleEntry;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map.Entry;
+import java.util.Objects;
+import java.util.Optional;
 
 public class SelectToneCalibrationImageController extends NonDataSelectionPageController
 {
@@ -67,8 +71,10 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
         }
     };
 
-    private final FileChooserSelection selectImageFile =
-        new FileChooserSelection(this, this::tryAdvanceForFile, this::getInitialDirectory);
+    /**
+     * Lazily loaded in getChoices to allow it to safely capture the controller.
+     */
+    private FileChooserSelection selectImageFile;
 
     private final Selection previousImage = new Selection()
     {
@@ -85,10 +91,6 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
             return true;
         }
     };
-
-    public SelectToneCalibrationImageController()
-    {
-    }
 
     @Override
     protected final Selection getInitialSelection()
@@ -111,22 +113,25 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
     }
 
     @Override
-    protected final List<Map.Entry<String, Selection>> getChoices()
+    protected final List<Entry<String, Selection>> getChoices()
     {
-        // Lazily apply custom options to the file chooser.
-        selectImageFile.getFileChooser().setTitle("Select tone calibration image");
+        if (selectImageFile == null)
+        {
+            selectImageFile = new FileChooserSelection(this, this::tryAdvanceForFile, this::getInitialDirectory);
+            selectImageFile.getFileChooser().setTitle("Select tone calibration image");
+        }
 
-        List<Map.Entry<String, Selection>> choices = new ArrayList<>(3);
+        List<Entry<String, Selection>> choices = new ArrayList<>(3);
         choices.add(new SimpleEntry<>("Use calibrated reference view", primaryView));
         choices.add(new SimpleEntry<>("Select image from file...", selectImageFile));
 
         if (hasPreviousColorCheckerImage())
         {
-            choices.add(new AbstractMap.SimpleEntry<>("Use previously chosen image", previousImage));
+            choices.add(new SimpleEntry<>("Use previously chosen image", previousImage));
         }
         else
         {
-            choices.add(new AbstractMap.SimpleEntry<>("Skip (no tone curve)", () -> true));
+            choices.add(new SimpleEntry<>("Skip (no tone curve)", () -> true));
         }
 
         return choices;

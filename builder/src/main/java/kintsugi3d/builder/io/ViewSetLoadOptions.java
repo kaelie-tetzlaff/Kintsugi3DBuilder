@@ -29,7 +29,7 @@ public class ViewSetLoadOptions
     private ViewSetDirectories mainDirectories = new ViewSetDirectories();
     private File geometryFile;
     private @Nullable File masksDirectory;
-    private String orientationViewName;
+    private @Nullable String orientationViewName;
     private double orientationViewRotation;
     private @Nullable UUID uuid;
     private @NotNull Collection<File> disabledImages = new ArrayList<>(8);
@@ -64,12 +64,12 @@ public class ViewSetLoadOptions
         this.masksDirectory = masksDirectory;
     }
 
-    public final String getOrientationViewName()
+    public final @Nullable String getOrientationViewName()
     {
         return orientationViewName;
     }
 
-    public final void setOrientationViewName(String orientationViewName)
+    public final void setOrientationViewName(@Nullable String orientationViewName)
     {
         this.orientationViewName = orientationViewName;
     }

@@ -159,7 +159,7 @@ public abstract class SelectionPageController<T, PageType extends Page<?, ?>> ex
             String details = selection.getDetails();
             if (details != null)
             {
-                selectionDetailsLabel.setText(selection.getDetails());
+                selectionDetailsLabel.setText(details);
                 selectionDetailsLabel.setVisible(true);
             }
             else

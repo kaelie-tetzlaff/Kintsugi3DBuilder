@@ -31,7 +31,7 @@ public final class SimpleNonDataPageSelectionPage<ControllerType extends PageSel
      * @param data
      */
     @Override
-    public void receiveData(Object data)
+    public void receiveData(@Nullable Object data)
     {
         // Suppress as we don't expect the incoming data to be useful.
     }

@@ -18,6 +18,7 @@ package kintsugi3d.fx.controllers.paged;
 import javafx.beans.binding.BooleanExpression;
 import javafx.beans.binding.StringExpression;
 import javafx.scene.layout.Region;
+import org.jetbrains.annotations.Nullable;
 
 public interface PageController<T>
 {
@@ -54,7 +55,7 @@ public interface PageController<T>
      * and this page is set up to receive data to forward to the controller.
      * @param data Data received from the previous page.
      */
-    void receiveData(T data);
+    void receiveData(@Nullable T data);
 
     /**
      * Called when the page is displayed, either through forward or backwards navigation.

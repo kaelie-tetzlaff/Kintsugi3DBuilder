@@ -120,7 +120,7 @@ public abstract class GeneralSettingsModelBase implements GeneralSettingsModel
         private final Object initialValue;
         private final boolean serialize;
 
-        public GeneralSetting(String name, Class<?> type, Object value, boolean serialize)
+        public GeneralSetting(String name, Class<?> type, @Nullable Object value, boolean serialize)
         {
             this.name = name;
             this.type = type;
@@ -141,7 +141,7 @@ public abstract class GeneralSettingsModelBase implements GeneralSettingsModel
         }
 
         @Override
-        public Object getValue()
+        public @Nullable Object getValue()
         {
             return initialValue;
         }

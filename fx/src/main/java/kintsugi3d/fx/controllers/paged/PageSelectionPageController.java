@@ -15,21 +15,23 @@
 
 package kintsugi3d.fx.controllers.paged;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.AbstractMap.SimpleEntry;
 import java.util.List;
 import java.util.Map.Entry;
 import java.util.stream.Collectors;
 
-public final class PageSelectionPageController<T> extends SelectionPageController<T, PageSelectionPage<T>>
+public class PageSelectionPageController<T> extends SelectionPageController<T, PageSelectionPage<T>>
 {
     @Override
-    protected String getPrompt()
+    protected final String getPrompt()
     {
         return getPage().getPrompt();
     }
 
     @Override
-    protected List<Entry<String, Selection>> getChoices()
+    protected final List<Entry<String, Selection>> getChoices()
     {
         return getPage().getChoices().stream()
             .map(entry -> new SimpleEntry<String, Selection>(entry.getKey(),
@@ -38,13 +40,13 @@ public final class PageSelectionPageController<T> extends SelectionPageControlle
     }
 
     @Override
-    protected void onDeselect()
+    protected final void onDeselect()
     {
         getPage().setNextPage(null);
     }
 
     @Override
-    public void receiveData(T data)
+    public void receiveData(@Nullable T data)
     {
     }
 }

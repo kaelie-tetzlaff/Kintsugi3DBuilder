@@ -16,11 +16,12 @@
 package kintsugi3d.fx.controllers.paged;
 
 import javafx.fxml.FXMLLoader;
+import org.jetbrains.annotations.Nullable;
 
 public final class SimpleDataReceiverPage<T, ControllerType extends NonSupplierPageController<? super T>>
     extends NonSupplierPageBase<T, ControllerType>
 {
-    private T data;
+    private @Nullable T data;
 
     public SimpleDataReceiverPage(FXMLLoader loader)
     {
@@ -28,7 +29,7 @@ public final class SimpleDataReceiverPage<T, ControllerType extends NonSupplierP
     }
 
     @Override
-    public void receiveData(T inData)
+    public void receiveData(@Nullable T inData)
     {
         sendDataToController(inData);
         data = inData;

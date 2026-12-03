@@ -283,7 +283,7 @@ public final class ViewSetBuilder
         return this;
     }
 
-    public @NotNull ViewSetBuilder setOrientationViewByName(String viewName)
+    public @NotNull ViewSetBuilder setOrientationViewByName(@Nullable String viewName)
     {
         // Defer application until all views have been loaded.
         orientationViewName = viewName;

@@ -541,7 +541,12 @@ public class MainWindowController
         });
 
         // Set default shader
-        Global.state().getUserShaderModel().setActiveShader(getUserShaderFromToggle(renderGroup.getSelectedToggle()));
+        ShaderInfo shader = getUserShaderFromToggle(renderGroup.getSelectedToggle());
+
+        if (shader != null)
+        {
+            Global.state().getUserShaderModel().setActiveShader(shader);
+        }
     }
 
     private static @Nullable ShaderInfo getUserShaderFromToggle(Toggle newValue)

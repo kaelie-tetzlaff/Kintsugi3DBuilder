@@ -26,12 +26,12 @@ import java.util.function.Supplier;
 
 public abstract class FilesystemChooserSelection implements Selection
 {
-    protected final @Nullable Supplier<File> initialDirectorySupplier;
-    protected final Predicate<File> advanceMethod;
-    protected final SelectionPageController<?, ?> selectionPageController;
+    private final @Nullable Supplier<File> initialDirectorySupplier;
+    private final Predicate<File> advanceMethod;
+    private final SelectionPageController<?, ?> selectionPageController;
     private File chosenFile; // represents the file chosen through file chooser, which may or may not be the final selection
 
-    public FilesystemChooserSelection(
+    protected FilesystemChooserSelection(
         SelectionPageController<?, ?> selectionPageController, Predicate<File> advanceMethod, @Nullable Supplier<File> initialDirectorySupplier)
     {
         this.initialDirectorySupplier = initialDirectorySupplier;

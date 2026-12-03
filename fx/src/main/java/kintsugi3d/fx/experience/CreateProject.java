@@ -69,7 +69,7 @@ public class CreateProject extends ExperienceBase
     {
         buildPagedModal()
             .then(MANUAL_IMPORT, SimpleDataSourcePage<ValidatedInputSource, HotSwapController>::new, HotSwapController::new)
-            .<MasksImportPageController>thenSelectionPage(MasksImportPageController::new)
+            .thenSelectionPage(MasksImportPageController::new)
             .<OrientationViewSelectController>then(PRIMARY_VIEW_SELECT)
             .finish();
     }

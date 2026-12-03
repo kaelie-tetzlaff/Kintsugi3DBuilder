@@ -37,7 +37,7 @@ abstract class PageBase<InType, OutType, ControllerType extends PageController<?
 
     private final ObjectProperty<Page<? super OutType, ?>> nextPageProperty = new SimpleObjectProperty<>(null);
 
-    private Page<?, ? extends InType> prevPage;
+    private @Nullable Page<?, ? extends InType> prevPage;
 
     private final Map<String, Page<? super OutType,?>> fallbackPages = new LinkedHashMap<>(1);
 
@@ -117,7 +117,7 @@ abstract class PageBase<InType, OutType, ControllerType extends PageController<?
     }
 
     @Override
-    public final Page<?, ? extends InType> getPrevPage()
+    public final @Nullable Page<?, ? extends InType> getPrevPage()
     {
         return prevPage;
     }
@@ -129,7 +129,7 @@ abstract class PageBase<InType, OutType, ControllerType extends PageController<?
     }
 
     @Override
-    public final void setPrevPage(Page<?, ? extends InType> page)
+    public final void setPrevPage(@Nullable Page<?, ? extends InType> page)
     {
         prevPage = page;
     }
@@ -140,7 +140,7 @@ abstract class PageBase<InType, OutType, ControllerType extends PageController<?
         nextPageProperty.get().setPrevPage(this);
     }
 
-    final void sendDataToController(InType data)
+    final void sendDataToController(@Nullable InType data)
     {
         getController().receiveData(data);
     }

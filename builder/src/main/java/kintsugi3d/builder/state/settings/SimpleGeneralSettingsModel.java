@@ -16,8 +16,12 @@
 package kintsugi3d.builder.state.settings;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.NoSuchElementException;
 
 public class SimpleGeneralSettingsModel extends GeneralSettingsModelBase
 {
@@ -64,7 +68,7 @@ public class SimpleGeneralSettingsModel extends GeneralSettingsModelBase
     }
 
     @Override
-    protected final void setUnchecked(String name, Object value)
+    protected final void setUnchecked(String name, @Nullable Object value)
     {
         //noinspection DataFlowIssue
         settingMap.compute(name, (n, old) ->
@@ -72,7 +76,7 @@ public class SimpleGeneralSettingsModel extends GeneralSettingsModelBase
     }
 
     @Override
-    public final void createSetting(String name, Class<?> type, Object initialValue, boolean serialize)
+    public final void createSetting(String name, Class<?> type, @Nullable Object initialValue, boolean serialize)
     {
         settingMap.put(name, new GeneralSetting(name, type, initialValue, serialize));
     }

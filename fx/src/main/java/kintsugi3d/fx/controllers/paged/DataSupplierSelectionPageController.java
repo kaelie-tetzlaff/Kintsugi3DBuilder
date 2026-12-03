@@ -15,6 +15,7 @@
 
 package kintsugi3d.fx.controllers.paged;
 
+@SuppressWarnings({"EmptyClass", "unused"})
 abstract class DataSupplierSelectionPageController<InType, OutType>
     extends SelectionPageController<InType, DataSupplierPage<?, OutType>>
     implements DataSupplierPageController<InType, OutType>

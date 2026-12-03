@@ -68,14 +68,14 @@ public abstract class ProgramBuilderBase<ContextType extends Context<ContextType
     }
 
     @Override
-    public final @NotNull ProgramBuilder<ContextType> addShader(Shader<ContextType> shader)
+    public final @NotNull ProgramBuilder<ContextType> addShader(@NotNull Shader<ContextType> shader)
     {
         shaderBuilders.add(() -> shader);
         return this;
     }
 
     @Override
-    public final @NotNull ProgramBuilder<ContextType> addShader(ShaderType type, File shaderFile)
+    public final @NotNull ProgramBuilder<ContextType> addShader(ShaderType type, @NotNull File shaderFile)
     {
         shaderBuilders.add(() -> context.createShader(type, shaderFile, new HashMap<>(defines)) );
 
@@ -83,7 +83,7 @@ public abstract class ProgramBuilderBase<ContextType extends Context<ContextType
     }
 
     @Override
-    public final @NotNull ProgramBuilder<ContextType> addShader(ShaderType type, String shaderSource)
+    public final @NotNull ProgramBuilder<ContextType> addShader(ShaderType type, @NotNull String shaderSource)
     {
         shaderBuilders.add(() -> context.createShader(type, shaderSource));
         return this;

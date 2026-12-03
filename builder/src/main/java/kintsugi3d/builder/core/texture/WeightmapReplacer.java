@@ -35,6 +35,10 @@ public class WeightmapReplacer extends ImageReplacer
     @Override
     public final void replace() throws IOException
     {
-        getResources().replaceWeightMapWithSpecificFile(material, getNewImage());
+        File newImage = getNewImage();
+        if (newImage != null)
+        {
+            getResources().replaceWeightMapWithSpecificFile(material, newImage);
+        }
     }
 }

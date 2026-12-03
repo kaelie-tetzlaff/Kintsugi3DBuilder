@@ -41,7 +41,7 @@ public final class DirectoryChooserSelection extends FilesystemChooserSelection
     @Override
     protected void setInitialDirectory(File file)
     {
-        getDirectoryChooser().setInitialDirectory(file);
+        directoryChooser.setInitialDirectory(file);
     }
 
     @Override

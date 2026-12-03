@@ -15,6 +15,8 @@
 
 package kintsugi3d.fx.controllers.paged;
 
+import org.jetbrains.annotations.Nullable;
+
 /**
  * Base class for controllers that do not receive or supply data from previous or subsequent pages.
  * May be attached to a SimpleNonDataPage or a SimpleDataReceiverPage
@@ -24,7 +26,7 @@ public abstract class NonDataPageControllerBase extends PageControllerBase<Objec
     implements NonSupplierPageController<Object>
 {
     @Override
-    public final void receiveData(Object data)
+    public final void receiveData(@Nullable Object data)
     {
     }
 }

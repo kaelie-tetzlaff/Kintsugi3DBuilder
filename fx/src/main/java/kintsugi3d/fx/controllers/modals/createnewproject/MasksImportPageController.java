@@ -43,29 +43,23 @@ public class MasksImportPageController extends NonSupplierSelectionPageControlle
         {
             // Project should already have this masks directory initialized from earlier page
             // "null" is the indicator for setMasksDirectory to set back to default, when setMasksEnabled is also true.
-            ValidatedInputSource source = validateSource();
-            source.setMasksDirectory(null);
-            source.setMasksEnabled(true);
+            ValidatedInputSource validatedSource = validateSource();
+            validatedSource.setMasksDirectory(null);
+            validatedSource.setMasksEnabled(true);
             return true;
         }
     };
 
-    private final Selection customMasks = new DirectoryChooserSelection(this,
-        chosenFile ->
-        {
-            ValidatedInputSource source = validateSource();
-            source.setMasksDirectory(chosenFile);
-            source.setMasksEnabled(true);
-            return true;
-        },
-        () -> validateSource().getInitialMasksDirectory()
-    );
+    /**
+     * Lazily loaded in getChoices to allow it to safely capture the controller.
+     */
+    private Selection customMasks;
 
     private final Selection noMasks = () ->
     {
-        ValidatedInputSource source = validateSource();
-        source.setMasksDirectory(null);
-        source.setMasksEnabled(false);
+        ValidatedInputSource validatedSource = validateSource();
+        validatedSource.setMasksDirectory(null);
+        validatedSource.setMasksEnabled(false);
         return true;
     };
 
@@ -78,6 +72,20 @@ public class MasksImportPageController extends NonSupplierSelectionPageControlle
     @Override
     protected final List<Entry<String, Selection>> getChoices()
     {
+        if (customMasks == null)
+        {
+            customMasks = new DirectoryChooserSelection(this,
+                chosenFile ->
+                {
+                    ValidatedInputSource validatedSource = validateSource();
+                    validatedSource.setMasksDirectory(chosenFile);
+                    validatedSource.setMasksEnabled(true);
+                    return true;
+                },
+                () -> validateSource().getInitialMasksDirectory()
+            );
+        }
+
         return List.of(
             new SimpleEntry<>("Use imported project masks", useImported),
             new SimpleEntry<>("Choose masks directory", customMasks),
@@ -102,7 +110,7 @@ public class MasksImportPageController extends NonSupplierSelectionPageControlle
     }
 
     @Override
-    public final void receiveData(ValidatedInputSource data)
+    public final void receiveData(@Nullable ValidatedInputSource data)
     {
         source = data;
     }

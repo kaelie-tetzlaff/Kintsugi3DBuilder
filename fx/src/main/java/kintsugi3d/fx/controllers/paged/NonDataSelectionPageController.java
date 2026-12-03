@@ -15,10 +15,12 @@
 
 package kintsugi3d.fx.controllers.paged;
 
+import org.jetbrains.annotations.Nullable;
+
 public abstract class NonDataSelectionPageController extends NonSupplierSelectionPageController<Object>
 {
     @Override
-    public final void receiveData(Object data)
+    public final void receiveData(@Nullable Object data)
     {
     }
 }
