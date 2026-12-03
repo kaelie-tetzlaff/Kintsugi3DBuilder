@@ -16,27 +16,33 @@
 package kintsugi3d.fx.controllers.paged;
 
 import javafx.fxml.FXMLLoader;
+import org.jetbrains.annotations.Nullable;
 
-public final class SimpleSelectionPage<T, ControllerType extends SelectionPageController<T>>
-    extends SelectionPageBase<T, ControllerType>
+public final class SimpleNonDataPageSelectionPage<ControllerType extends PageSelectionPageController<Object>>
+    extends PageSelectionPageBase<Object, ControllerType>
 {
-    private T data;
-
-    SimpleSelectionPage(FXMLLoader loader)
+    SimpleNonDataPageSelectionPage(FXMLLoader loader)
     {
         super(loader);
     }
 
+    /**
+     * Does nothing as the page does not receive data.
+     * @param data
+     */
     @Override
-    public void receiveData(T inData)
+    public void receiveData(Object data)
     {
-        sendDataToController(inData);
-        data = inData;
+        // Suppress as we don't expect the incoming data to be useful.
     }
 
+    /**
+     * Always returns null as the page does not supply data.
+     * @return null
+     */
     @Override
-    public T getOutData()
+    public @Nullable Object getOutData()
     {
-        return data;
+        return null;
     }
 }

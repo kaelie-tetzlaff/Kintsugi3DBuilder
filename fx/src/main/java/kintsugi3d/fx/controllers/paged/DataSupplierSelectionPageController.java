@@ -15,17 +15,8 @@
 
 package kintsugi3d.fx.controllers.paged;
 
-import java.util.Map.Entry;
-import java.util.Set;
-
-public interface SelectionPage<T> extends Page<T, T>
+abstract class DataSupplierSelectionPageController<InType, OutType>
+    extends SelectionPageController<InType, DataSupplierPage<?, OutType>>
+    implements DataSupplierPageController<InType, OutType>
 {
-    String getPrompt();
-    void setPrompt(String prompt);
-
-    Set<Entry<String, Page<? super T, ?>>> getChoices();
-    Page<? super T, ?> getChoicePage(String choiceLabel);
-    void addChoice(String choiceLabel, Page<? super T, ?> page);
-
-    void selectChoice(String choiceLabel);
 }

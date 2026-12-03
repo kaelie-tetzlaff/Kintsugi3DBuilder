@@ -15,34 +15,17 @@
 
 package kintsugi3d.fx.controllers.paged;
 
-import javafx.fxml.FXMLLoader;
-import org.jetbrains.annotations.Nullable;
+import java.util.Map.Entry;
+import java.util.Set;
 
-public final class SimpleNonDataSelectionPage<ControllerType extends SelectionPageController<Object>>
-    extends SelectionPageBase<Object, ControllerType>
+public interface PageSelectionPage<T> extends Page<T, T>
 {
-    SimpleNonDataSelectionPage(FXMLLoader loader)
-    {
-        super(loader);
-    }
+    String getPrompt();
+    void setPrompt(String prompt);
 
-    /**
-     * Does nothing as the page does not receive data.
-     * @param data
-     */
-    @Override
-    public void receiveData(Object data)
-    {
-        // Suppress as we don't expect the incoming data to be useful.
-    }
+    Set<Entry<String, Page<? super T, ?>>> getChoices();
+    Page<? super T, ?> getChoicePage(String choiceLabel);
+    void addChoice(String choiceLabel, Page<? super T, ?> page);
 
-    /**
-     * Always returns null as the page does not supply data.
-     * @return null
-     */
-    @Override
-    public @Nullable Object getOutData()
-    {
-        return null;
-    }
+    void selectChoice(String choiceLabel);
 }

@@ -27,7 +27,6 @@ public class CreateProject extends ExperienceBase
 {
     private static final String METASHAPE_IMPORT = "/fxml/modals/createnewproject/MetashapeImport.fxml";
     private static final String MANUAL_IMPORT = "/fxml/modals/createnewproject/ManualImport.fxml";
-    private static final String MASKS_IMPORT = "/fxml/modals/createnewproject/MasksImport.fxml";
     private static final String PRIMARY_VIEW_SELECT = "/fxml/modals/createnewproject/ViewSelect.fxml";
 
     @Override
@@ -45,7 +44,7 @@ public class CreateProject extends ExperienceBase
             .choice("Metashape", METASHAPE_IMPORT, SimpleDataSourcePage<ValidatedInputSource, MetashapeImportController>::new);
 
         // Masks import linked from Metashape import
-        var masks = metashape.<MasksImportController>then(MASKS_IMPORT);
+        var masks = metashape.thenSelectionPage(MasksImportPageController::new);
 
         // Reality capture and manual import options also link to masks import
         var manual =
@@ -70,7 +69,7 @@ public class CreateProject extends ExperienceBase
     {
         buildPagedModal()
             .then(MANUAL_IMPORT, SimpleDataSourcePage<ValidatedInputSource, HotSwapController>::new, HotSwapController::new)
-            .<MasksImportController>then(MASKS_IMPORT)
+            .<MasksImportPageController>thenSelectionPage(MasksImportPageController::new)
             .<OrientationViewSelectController>then(PRIMARY_VIEW_SELECT)
             .finish();
     }

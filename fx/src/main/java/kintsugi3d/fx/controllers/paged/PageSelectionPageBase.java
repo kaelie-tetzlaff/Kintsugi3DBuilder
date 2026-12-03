@@ -24,13 +24,13 @@ import java.util.LinkedHashMap;
 import java.util.Map.Entry;
 import java.util.Set;
 
-public abstract class SelectionPageBase<T, ControllerType extends SelectionPageController<T>>
-    extends PageBase<T, T, ControllerType> implements SelectionPage<T>
+public abstract class PageSelectionPageBase<T, ControllerType extends PageSelectionPageController<T>>
+    extends PageBase<T, T, ControllerType> implements PageSelectionPage<T>
 {
     private String prompt = "Select an option:";
     private final HashMap<String, Page<? super T, ?>> choicePages = new LinkedHashMap<>(4);
 
-    SelectionPageBase(FXMLLoader loader)
+    PageSelectionPageBase(FXMLLoader loader)
     {
         super(loader);
     }

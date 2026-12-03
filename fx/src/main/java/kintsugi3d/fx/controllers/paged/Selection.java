@@ -15,28 +15,21 @@
 
 package kintsugi3d.fx.controllers.paged;
 
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
-
-import java.util.function.Supplier;
-
-class DataSelectionPageBuilder<T, FinishType> extends SelectionPageBuilder<T, FinishType>
+@FunctionalInterface
+public interface Selection
 {
-    DataSelectionPageBuilder(SelectionPage<T> page, PageFrameController frameController, Supplier<FinishType> finisher)
+    default void onRefresh()
     {
-        super(page, frameController, finisher);
     }
 
-    @Override
-    public final <ControllerType extends SelectionPageController<T>>
-    @NotNull SelectionPageBuilder<T, FinishType> choiceSubSelect(String choiceLabel, String subprompt, @Nullable Supplier<ControllerType> controllerConstructorOverride)
+    default void onSelect()
     {
-        return choiceSubSelect(choiceLabel, subprompt, SimpleSelectionPage<T, ControllerType>::new, controllerConstructorOverride);
     }
 
-    @Override
-    public final @NotNull SelectionPageBuilder<T, FinishType> choiceSubSelect(String choiceLabel, String subprompt)
+    default boolean isEnabled()
     {
-        return this.<SelectionPageController<T>>choiceSubSelect(choiceLabel, subprompt, null);
+        return true;
     }
+
+    void advanceAsSelection();
 }

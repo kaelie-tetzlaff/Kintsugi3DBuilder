@@ -31,17 +31,19 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 
-public class SelectionPageController<T> extends PageControllerBase<T, SelectionPage<T>>
+public abstract class SelectionPageController<T, PageType extends Page<?, ?>> extends PageControllerBase<T, PageType>
 {
     private static final double BUTTON_MIN_WIDTH = 400.0;
     private static final String[] BUTTON_STYLE_CLASSES = { "wireframeSubtitle", "toggleButtonLarge" };
     private static final Insets BUTTON_INSETS = new Insets(16.0);
 
-    private final ToggleGroup buttons = new ToggleGroup();
-
-    @FXML private VBox rootNode;
     @FXML private Label promptLabel;
     @FXML private VBox optionsRoot;
+    @FXML private VBox rootNode;
+
+    private final ToggleGroup toggleGroup = new ToggleGroup();
+
+    private Map<Toggle, Selection> toggleMapping;
 
     @Override
     public final Region getRootNode()
@@ -52,27 +54,32 @@ public class SelectionPageController<T> extends PageControllerBase<T, SelectionP
     @Override
     public final void initPage()
     {
-        getCanAdvanceObservable().bind(buttons.selectedToggleProperty().isNotNull());
+        getCanAdvanceObservable().bind(toggleGroup.selectedToggleProperty().isNotNull());
+
+        if (alwaysConfirms())
+        {
+            setCanConfirm(true);
+        }
     }
 
     @Override
     public final void refresh()
     {
-        ToggleButton prevSelected = (ToggleButton)buttons.getSelectedToggle();
+        ToggleButton prevSelected = (ToggleButton) toggleGroup.getSelectedToggle();
         String prevSelectedName = null;
         if (prevSelected != null)
         {
             prevSelectedName = prevSelected.getText();
         }
 
-        promptLabel.setText(getPage().getPrompt());
+        promptLabel.setText(getPrompt());
 
         // Clear and repopulate
-        buttons.getToggles().clear();
+        toggleGroup.getToggles().clear();
         optionsRoot.getChildren().clear();
 
-        Set<Entry<String, Page<? super T, ?>>> choices = getPage().getChoices();
-        Map<Toggle, Page<? super T,?>> toggleMapping = new HashMap<>(choices.size());
+        Set<Entry<String, Selection>> choices = getChoices();
+        toggleMapping = new HashMap<>(choices.size());
 
         for (var choice : choices)
         {
@@ -82,7 +89,8 @@ public class SelectionPageController<T> extends PageControllerBase<T, SelectionP
             button.setMinWidth(BUTTON_MIN_WIDTH);
             button.getStyleClass().addAll(BUTTON_STYLE_CLASSES);
             button.setPadding(BUTTON_INSETS);
-            button.setOnAction(e -> onButtonAction(button, choice.getValue()));
+
+            button.setDisable(!choice.getValue().isEnabled());
 
             // create anchor pane
             AnchorPane anchorPane = new AnchorPane();
@@ -94,34 +102,73 @@ public class SelectionPageController<T> extends PageControllerBase<T, SelectionP
 
             // add to root node and button group
             optionsRoot.getChildren().add(anchorPane);
-            buttons.getToggles().add(button);
+            toggleGroup.getToggles().add(button);
 
             if (choice.getKey().equals(prevSelectedName))
             {
-                buttons.selectToggle(button);
+                toggleGroup.selectToggle(button);
             }
 
             toggleMapping.put(button, choice.getValue());
         }
 
-        buttons.selectedToggleProperty().addListener((observable, oldValue, newValue) ->
-            onButtonAction(newValue, toggleMapping.get(newValue)));
-    }
+        toggleGroup.selectedToggleProperty().addListener((observable, oldValue, newValue) ->
+            onSelectedToggleChanged(newValue, toggleMapping.get(newValue)));
 
-    private void onButtonAction(@NotNull Toggle button, Page<? super T, ?> page)
-    {
-        if (button.isSelected())
+        // Apply subclass refresh behavior.
+        for (var choice : choices)
         {
-            getPage().setNextPage(page);
-        }
-        else
-        {
-            getPage().setNextPage(null);
+            choice.getValue().onRefresh();
         }
     }
 
     @Override
-    public void receiveData(T data)
+    public final boolean tryAdvance()
+    {
+        toggleMapping.get(toggleGroup.getSelectedToggle()).advanceAsSelection();
+        return true;
+    }
+
+    public final void deselect()
+    {
+        toggleGroup.selectToggle(null);
+    }
+
+    private void onSelectedToggleChanged(@NotNull Toggle button, Selection selection)
+    {
+        if (button.isSelected())
+        {
+            selection.onSelect();
+        }
+        else
+        {
+            onDeselect();
+        }
+    }
+
+    /**
+     * Can be overridden to add functionality when a selection is deselected.
+     */
+    @SuppressWarnings("NoopMethodInAbstractClass")
+    protected void onDeselect()
     {
     }
+
+    /**
+     * Gets the prompt text displayed at the top of the window.
+     * @return
+     */
+    protected abstract String getPrompt();
+
+    /**
+     * Gets the choices available, represented as buttons in the UI.
+     * @return
+     */
+    protected abstract Set<Entry<String, Selection>> getChoices();
+
+    /**
+     * Gets whether this page should allow confirmation regardless of the user choice.
+     * @return
+     */
+    protected abstract boolean alwaysConfirms();
 }
