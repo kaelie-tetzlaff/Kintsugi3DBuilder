@@ -118,7 +118,7 @@ public abstract class USDZExporter extends MaterialExporter
         command.add("--roughness");
         command.add(new File(outputDirectory, getTextureFilename(StandardTexture.ROUGHNESS.getDetails().name, getTextureFileFormat())).getPath());
         command.add("--occlusion");
-        command.add(new File(tempPath, getTextureFilename(StandardTexture.OCCLUSION.details.name, getTextureFileFormat())).getPath());
+        command.add(new File(outputDirectory, getTextureFilename(StandardTexture.OCCLUSION.getDetails().name, getTextureFileFormat())).getPath());
         // Add inheritance specified commands
         addCommands(outputDirectory, command);
 
