@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.fx.internal;
@@ -19,12 +23,14 @@ import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleLongProperty;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
-import javafx.scene.control.Alert;
-import javafx.scene.control.Alert.AlertType;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.Label;
 import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.state.CacheModelBase;
 import kintsugi3d.builder.state.settings.GeneralSettingsModel;
+import kintsugi3d.fx.util.StaticUtilities;
+import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -63,78 +69,65 @@ public class ObservableCacheModel extends CacheModelBase
      */
     private final Collection<ChangeListener<Number>> pendingCacheSizeCallbacks = new ArrayList<>(1);
 
-    private Map<String, Long> projectSizes = Map.of();
+    private @NotNull Map<String, Long> projectSizes = Map.of();
 
     @Override
-    public long getCacheSizeBytes()
+    public final long getCacheSizeBytes()
     {
         return cacheSize.get();
     }
 
     @Override
-    public Map<String, Long> getProjectSizes()
+    public final @NotNull Map<String, Long> getProjectSizes()
     {
         // Should already be unmodifiable.
         //noinspection AssignmentOrReturnOfFieldWithMutableType
         return projectSizes;
     }
 
-    public DoubleBinding getCacheSizeGBProperty()
+    public final DoubleBinding getCacheSizeGBProperty()
     {
         return cacheSizeGB;
     }
 
     @Override
-    public double getCacheSizeGB()
+    public final double getCacheSizeGB()
     {
         return cacheSizeGB.get();
     }
 
-    public BooleanProperty getCacheSizeCalcInProgressProperty()
+    public final @NotNull BooleanProperty getCacheSizeCalcInProgressProperty()
     {
         return cacheSizeCalcInProgress;
     }
 
     @Override
-    public boolean isCacheSizeCalcInProgress()
+    public final boolean isCacheSizeCalcInProgress()
     {
         return cacheSizeCalcInProgress.get();
     }
 
     @Override
-    protected void setCacheSizeCalcInProgress(boolean cacheSizeCalcInProgress)
+    protected final void setCacheSizeCalcInProgress(boolean cacheSizeCalcInProgress)
     {
         Platform.runLater(() -> this.cacheSizeCalcInProgress.set(cacheSizeCalcInProgress));
     }
 
     @Override
-    protected void updateCacheSize(long newCacheSize, Map<String, Long> newProjectSizes, Runnable onCompleteCallback)
+    protected final void updateCacheSize(long newCacheSize, @NotNull Map<String, Long> newProjectSizes)
     {
         Platform.runLater(() ->
-        {
-            try
+            synchronizedCacheSizeCalcComplete(() ->
             {
-                synchronizedCacheSizeCalcComplete(() ->
-                {
-                    this.projectSizes = Collections.unmodifiableMap(newProjectSizes);
+                projectSizes = Collections.unmodifiableMap(newProjectSizes);
 
-                    // This will trigger any listeners attached to the property.
-                    this.cacheSize.set(newCacheSize);
-                });
-            }
-            finally // Another finally block that isn't synchronized to avoid blocking other threads.
-            {
-                // Callback that should always run regardless of whether the cache size changed or not.
-                if (onCompleteCallback != null)
-                {
-                    onCompleteCallback.run();
-                }
-            }
-        });
+                // This will trigger any listeners attached to the property.
+                cacheSize.set(newCacheSize);
+            }));
     }
 
     @Override
-    protected void addCacheSizeChangeCallback(DoubleConsumer cacheSizeChangeCallback)
+    protected final void addCacheSizeChangeCallback(@NotNull DoubleConsumer cacheSizeChangeCallback)
     {
         // Add one-shot listener with the specified callback before checking whether calculation is in progress.
         // Because cacheSize should only be modified in one place (within a Platform.runLater fired by the worker thread),
@@ -144,21 +137,18 @@ public class ObservableCacheModel extends CacheModelBase
         ChangeListener<Number> changeListener = new ChangeListener<>()
         {
             @Override
-            public void changed(ObservableValue<? extends Number> observable, Number oldValue, Number newValue)
+            public void changed(ObservableValue<? extends Number> observable, Number oldValue, @NotNull Number newValue)
             {
                 cacheSizeGB.removeListener(this); // Remove first in case the callback throws an exception.
                 pendingCacheSizeCallbacks.remove(this);
 
-                if (cacheSizeChangeCallback != null)
+                try
                 {
-                    try
-                    {
-                        cacheSizeChangeCallback.accept(newValue.doubleValue());
-                    }
-                    catch (RuntimeException e)
-                    {
-                        LOG.error("Exception thrown by cache size callback", e);
-                    }
+                    cacheSizeChangeCallback.accept(newValue.doubleValue());
+                }
+                catch (RuntimeException e)
+                {
+                    LOG.error("Exception thrown by cache size callback", e);
                 }
             }
         };
@@ -168,21 +158,17 @@ public class ObservableCacheModel extends CacheModelBase
     }
 
     @Override
-    public void removeAllCacheSizeChangeCallbacks()
+    public final void removeAllCacheSizeChangeCallbacks()
     {
         pendingCacheSizeCallbacks.forEach(cacheSizeGB::removeListener);
         pendingCacheSizeCallbacks.clear();
     }
 
-    public void clearCachePrompt()
+    public final void clearCachePrompt()
     {
         Map<File, Consumer<File[]>> deleteMethods = getDeleteMethods();
 
-        Alert confirm = new Alert(AlertType.CONFIRMATION);
-        confirm.setTitle("Clear Cache");
-        confirm.setHeaderText("Confirm cache clear?");
-        confirm.setContentText(String.format("This will permanently remove all files in %s, including the ones for your current project, and cannot be undone.  Are you sure?",
-            String.join(" and ", deleteMethods.keySet().stream().map(File::toString).toArray(String[]::new))));
+        Dialog<ButtonType> confirm = createConfirmDialog(deleteMethods, "Clear Cache", "Confirm cache clear?", "All files will be permamently removed from:");
 
         confirm.showAndWait().ifPresent(response ->
         {
@@ -193,7 +179,7 @@ public class ObservableCacheModel extends CacheModelBase
         });
     }
 
-    public void checkForCleanUpCachePrompt()
+    public final void checkForCleanUpCachePrompt()
     {
         GeneralSettingsModel settingsModel = Global.state().getSettingsModel();
         if (settingsModel.getBoolean("recentPromptEnabled") || settingsModel.getBoolean("fileAgePromptEnabled")
@@ -207,12 +193,7 @@ public class ObservableCacheModel extends CacheModelBase
     {
         Map<File, Consumer<File[]>> deleteMethods = getDeleteMethods();
 
-        Alert confirm = new Alert(AlertType.CONFIRMATION);
-        confirm.setTitle("Clear Old Cache Files");
-        confirm.setHeaderText("Confirm cache clean up?");
-
-        confirm.setContentText(String.format("This will permanently remove files in %s, and cannot be undone.  Are you sure?",
-            String.join(" and ", deleteMethods.keySet().stream().map(File::toString).toArray(String[]::new))));
+        Dialog<ButtonType> confirm = createConfirmDialog(deleteMethods, "Clear Old Cache Files", "Confirm cache clean up?", "Files will be permanently removed from:");
 
         confirm.showAndWait().ifPresent(response ->
         {
@@ -221,6 +202,24 @@ public class ObservableCacheModel extends CacheModelBase
                 requestCleanUpBothCaches(deleteMethods);
             }
         });
+    }
+
+    private static @NotNull Dialog<ButtonType> createConfirmDialog(Map<File, Consumer<File[]>> deleteMethods, String title, String header, String description)
+    {
+        Dialog<ButtonType> confirm = StaticUtilities.createConfirmDialog();
+        confirm.setTitle(title);
+        confirm.setHeaderText(header);
+        confirm.setResizable(true); // Since we don't know how long the cache directories will actually be; could be quite long and overflow the window.
+
+        // Manually create a label to set preferred height.
+        Label content = new Label(String.format(String.format("This cannot be undone.  Are you sure?\n%s\n\n%%s", description),
+            String.join("\n", deleteMethods.keySet().stream().map(File::toString).toArray(String[]::new))));
+        content.getStyleClass().add("content"); // Use standard dialog content style.
+        content.setPrefHeight(160);
+        content.setWrapText(true);
+        confirm.getDialogPane().setContent(content);
+
+        return confirm;
     }
 
     /**
@@ -233,50 +232,40 @@ public class ObservableCacheModel extends CacheModelBase
      * Otherwise, the conditions will be checked immediately.
      * @param promptWithCacheSizeGB The callback, which takes as input the current cache size in GB.
      */
-    public void requestPromptForCacheCleanup(
-        Consumer<Double> promptWithCacheSizeGB, Consumer<Double> noCleanupNeededWithCacheSizeGB)
+    public final void requestPromptForCacheCleanup(
+        @NotNull Consumer<Double> promptWithCacheSizeGB, @NotNull Consumer<Double> noCleanupNeededWithCacheSizeGB)
     {
-        if (getCacheSizeBytes() < 0)
-        {
-            // Cache size needs to be calculated.
-            requestCacheSizeRefresh(newCacheSize ->
-                checkforCleanupPrompts(newCacheSize, promptWithCacheSizeGB, noCleanupNeededWithCacheSizeGB),
-                null);
-        }
-        else
+        if (getCacheSizeBytes() >= 0)
         {
             // Cache size is already calculated, just show the prompt.
-            checkforCleanupPrompts(getCacheSizeGB(), promptWithCacheSizeGB, noCleanupNeededWithCacheSizeGB);
-        }
-    }
+            double newCacheSizeGB = getCacheSizeGB();
+            GeneralSettingsModel settingsModel = Global.state().getSettingsModel();
+            if (settingsModel.getBoolean("sizePromptEnabled"))
+            {
+                // Double check that there is actually a real value for newCacheSizeGB (otherwise it will be negative).
+                // (Probably not an issue unless cacheSizeLimit is negative, which shouldn't be allowed but is theoretically possible.)
+                if (newCacheSizeGB > 0 && newCacheSizeGB > settingsModel.getFloat("cacheSizeLimit"))
+                {
+                    promptWithCacheSizeGB.accept(newCacheSizeGB);
+                }
+            }
+            if (settingsModel.getBoolean("recentPromptEnabled"))
+            {
+                if (getNumCachedProjects() > settingsModel.getInt("recentProjectLimit"))
+                {
+                    promptWithCacheSizeGB.accept(newCacheSizeGB);
+                }
+            }
+            if (settingsModel.getBoolean("fileAgePromptEnabled"))
+            {
+                if (checkOldFilesExist())
+                {
+                    promptWithCacheSizeGB.accept(newCacheSizeGB);
+                }
+            }
 
-    private static void checkforCleanupPrompts(double newCacheSizeGB, Consumer<Double> promptWithCacheSizeGB,
-                                               Consumer<Double> noCleanupNeededWithCacheSizeGB)
-    {
-        GeneralSettingsModel settingsModel = Global.state().getSettingsModel();
-        if (settingsModel.getBoolean("sizePromptEnabled"))
-        {
-            if (newCacheSizeGB > settingsModel.getFloat("cacheSizeLimit"))
-            {
-                promptWithCacheSizeGB.accept(newCacheSizeGB);
-            }
+            // If the cache does not need to be cleaned up, then fire the "no cleanup needed" callback.
+            noCleanupNeededWithCacheSizeGB.accept(newCacheSizeGB);
         }
-        if (settingsModel.getBoolean("recentPromptEnabled"))
-        {
-            if (getNumCachedProjects() > settingsModel.getInt("recentProjectLimit"))
-            {
-                promptWithCacheSizeGB.accept(newCacheSizeGB);
-            }
-        }
-        if (settingsModel.getBoolean("fileAgePromptEnabled"))
-        {
-            if (checkOldFilesExist())
-            {
-                promptWithCacheSizeGB.accept(newCacheSizeGB);
-            }
-        }
-
-        // If the cache does not need to be cleaned up, then fire the "no cleanup needed" callback.
-        noCleanupNeededWithCacheSizeGB.accept(newCacheSizeGB);
     }
 }

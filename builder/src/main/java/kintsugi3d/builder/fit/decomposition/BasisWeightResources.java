@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.fit.decomposition;
@@ -21,16 +25,14 @@ import kintsugi3d.gl.nativebuffer.NativeVectorBufferFactory;
 import kintsugi3d.gl.util.ImageHelper;
 import kintsugi3d.gl.vecmath.IntVector2;
 import kintsugi3d.util.ImageFinder;
+import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;
 
@@ -38,7 +40,7 @@ public class BasisWeightResources<ContextType extends Context<ContextType>>
     implements ManagedResource, ReadonlyBasisWeightResources<ContextType>
 {
     private static final Logger LOG = LoggerFactory.getLogger(BasisWeightResources.class);
-    private final ContextType context;
+    private final @NotNull ContextType context;
 
     private Texture3D<ContextType> weightMaps;
     private final Texture2D<ContextType> weightMask;
@@ -48,9 +50,9 @@ public class BasisWeightResources<ContextType extends Context<ContextType>>
     private final int width;
     private final int height;
 
-    private final MaterialBasis basis;
+    private final @NotNull MaterialBasis basis;
 
-    public BasisWeightResources(ContextType context, int width, int height, MaterialBasis basis)
+    public BasisWeightResources(@NotNull ContextType context, int width, int height, @NotNull MaterialBasis basis)
     {
         this(
             // Weight maps (including disabled materials -- enabled materials should precede disabled ones):
@@ -64,7 +66,7 @@ public class BasisWeightResources<ContextType extends Context<ContextType>>
     }
 
     private static <ContextType extends Context<ContextType>>
-    Texture3D<ContextType> createWeightMaps(ContextType context, int width, int height, int materialCount)
+    Texture3D<ContextType> createWeightMaps(@NotNull ContextType context, int width, int height, int materialCount)
     {
         return context.getTextureFactory().build2DColorTextureArray(width, height, materialCount)
             .setInternalFormat(ColorFormat.R32F)
@@ -77,15 +79,15 @@ public class BasisWeightResources<ContextType extends Context<ContextType>>
      * @param weightMaps
      * @param weightMask
      */
-    private BasisWeightResources(Texture3D<ContextType> weightMaps, Texture2D<ContextType> weightMask, MaterialBasis basis)
+    private BasisWeightResources(@NotNull Texture3D<ContextType> weightMaps, Texture2D<ContextType> weightMask, @NotNull MaterialBasis basis)
     {
-        this.context = weightMaps.getContext();
-        this.width = weightMaps.getWidth();
-        this.height = weightMaps.getHeight();
+        context = weightMaps.getContext();
+        width = weightMaps.getWidth();
+        height = weightMaps.getHeight();
         this.basis = basis;
         this.weightMaps = weightMaps;
         this.weightMask = weightMask;
-        this.weightMaps.setTextureWrap(TextureWrapMode.None, TextureWrapMode.None, TextureWrapMode.None);
+        this.weightMaps.setTextureWrap(TextureWrapMode.NONE, TextureWrapMode.NONE, TextureWrapMode.NONE);
 
         for (BasisMaterialInfo material : basis.getMaterials())
         {
@@ -97,42 +99,41 @@ public class BasisWeightResources<ContextType extends Context<ContextType>>
     }
 
     @Override
-    public ContextType getContext()
+    public final @NotNull ContextType getContext()
     {
         return context;
     }
 
     @Override
-    public int getMaterialCount()
+    public final int getMaterialCount()
     {
         return basis.getMaterialCount();
     }
 
     @Override
-    public int getActiveMaterialCount()
+    public final int getActiveMaterialCount()
     {
         return basis.getEnabledMaterialCount();
     }
 
     @Override
-    public Texture3D<ContextType> getWeightMaps()
+    public final Texture3D<ContextType> getWeightMaps()
     {
         return weightMaps;
     }
 
     @Override
-    public Texture2D<ContextType> getWeightMask()
+    public final Texture2D<ContextType> getWeightMask()
     {
         return weightMask;
     }
 
-    public void updateFromSolution(SpecularDecomposition solution)
+    public final void updateFromSolution(@NotNull SpecularDecomposition solution)
     {
         weightMapLocations.clear();
 
-        NativeVectorBufferFactory factory = NativeVectorBufferFactory.getInstance();
-        NativeVectorBuffer buffer = factory.createEmpty(NativeDataType.FLOAT, 1,
-            width * height);
+        NativeVectorBuffer buffer =
+            NativeVectorBufferFactory.createEmpty(NativeDataType.FLOAT, 1, width * height);
 
         // Load weight mask first.
         for (int p = 0; p < width * height; p++)
@@ -175,13 +176,13 @@ public class BasisWeightResources<ContextType extends Context<ContextType>>
         }
     }
 
-    public static File findWeightmap(File solutionDirectory, String materialName) throws FileNotFoundException
+    public static @NotNull File findWeightmap(File solutionDirectory, @NotNull String materialName) throws FileNotFoundException
     {
         File file = new File(solutionDirectory, getUnpackedWeightMapFilename(materialName));
 
         try
         {
-            return ImageFinder.getInstance().findImageFile(file);
+            return ImageFinder.findImageFile(file);
         }
         catch (FileNotFoundException e)
         {
@@ -189,7 +190,7 @@ public class BasisWeightResources<ContextType extends Context<ContextType>>
             {
                 // Fallback for loading older projects that may not have had zero-padding in basisFunctions.csv
                 int index = Integer.parseInt(materialName);
-                File altFile = ImageFinder.getInstance().tryFindImageFile(
+                File altFile = ImageFinder.tryFindImageFile(
                     new File(solutionDirectory, getUnpackedWeightMapFilename(String.format("%02d", index))));
 
                 if (altFile != null)
@@ -218,12 +219,11 @@ public class BasisWeightResources<ContextType extends Context<ContextType>>
      * @param basis
      * @throws IOException If a part of the solution cannot be loaded form file.
      */
-    public static <ContextType extends Context<ContextType>> BasisWeightResources<ContextType> loadFromPriorSolution(
-        ContextType context, File priorSolutionDirectory, MaterialBasis basis)
+    public static <ContextType extends Context<ContextType>> @NotNull BasisWeightResources<ContextType> loadFromPriorSolution(
+        @NotNull ContextType context, File priorSolutionDirectory, @NotNull MaterialBasis basis)
             throws IOException
     {
         String testImageName = basis.getMaterials().stream()
-            .filter(BasisMaterialInfo::isEnabled)
             .findAny().orElseThrow()
             .getName();
 
@@ -235,7 +235,7 @@ public class BasisWeightResources<ContextType extends Context<ContextType>>
         BasisWeightResources<ContextType> resources = new BasisWeightResources<>(context, width, height, basis);
 
         // Fill trivial weight mask.
-        NativeVectorBuffer weightMaskBuffer = NativeVectorBufferFactory.getInstance().createEmpty(NativeDataType.FLOAT, 1,
+        NativeVectorBuffer weightMaskBuffer = NativeVectorBufferFactory.createEmpty(NativeDataType.FLOAT, 1,
             width * height);
         for (int p = 0; p < width * height; p++)
         {
@@ -264,7 +264,7 @@ public class BasisWeightResources<ContextType extends Context<ContextType>>
     }
 
     @Override
-    public void savePacked(int weightsPerImage, String format, File outputDirectory, IntFunction<String> filenameGenerator)
+    public final void savePacked(int weightsPerImage, String format, File outputDirectory, @NotNull IntFunction<String> filenameGenerator)
     {
         // Save the packed weight maps for used by external viewer
         try
@@ -279,7 +279,7 @@ public class BasisWeightResources<ContextType extends Context<ContextType>>
     }
 
     @Override
-    public void saveUnpacked(String format, File outputDirectory, String filenamePrefix)
+    public final void saveUnpacked(@NotNull String format, File outputDirectory, String filenamePrefix)
     {
         List<? extends BasisMaterialInfo> materialList = basis.getIndexableMaterialList();
 
@@ -297,12 +297,12 @@ public class BasisWeightResources<ContextType extends Context<ContextType>>
         }
     }
 
-    private void save(int weightsPerImage, int materialCount, String format, File outputDirectory, IntFunction<String> filenameGenerator)
+    private void save(int weightsPerImage, int materialCount, String format, File outputDirectory, @NotNull IntFunction<String> filenameGenerator)
         throws IOException
     {
         // Save the unpacked weight maps for reloading the project in the future
         try (WeightImageWriter<ContextType> weightImageWriter =
-                 new WeightImageWriter<>(getContext(), TextureResolution.of(weightMaps), weightsPerImage))
+                 new WeightImageWriter<>(context, TextureResolution.of(weightMaps), weightsPerImage))
         {
             int fileCount = (materialCount + weightsPerImage - 1) / weightsPerImage;
             weightImageWriter.saveImages(this, materialCount, format, outputDirectory,
@@ -313,7 +313,7 @@ public class BasisWeightResources<ContextType extends Context<ContextType>>
     }
 
     @Override
-    public void useWithShaderProgram(Program<ContextType> program)
+    public final void useWithShaderProgram(@NotNull Program<ContextType> program)
     {
         program.setTexture("weightMaps", weightMaps);
         program.setTexture("weightMask", weightMask);
@@ -322,7 +322,7 @@ public class BasisWeightResources<ContextType extends Context<ContextType>>
     /**
      * Updates
      */
-    void refreshWeightMapOrdering()
+    final void refreshWeightMapOrdering()
     {
         Collection<? extends BasisMaterialInfo> materials = basis.getIndexableMaterialList();
 
@@ -357,7 +357,7 @@ public class BasisWeightResources<ContextType extends Context<ContextType>>
     }
 
     @Override
-    public BasisWeightResources<ContextType> crop(int x, int y, int cropWidth, int cropHeight)
+    public final @NotNull BasisWeightResources<ContextType> crop(int x, int y, int cropWidth, int cropHeight)
     {
         return new BasisWeightResources<>(
             weightMaps.crop(x, y, cropWidth, cropHeight), weightMask.crop(x, y, cropWidth, cropHeight), basis);
@@ -368,7 +368,7 @@ public class BasisWeightResources<ContextType extends Context<ContextType>>
      * @param materialName
      * @param parentDirectory
      */
-    public void replaceWeightMapWithDefaultFile(String materialName, File parentDirectory) throws IOException
+    public final void replaceWeightMapWithDefaultFile(@NotNull String materialName, File parentDirectory) throws IOException
     {
         replaceWeightMapWithSpecificFile(materialName, findWeightmap(parentDirectory, materialName));
     }
@@ -378,35 +378,38 @@ public class BasisWeightResources<ContextType extends Context<ContextType>>
      * @param materialName
      * @param newTextureFile
      */
-    public void replaceWeightMapWithSpecificFile(String materialName, File newTextureFile) throws IOException
+    public final void replaceWeightMapWithSpecificFile(String materialName, File newTextureFile) throws IOException
     {
-        weightMaps.loadLayer(basis.getMaterial(materialName).getGPUIndex(), newTextureFile, true);
+        weightMaps.loadLayer(
+            Objects.requireNonNull(basis.getMaterial(materialName),
+                () -> String.format("Basis material not found: %s", materialName)).getGPUIndex(),
+            newTextureFile, true);
     }
 
     @Override
-    public void close()
+    public final void close()
     {
         weightMaps.close();
         weightMask.close();
         weightMapLocations.clear();
     }
 
-    private static String getUnpackedWeightMapFilename(String materialName, String format, String filenamePrefix)
+    private static @NotNull String getUnpackedWeightMapFilename(String materialName, @NotNull String format, String filenamePrefix)
     {
         return TextureResources.getTextureFilename(getUnpackedWeightMapName(materialName), format, filenamePrefix);
     }
 
-    private static String getUnpackedWeightMapFilename(String materialName, String format)
+    private static @NotNull String getUnpackedWeightMapFilename(String materialName, @NotNull String format)
     {
         return getUnpackedWeightMapFilename(materialName, format, "");
     }
 
-    public static String getUnpackedWeightMapFilename(String materialName)
+    public static @NotNull String getUnpackedWeightMapFilename(String materialName)
     {
         return getUnpackedWeightMapFilename(materialName, "PNG");
     }
 
-    public static String getUnpackedWeightMapName(String materialName)
+    public static @NotNull String getUnpackedWeightMapName(String materialName)
     {
         return String.format("weights%s", materialName);
     }

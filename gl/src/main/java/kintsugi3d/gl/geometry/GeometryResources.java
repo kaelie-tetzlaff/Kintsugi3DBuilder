@@ -1,65 +1,74 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.gl.geometry;
 
 import kintsugi3d.gl.core.*;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.util.Objects;
 
 public class GeometryResources<ContextType extends Context<ContextType>>
     implements ReadonlyGeometryResources<ContextType>, ManagedResource
 {
     private static final Logger LOG = LoggerFactory.getLogger(GeometryResources.class);
 
-    private final ContextType context;
+    private static final String NULL_MESSAGE = "Geometry resources are null.";
 
-    private final ReadonlyVertexGeometry geometry;
+    private final @Nullable ContextType context;
+
+    private final @Nullable ReadonlyVertexGeometry geometry;
 
     /**
      * A vertex buffer containing vertex positions.
      */
-    private final VertexBuffer<ContextType> positionBuffer;
+    private final @Nullable VertexBuffer<ContextType> positionBuffer;
 
     /**
      * A vertex buffer containing texture coordinates.
      */
-    private final VertexBuffer<ContextType> texCoordBuffer;
+    private final @Nullable VertexBuffer<ContextType> texCoordBuffer;
 
     /**
      * A vertex buffer containing surface normals.
      */
-    private final VertexBuffer<ContextType> normalBuffer;
+    private final @Nullable VertexBuffer<ContextType> normalBuffer;
 
     /**
      * A vertex buffer containing tangent vectors.
      */
-    private final VertexBuffer<ContextType> tangentBuffer;
+    private final @Nullable VertexBuffer<ContextType> tangentBuffer;
 
     /**
      * Default constructor: create null object
      */
     private GeometryResources()
     {
-        this.context = null;
-        this.geometry = null;
-        this.positionBuffer = null;
-        this.texCoordBuffer = null;
-        this.normalBuffer = null;
-        this.tangentBuffer = null;
+        context = null;
+        geometry = null;
+        positionBuffer = null;
+        texCoordBuffer = null;
+        normalBuffer = null;
+        tangentBuffer = null;
     }
 
-    public static <ContextType extends Context<ContextType>> GeometryResources<ContextType> createNullResources()
+    public static <ContextType extends Context<ContextType>> @NotNull GeometryResources<ContextType> createNullResources()
     {
         return new GeometryResources<>();
     }
@@ -67,71 +76,88 @@ public class GeometryResources<ContextType extends Context<ContextType>>
     /**
      * package-visible constructor, called by VertexGeometry.createGraphicsResources
      */
-    GeometryResources(ContextType context, ReadonlyVertexGeometry geometry)
+    GeometryResources(@NotNull ContextType context, @NotNull ReadonlyVertexGeometry geometry)
     {
         this.context = context;
         this.geometry = geometry;
-        this.positionBuffer = context.createVertexBuffer().setData(geometry.getVertices());
+        positionBuffer = context.createVertexBuffer().setData(geometry.getVertices());
 
         if (geometry.hasTexCoords())
         {
-            this.texCoordBuffer = context.createVertexBuffer().setData(geometry.getTexCoords());
+            texCoordBuffer = context.createVertexBuffer().setData(geometry.getTexCoords());
         }
         else
         {
-            this.texCoordBuffer = null;
+            texCoordBuffer = null;
         }
 
         if (geometry.hasNormals())
         {
-            this.normalBuffer = context.createVertexBuffer().setData(geometry.getNormals());
+            normalBuffer = context.createVertexBuffer().setData(geometry.getNormals());
         }
         else
         {
-            this.normalBuffer = null;
+            normalBuffer = null;
         }
 
         if (geometry.hasTexCoords() && geometry.hasNormals())
         {
-            this.tangentBuffer = context.createVertexBuffer().setData(geometry.getTangents());
+            tangentBuffer = context.createVertexBuffer().setData(geometry.getTangents());
         }
         else
         {
-            this.tangentBuffer = null;
+            tangentBuffer = null;
         }
     }
 
     @Override
-    public ContextType getContext()
+    public final @NotNull ContextType getContext()
     {
-        return context;
+        return Objects.requireNonNull(context, NULL_MESSAGE);
     }
 
     @Override
-    public ReadonlyVertexGeometry getGeometry()
+    public final @NotNull ReadonlyVertexGeometry getGeometry()
     {
-        return geometry;
+        return Objects.requireNonNull(geometry, NULL_MESSAGE);
     }
 
     @Override
-    public ReadonlyVertexBuffer<ContextType> getPositionBuffer()
+    public final @Nullable ReadonlyVertexBuffer<ContextType> getPositionBuffer()
     {
         return positionBuffer;
     }
 
     @Override
-    public Drawable<ContextType> createDrawable(Program<ContextType> program)
+    public final @NotNull DrawableResource<ContextType> createDrawable(@NotNull Program<ContextType> program)
     {
-        Drawable<ContextType> drawable = program.getContext().createDrawable(program);
-        drawable.addVertexBuffer("position", positionBuffer);
-        drawable.addVertexBuffer("texCoord", texCoordBuffer);
-        drawable.addVertexBuffer("normal", normalBuffer);
-        drawable.addVertexBuffer("tangent", tangentBuffer);
+        DrawableResource<ContextType> drawable = program.getContext().createDrawable(program);
+
+        if (positionBuffer != null)
+        {
+            drawable.addVertexBuffer("position", positionBuffer);
+        }
+
+        if (texCoordBuffer != null)
+        {
+            drawable.addVertexBuffer("texCoord", texCoordBuffer);
+        }
+
+        if (normalBuffer != null)
+        {
+            drawable.addVertexBuffer("normal", normalBuffer);
+        }
+
+        if (tangentBuffer != null)
+        {
+            drawable.addVertexBuffer("tangent", tangentBuffer);
+        }
+
         return drawable;
     }
 
     @Override
-    public GeometryFramebuffer<ContextType> createGeometryFramebuffer(int width, int height)
+    public final @NotNull GeometryFramebuffer<ContextType> createGeometryFramebuffer(int width, int height)
     {
         try
         {
@@ -145,32 +171,32 @@ public class GeometryResources<ContextType extends Context<ContextType>>
     }
 
     @Override
-    public boolean isNull()
+    public final boolean isNull()
     {
-        return this.positionBuffer == null;
+        return positionBuffer == null;
     }
 
     @Override
-    public void close()
+    public final void close()
     {
-        if (this.positionBuffer != null)
+        if (positionBuffer != null)
         {
-            this.positionBuffer.close();
+            positionBuffer.close();
         }
 
-        if (this.texCoordBuffer != null)
+        if (texCoordBuffer != null)
         {
-            this.texCoordBuffer.close();
+            texCoordBuffer.close();
         }
 
-        if (this.normalBuffer != null)
+        if (normalBuffer != null)
         {
-            this.normalBuffer.close();
+            normalBuffer.close();
         }
 
-        if (this.tangentBuffer != null)
+        if (tangentBuffer != null)
         {
-            this.tangentBuffer.close();
+            tangentBuffer.close();
         }
     }
 }

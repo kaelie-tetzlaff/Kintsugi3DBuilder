@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.fx.experience;
@@ -16,9 +20,12 @@ import javafx.stage.Window;
 import kintsugi3d.fx.controllers.paged.*;
 import kintsugi3d.fx.core.ExceptionHandling;
 import kintsugi3d.fx.core.JavaFXState;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.text.MessageFormat;
+import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
@@ -29,13 +36,14 @@ public abstract class ExperienceBase implements Experience
 {
     private Window parentWindow;
     private Modal modal;
-    private JavaFXState state;
+    private @Nullable JavaFXState state;
 
+    @SuppressWarnings("ParameterHidesMemberVariable")
     @Override
-    public final void initialize(Window parentWindow, JavaFXState state)
+    public final void initialize(Window parentWindow, @Nullable JavaFXState state)
     {
         this.parentWindow = parentWindow;
-        this.modal = new Modal(parentWindow);
+        modal = new Modal(parentWindow);
         this.state = state;
 
         if (state != null)
@@ -55,7 +63,7 @@ public abstract class ExperienceBase implements Experience
     @Override
     public final boolean isOpen()
     {
-        return this.modal.isOpen();
+        return modal.isOpen();
     }
 
     @Override
@@ -87,7 +95,7 @@ public abstract class ExperienceBase implements Experience
      * @param <ControllerType> The type of the controller.
      * @throws IOException If the FXML could not be loaded.
      */
-    protected final <ControllerType> ControllerType createModal(String urlString) throws IOException
+    protected final <ControllerType> ControllerType createModal(@NotNull String urlString) throws IOException
     {
         return modal.create(getName(), urlString);
     }
@@ -99,7 +107,7 @@ public abstract class ExperienceBase implements Experience
      * @param <ControllerType> The type of the controller.
      * @throws IOException If the FXML could not be loaded.
      */
-    protected final <ControllerType> ControllerType openModal(String urlString) throws IOException
+    protected final <ControllerType> ControllerType openModal(@NotNull String urlString) throws IOException
     {
         ControllerType controller = createModal(urlString);
         modal.open();
@@ -111,10 +119,10 @@ public abstract class ExperienceBase implements Experience
      * @return The PageFrameController for the window housing this experience.
      * @throws IOException If the FXML could not be loaded.
      */
-    protected final PageFrameController createPagedModal() throws IOException
+    protected final @NotNull PageFrameController createPagedModal() throws IOException
     {
         PageFrameController frameController = createModal("/fxml/PageFrame.fxml");
-        frameController.setState(getState());
+        frameController.setState(state);
 
         frameController.setPageFactory(loader ->
         {
@@ -137,7 +145,7 @@ public abstract class ExperienceBase implements Experience
      * Builds a paged modal with multiple pages.
      * @throws IOException If the FXML could not be loaded.
      */
-    protected final NonDataPageBuilder<PageFrameController> buildPagedModal() throws IOException
+    protected final @NotNull NonDataPageBuilder<PageFrameController> buildPagedModal() throws IOException
     {
         return createPagedModal().buildPage(modal::open);
     }
@@ -146,7 +154,7 @@ public abstract class ExperienceBase implements Experience
      * Builds a paged modal with multiple pages.
      * @throws IOException If the FXML could not be loaded.
      */
-    protected final <T> SimplePageBuilder<Object, T, PageFrameController> buildPagedModal(T data) throws IOException
+    protected final <T> @NotNull SimplePageBuilder<Object, T, PageFrameController> buildPagedModal(T data) throws IOException
     {
         return createPagedModal().buildPage(modal::open, data);
     }
@@ -162,7 +170,7 @@ public abstract class ExperienceBase implements Experience
      */
     protected final <ControllerType extends NonSupplierPageController<Object>>
     PageFrameController openPagedModal(
-        String firstPageURLString, Supplier<ControllerType> firstPageControllerConstructorOverride) throws IOException
+        @NotNull String firstPageURLString, @Nullable Supplier<ControllerType> firstPageControllerConstructorOverride) throws IOException
     {
         return buildPagedModal()
             .<SimpleNonDataPage<ControllerType>, Object, ControllerType>then(
@@ -177,7 +185,7 @@ public abstract class ExperienceBase implements Experience
      * @throws IOException If the FXML could not be loaded.
      */
     protected final <ControllerType extends NonSupplierPageController<Object>>
-    PageFrameController openPagedModal(String firstPageURLString) throws IOException
+    PageFrameController openPagedModal(@NotNull String firstPageURLString) throws IOException
     {
         return this.<ControllerType>openPagedModal(firstPageURLString, null);
     }
@@ -185,25 +193,25 @@ public abstract class ExperienceBase implements Experience
      * Handles errors that occur opening this experience (logging them and popping up a dialog window indicating that an error occurred).
      * @param e The exception that occurred.
      */
-    protected void handleError(Exception e)
+    protected final void handleError(@NotNull Exception e)
     {
         ExceptionHandling.error(MessageFormat.format("An error occurred opening window:\n{0}", getName()), e);
     }
 
     @Override
-    public boolean isInitialized()
+    public final boolean isInitialized()
     {
         return parentWindow != null;
     }
 
     @Override
-    public Window getParentWindow()
+    public final Window getParentWindow()
     {
         return parentWindow;
     }
 
     @Override
-    public Modal getModal()
+    public final Modal getModal()
     {
         return modal;
     }
@@ -212,8 +220,8 @@ public abstract class ExperienceBase implements Experience
      * Gets the state-related data that the experience has access to
      * @return The state object.
      */
-    protected JavaFXState getState()
+    protected final @NotNull JavaFXState getState()
     {
-        return state;
+        return Objects.requireNonNull(state, "Experience has not been initialized.");
     }
 }

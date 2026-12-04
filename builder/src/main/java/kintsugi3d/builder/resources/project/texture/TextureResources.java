@@ -1,17 +1,20 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.resources.project.texture;
 
-import kintsugi3d.builder.core.texture.NamedTextureInfo;
 import kintsugi3d.builder.core.texture.StandardTexture;
 import kintsugi3d.builder.core.texture.TextureInfo;
 import kintsugi3d.builder.fit.decomposition.BasisMaterialInfo;
@@ -20,6 +23,8 @@ import kintsugi3d.builder.fit.decomposition.MutableBasisResources;
 import kintsugi3d.builder.util.events.MappedChange;
 import kintsugi3d.builder.util.events.Observable;
 import kintsugi3d.gl.core.*;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
@@ -28,40 +33,9 @@ import java.util.Locale;
 import java.util.Map;
 
 public interface TextureResources<ContextType extends Context<ContextType>>
-    extends Blittable<ReadonlyTextureResources<ContextType>>, ReadonlyTextureResources<ContextType>, ManagedResource
+    extends Blittable<ReadonlyTextureResources<ContextType>>, ReadonlyTextureResources<ContextType>, TextureSet<ContextType>, ManagedResource
 {
     int WEIGHTS_PER_CHANNEL_PACKED_IMAGE = 4;
-
-    @Override
-    Map<TextureInfo, ? extends Texture2D<ContextType>> getTextures();
-
-    /**
-     * Returns a map containing only the standard textures
-     * @return
-     */
-    @Override
-    default Map<StandardTexture, ? extends Texture2D<ContextType>> getStandardTextures()
-    {
-        return StandardTexture.convertObjectMapToEnumMap(getTextures());
-    }
-
-    @Override
-    default Texture2D<ContextType> getTexture(String texName)
-    {
-        return getTextures().get(new NamedTextureInfo(texName));
-    }
-
-    @Override
-    default Texture2D<ContextType> getTexture(TextureInfo tex)
-    {
-        return getTextures().get(tex);
-    }
-
-    @Override
-    default Texture2D<ContextType> getTexture(StandardTexture tex)
-    {
-        return getTextures().get(tex.details);
-    }
 
     void disableBasisMaterials(Collection<String> materialNames);
 
@@ -91,7 +65,7 @@ public interface TextureResources<ContextType extends Context<ContextType>>
      * @param newTextureFile
      * @throws IOException
      */
-    void replaceTextureWithSpecificFile(TextureInfo key, File newTextureFile) throws IOException;
+    void replaceTextureWithSpecificFile(TextureInfo key, @Nullable File newTextureFile) throws IOException;
 
     /**
      * Refreshes a weightmap specified by its associated basis material using the default location for the given texture.
@@ -107,7 +81,7 @@ public interface TextureResources<ContextType extends Context<ContextType>>
      * @param newTextureFile
      * @throws IOException
      */
-    void replaceWeightMapWithSpecificFile(BasisMaterialInfo material, File newTextureFile) throws IOException;
+    void replaceWeightMapWithSpecificFile(BasisMaterialInfo material, @Nullable File newTextureFile) throws IOException;
 
     /**
      * Refreshes all textures (including weightmaps) using the default location for each texture.
@@ -120,64 +94,64 @@ public interface TextureResources<ContextType extends Context<ContextType>>
 
     void setTexturesObservable(Observable<MappedChange<String, TextureInfo>> texturesObservable);
 
-    static String getTextureFilename(StandardTexture tex, String format)
+    static @NotNull String getTextureFilename(@NotNull StandardTexture tex, @NotNull String format)
     {
-        return getTextureFilename(tex.details.name, format);
+        return getTextureFilename(tex.getDetails().name, format);
     }
 
-    static String getTextureFilename(StandardTexture tex, String format, String filenamePrefix)
+    static @NotNull String getTextureFilename(@NotNull StandardTexture tex, @NotNull String format, String filenamePrefix)
     {
-        return getTextureFilename(tex.details.name, format, filenamePrefix);
+        return getTextureFilename(tex.getDetails().name, format, filenamePrefix);
     }
 
-    static String getTextureFilename(String texName, String format)
+    static @NotNull String getTextureFilename(String texName, @NotNull String format)
     {
         return getTextureFilename(texName, format, "");
     }
 
-    static String getTextureFilename(String texName)
+    static @NotNull String getTextureFilename(String texName)
     {
         return getTextureFilename(texName, "PNG");
     }
 
-    static String getTextureFilename(String texName, String format, String filenamePrefix)
+    static @NotNull String getTextureFilename(String texName, @NotNull String format, String filenamePrefix)
     {
         return String.format("%s%s.%s", filenamePrefix, texName, format.toLowerCase(Locale.ROOT));
     }
 
-    static String getPackedWeightMapFilename(int index, String format, String filenamePrefix)
+    static @NotNull String getPackedWeightMapFilename(int index, @NotNull String format, String filenamePrefix)
     {
         return getTextureFilename(getPackedWeightMapName(index), format, filenamePrefix);
     }
 
-    static String getPackedWeightMapFilename(int index, String format)
+    static @NotNull String getPackedWeightMapFilename(int index, @NotNull String format)
     {
         return getPackedWeightMapFilename(index, format, "");
     }
 
-    static String getPackedWeightMapFilename(int index)
+    static @NotNull String getPackedWeightMapFilename(int index)
     {
         return getPackedWeightMapFilename(index, "PNG");
     }
 
-    static String getPackedWeightMapName(int index)
+    static @NotNull String getPackedWeightMapName(int index)
     {
         int scaledWeightMapIndex = index * WEIGHTS_PER_CHANNEL_PACKED_IMAGE;
         return String.format("weights%02d%02d", scaledWeightMapIndex, scaledWeightMapIndex + (WEIGHTS_PER_CHANNEL_PACKED_IMAGE - 1));
     }
 
-    static File getTextureFile(StandardTexture t, File directory)
+    static @NotNull File getTextureFile(@NotNull StandardTexture t, File directory)
     {
-        return getTextureFile(t.details.name, directory);
+        return getTextureFile(t.getDetails().name, directory);
     }
 
-    static File getTextureFile(String texName, File directory)
+    static @NotNull File getTextureFile(String texName, File directory)
     {
         return new File(directory, getTextureFilename(texName));
     }
 
     static <ContextType extends Context<ContextType>>
-    Texture2D<ContextType> loadTexture(String texName, File directory, ContextType context) throws IOException
+    @Nullable Texture2D<ContextType> loadTexture(String texName, File directory, @NotNull ContextType context) throws IOException
     {
         // Load texture file
         File textureFile = getTextureFile(texName, directory);
@@ -196,27 +170,27 @@ public interface TextureResources<ContextType extends Context<ContextType>>
     }
 
     static <ContextType extends Context<ContextType>>
-    Texture2D<ContextType> loadTexture(StandardTexture tex, File directory, ContextType context) throws IOException
+    @Nullable Texture2D<ContextType> loadTexture(@NotNull StandardTexture tex, File directory, @NotNull ContextType context) throws IOException
     {
-        return loadTexture(tex.details.name, directory, context);
+        return loadTexture(tex.getDetails().name, directory, context);
     }
 
-    default Texture2D<ContextType> loadTexture(String texName, File directory) throws IOException
+    default @Nullable Texture2D<ContextType> loadTexture(String texName, File directory) throws IOException
     {
         return loadTexture(texName, directory, getContext());
     }
 
-    default Texture2D<ContextType> loadTexture(StandardTexture tex, File directory) throws IOException
+    default @Nullable Texture2D<ContextType> loadTexture(@NotNull StandardTexture tex, File directory) throws IOException
     {
-        return loadTexture(tex.details.name, directory, getContext());
+        return loadTexture(tex.getDetails().name, directory, getContext());
     }
 
-    static <ContextType extends Context<ContextType>> TextureResources<ContextType> makeNull(ContextType context)
+    static <ContextType extends Context<ContextType>> @NotNull TextureResources<ContextType> makeNull(@NotNull ContextType context)
     {
         return new TextureResources<>()
         {
             @Override
-            public ContextType getContext()
+            public @NotNull ContextType getContext()
             {
                 return context;
             }
@@ -234,21 +208,27 @@ public interface TextureResources<ContextType extends Context<ContextType>>
             }
 
             @Override
-            public Map<TextureInfo, Texture2D<ContextType>> getTextures()
+            public @NotNull Map<TextureInfo, Texture2D<ContextType>> getTextures()
             {
                 return Map.of();
             }
 
             @Override
-            public MutableBasisResources<ContextType> getBasisResources()
+            public @Nullable MutableBasisResources<ContextType> getBasisResources()
             {
                 return null;
             }
 
             @Override
-            public BasisWeightResources<ContextType> getBasisWeightResources()
+            public @Nullable BasisWeightResources<ContextType> getBasisWeightResources()
             {
                 return null;
+            }
+
+            @Override
+            public String sanitizeTextureName(CharSequence name)
+            {
+                throw new UnsupportedOperationException();
             }
 
             @Override
@@ -274,7 +254,7 @@ public interface TextureResources<ContextType extends Context<ContextType>>
             @Override
             public void blitCroppedAndScaled(
                 int destX, int destY, int destWidth, int destHeight,
-                ReadonlyTextureResources<ContextType> readSource, int srcX, int srcY, int srcWidth, int srcHeight,
+                @NotNull ReadonlyTextureResources<ContextType> readSource, int srcX, int srcY, int srcWidth, int srcHeight,
                 boolean linearFiltering)
             {
                 // Do nothing

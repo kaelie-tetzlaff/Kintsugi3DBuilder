@@ -1,17 +1,22 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.gl.types;
 
 import kintsugi3d.gl.nativebuffer.NativeDataType;
+import org.jetbrains.annotations.NotNull;
 
 import java.nio.ByteBuffer;
 import java.util.Iterator;
@@ -88,7 +93,7 @@ public enum PackedDataType implements AbstractDataType<Iterable<? extends Number
         return nativeDataType.getSizeInBytes();
     }
 
-    private int getPackedValue(Iterable<? extends Number> components)
+    private int getPackedValue(@NotNull Iterable<? extends Number> components)
     {
         Iterator<? extends Number> componentIterator = components.iterator();
         int packedValue = ((1 << redBits) - 1) & componentIterator.next().intValue();
@@ -110,7 +115,7 @@ public enum PackedDataType implements AbstractDataType<Iterable<? extends Number
     }
 
     @Override
-    public Consumer<Iterable<? extends Number>> wrapByteBuffer(ByteBuffer baseBuffer)
+    public @NotNull Consumer<Iterable<? extends Number>> wrapByteBuffer(@NotNull ByteBuffer baseBuffer)
     {
         Consumer<Number> packedConsumer = AbstractDataTypeFactory.wrapByteBuffer(baseBuffer, nativeDataType);
         return components -> packedConsumer.accept(getPackedValue(components));
@@ -119,7 +124,7 @@ public enum PackedDataType implements AbstractDataType<Iterable<? extends Number
 
 
     @Override
-    public BiConsumer<Integer, Iterable<? extends Number>> wrapIndexedByteBuffer(ByteBuffer baseBuffer)
+    public @NotNull BiConsumer<Integer, Iterable<? extends Number>> wrapIndexedByteBuffer(@NotNull ByteBuffer baseBuffer)
     {
         BiConsumer<Integer, Number> packedConsumer = AbstractDataTypeFactory.wrapIndexedByteBuffer(baseBuffer, nativeDataType);
         return (index, components) -> packedConsumer.accept(index, getPackedValue(components));

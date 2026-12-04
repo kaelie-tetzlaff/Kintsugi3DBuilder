@@ -1,27 +1,24 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.rendering;
 
 import kintsugi3d.builder.core.Global;
-import kintsugi3d.builder.core.texture.TextureInfo;
-import kintsugi3d.builder.core.viewset.SampledLuminanceEncoding;
-import kintsugi3d.builder.core.viewset.View;
 import kintsugi3d.builder.core.viewset.ViewSet;
-import kintsugi3d.builder.fit.decomposition.BasisMaterialInfo;
 import kintsugi3d.builder.fit.settings.ExportSettings;
-import kintsugi3d.builder.io.IOHandler;
-import kintsugi3d.builder.io.ReadonlyLoadOptionsModel;
-import kintsugi3d.builder.io.ViewSetLoadOptions;
-import kintsugi3d.builder.io.ViewSetWriterToVSET;
+import kintsugi3d.builder.io.*;
 import kintsugi3d.builder.io.events.ProjectLoadedEvent;
 import kintsugi3d.builder.io.events.ProjectLoadedListener;
 import kintsugi3d.builder.io.events.ProjectProcessedEvent;
@@ -33,9 +30,9 @@ import kintsugi3d.builder.resources.project.GraphicsResourcesImageSpace;
 import kintsugi3d.builder.resources.project.GraphicsResourcesImageSpace.Builder;
 import kintsugi3d.builder.resources.project.MeshImportException;
 import kintsugi3d.builder.resources.project.MissingImagesException;
+import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.builder.state.SelectableViewListModel;
-import kintsugi3d.builder.state.cards.CardsModel;
-import kintsugi3d.builder.state.cards.TabsManager;
+import kintsugi3d.builder.state.scene.ReadonlyCameraModel;
 import kintsugi3d.builder.state.scene.ReadonlyLightingEnvironmentModel;
 import kintsugi3d.builder.state.scene.ReadonlyObjectPoseModel;
 import kintsugi3d.builder.state.scene.ReadonlyViewpointModel;
@@ -44,16 +41,16 @@ import kintsugi3d.builder.state.shader.ReadonlyActiveShaderModel;
 import kintsugi3d.builder.state.shader.ShaderInfo;
 import kintsugi3d.builder.util.events.EventDispatcher;
 import kintsugi3d.builder.util.events.EventListeners;
-import kintsugi3d.builder.util.events.MappedChange;
-import kintsugi3d.builder.util.events.Observer;
 import kintsugi3d.gl.builders.framebuffer.DoubleFramebufferFactory;
 import kintsugi3d.gl.core.*;
 import kintsugi3d.gl.geometry.VertexGeometry;
 import kintsugi3d.gl.interactive.*;
 import kintsugi3d.gl.vecmath.IntVector2;
-import kintsugi3d.gl.vecmath.Vector2;
+import kintsugi3d.gl.vecmath.Matrix4;
 import kintsugi3d.gl.window.FramebufferCanvas;
 import kintsugi3d.util.EncodableColorImage;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -63,11 +60,10 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.*;
 import java.util.function.Consumer;
-import java.util.function.DoubleUnaryOperator;
-import java.util.function.Function;
 
 public class ImageBasedRenderableManager<ContextType extends Context<ContextType>>
-    extends InteractiveRenderableBase<ContextType> implements IOHandler, RenderableManager<ContextType>
+    extends InteractiveRenderableBase<ContextType>
+    implements IOHandler, RenderableManager<ContextType, ImageBasedRenderable<ContextType>>
 {
     private static final Logger LOG = LoggerFactory.getLogger(ImageBasedRenderableManager.class);
 
@@ -78,12 +74,13 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     private final Map<ShaderInfo, RenderRefreshable<ContextType, ImageBasedRenderingEngine<ContextType>>> renderViewMap
         = new HashMap<>(8);
 
+    @SuppressWarnings("ThisEscapedInObjectConstruction")
     private final SceneViewport sceneViewport = new ManagedSceneViewport(this);
 
-    private volatile ViewSet loadedViewSet;
-    private volatile VertexGeometry loadedGeometry;
-    private volatile ImageBasedRenderable<ContextType> renderableInstance;
-    private ProgressMonitor progressMonitor;
+    private volatile @Nullable ViewSet loadedViewSet;
+    private volatile @Nullable VertexGeometry loadedGeometry;
+    private volatile @Nullable ImageBasedRenderingEngine<ContextType> renderableInstance;
+    private @NotNull ProgressMonitor progressMonitor = new DefaultProgressMonitor();
 
     private ReadonlyObjectPoseModel objectModel;
     private ReadonlyViewpointModel cameraModel;
@@ -92,7 +89,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     private SelectableViewListModel viewListModel;
 
     // These are one-shot callbacks for queuing up graphics requests before a project is loaded
-    private final List<Consumer<ImageBasedRenderable<?>>> instanceLoadCallbacks
+    private final List<Consumer<InteractiveRenderable<? extends Context<?>>>> instanceLoadCallbacks
         = Collections.synchronizedList(new ArrayList<>(4));
 
     // These are the ongoing listeners for UI synchronization
@@ -122,36 +119,36 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     }
 
     @Override
-    public EventListeners<ProjectLoadedListener> projectLoadedListeners()
+    public final @NotNull EventListeners<ProjectLoadedListener> projectLoadedListeners()
     {
         return projectLoaded;
     }
 
     @Override
-    public EventListeners<ProjectProcessedListener> projectProcessedListeners()
+    public final @NotNull EventListeners<ProjectProcessedListener> projectProcessedListeners()
     {
         return projectProcessed;
     }
 
     @Override
-    public boolean isRenderableLoaded()
+    public final boolean isRenderableLoaded()
     {
         return renderableInstance != null;
     }
 
     @Override
-    public ViewSet getLoadedViewSet()
+    public final @Nullable ViewSet getLoadedViewSet()
     {
         return loadedViewSet;
     }
 
     @Override
-    public VertexGeometry getLoadedGeometry()
+    public final @Nullable VertexGeometry getLoadedGeometry()
     {
         return loadedGeometry;
     }
 
-    public SceneViewport getSceneViewport()
+    public final @NotNull SceneViewport getSceneViewport()
     {
         return sceneViewport;
     }
@@ -163,7 +160,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
      * @param callback to add
      */
     @Override
-    public void addMainRenderableLoadCallback(Consumer<ImageBasedRenderable<?>> callback)
+    public final void addMainRenderableLoadCallback(Consumer<InteractiveRenderable<? extends Context<?>>> callback)
     {
         synchronized (instanceLoadCallbacks)
         {
@@ -177,20 +174,22 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
      * @param builder
      * @throws UserCancellationException
      */
-    private void loadInstance(File newProjectFile, String internalName, Builder<ContextType> builder)
+    private void loadInstance(@Nullable File newProjectFile, String internalName, @NotNull Builder<ContextType> builder)
         throws UserCancellationException
     {
-        loadedViewSet = builder.getViewSet();
-        loadedGeometry = builder.getGeometry();
+        ViewSet viewSet = Objects.requireNonNull(builder.getViewSet(), "Builder must have a view set assigned.");
+        loadedViewSet = viewSet;
 
-        int gpuBufferSize = loadedViewSet.getGPUBufferSize();
-        if (gpuBufferSize > 1024 && progressMonitor != null)
+        loadedGeometry = Objects.requireNonNull(builder.getGeometry(), "Builder must have geometry assigned.");
+
+        int gpuBufferSize = viewSet.getGPUBufferSize();
+        if (gpuBufferSize > 1024)
         {
             IOException e = new IOException(String.format("Dataset has %d cameras, which exceeds 1024 and may fail on many graphics cards.", gpuBufferSize));
             progressMonitor.warn(e);
         }
-        boolean hasUnsupportedCorrections = loadedViewSet.hasUnsupportedCorrections();
-        if (hasUnsupportedCorrections && progressMonitor != null)
+        boolean hasUnsupportedCorrections = viewSet.hasUnsupportedCorrections();
+        if (hasUnsupportedCorrections)
         {
             IOException e = new IOException("This project uses 'Fit additional corrections' which are not supported.");
             progressMonitor.warn(e);
@@ -200,7 +199,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
         // Grab all views (not just enabled) for light calibration
         // TODO this is for the light calibration sidebar and should probably be migrated to a newer system
         // TODO   for managing the list of photos (like the photos tab)
-        Global.state().getViewListModel().setViewList(loadedViewSet.getViewsSorted());
+        Global.state().getViewListModel().setViewList(viewSet.getViewsSorted());
 
         if (newProjectFile != null)
         {
@@ -221,11 +220,8 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
         // Many directory paths have fallbacks that aren't in a supporting files directory.
         // In theory, this shouldn't ever happen since the UI should ideally prevent this.
 
-        if (progressMonitor != null)
-        {
-            progressMonitor.setStageCount(2);
-            progressMonitor.setStage(0, "Generating preview-resolution images...");
-        }
+        progressMonitor.setStageCount(2);
+        progressMonitor.setStage(0, "Generating preview-resolution images...");
 
         try
         {
@@ -238,83 +234,21 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
         }
 
         // Create the instance (will be initialized on the graphics thread)
-        ImageBasedRenderable<ContextType> newInstance = new ImageBasedRenderingEngine<>(internalName, context, builder);
-        newInstance.setOwningApp(this.getOwningApp());
+        ImageBasedRenderingEngine<ContextType> newInstance = new ImageBasedRenderingEngine<>(internalName, context, builder);
+        newInstance.setOwningApp(getOwningApp());
 
-        initializeSceneModel(newInstance.getSceneModel());
+        SceneModel newInstanceSceneModel = newInstance.getSceneModel();
+        newInstanceSceneModel.setCameraModel(cameraModel);
+        initializeSceneModel(newInstanceSceneModel);
 
-        newInstance.setProgressMonitor(new BackendProgressMonitor(newInstance, progressMonitor));
+        newInstance.setLoadingMonitor(new BackendProgressMonitor(newInstance, progressMonitor));
 
         // Use the runLater system so that the rendering loop knows that an operation that might take longer is queued.
         Rendering.runLater(() ->
         {
-            // If a new instance was just loaded, initialize it.
             try
             {
-                newInstance.initialize();
-
-                // Wait to refresh the tabs manager until we're about to actually initialize the new instance.
-                TabsManager tabsManager = new TabsManager(newInstance);
-                tabsManager.rebuildTabs();
-
-                GraphicsResourcesImageSpace<ContextType> resources = newInstance.getResources();
-
-                // Register observer for changes in each tab
-                loadedViewSet.viewsChangedListeners().register(
-                    getMappedChangeObserver(tabsManager, TabsManager.PHOTOS, View.class, File::new));
-                resources.basisListeners().register(
-                    getMappedChangeObserver(tabsManager, TabsManager.MATERIALS, BasisMaterialInfo.class));
-                resources.texturesListeners().register(
-                    getMappedChangeObserver(tabsManager, TabsManager.TEXTURES, TextureInfo.class));
-                // Currently the shaders tab is not expected to have changes other than when textures are processed,
-                // which is handled separately via an event listener.
-
-                // Check for an old instance just to be safe
-                if (renderableInstance != null)
-                {
-                    renderableInstance.close();
-                }
-
-                // Use the new instance as the active instance if initialization was successful
-                renderableInstance = newInstance;
-
-                synchronized (instanceLoadCallbacks)
-                {
-                    // Invoke callbacks
-                    for (Consumer<ImageBasedRenderable<?>> callback : instanceLoadCallbacks)
-                    {
-                        callback.accept(renderableInstance);
-                    }
-
-                    // Clear the list of callbacks for the next load.
-                    instanceLoadCallbacks.clear();
-                }
-
-                // Notify listeners that project has loaded
-                projectLoaded.notify(new ProjectLoadedEvent(getLoadedGeometry().getBoundingBoxSize()));
-
-                if (resources.hasProcessedWeightMaps())
-                {
-                    // Project has been processed previously; notify listeners
-                    IntVector2 weightMapResolution = resources.getProcessedWeightMapResolution();
-                    projectProcessed.notify(new ProjectProcessedEvent(
-                        weightMapResolution.x, weightMapResolution.y));
-                }
-
-                // Ensure that the listeners are also notified if the project is processed in the future.
-                resources.weightMapsProcessedListeners().register(projectProcessed::notify);
-
-                // Update once before drawing
-                newInstance.update();
-
-                // Force GPU resources to be fully loaded / flushed by rendering once to a small throwaway FBO.
-                try(FramebufferObject<ContextType> tempFBO = context.buildFramebufferObject(256, 256)
-                    .addColorAttachment()
-                    .addDepthAttachment()
-                    .createFramebufferObject())
-                {
-                    newInstance.draw(tempFBO);
-                }
+                initializeInstance(newInstance);
             }
             catch (InitializationException e)
             {
@@ -332,63 +266,90 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
         });
     }
 
-    private static <K, V> Observer<MappedChange<K, V>> getMappedChangeObserver(
-        TabsManager tabsManager, String tabName, Class<V> dataClass, Function<String, K> keyConstructor)
+    private void initializeInstance(@NotNull ImageBasedRenderingEngine<ContextType> newInstance) throws InitializationException
     {
-        return change ->
+        // If a new instance was just loaded, initialize it.
+        newInstance.initialize();
+        newInstance.setupTabs();
+
+        // Check for an old instance just to be safe
+        ImageBasedRenderingEngine<ContextType> oldInstance = renderableInstance;
+        if (oldInstance != null)
         {
-            CardsModel<V> texturesTab = Global.state().getTabModels().getTab(tabName, dataClass);
+            oldInstance.close();
+        }
 
-            switch (change.changeType)
+        // Use the new instance as the active instance if initialization was successful
+        renderableInstance = newInstance;
+
+        synchronized (instanceLoadCallbacks)
+        {
+            // Invoke callbacks
+            for (Consumer<InteractiveRenderable<? extends Context<?>>> callback : instanceLoadCallbacks)
             {
-                case ADDED:
-                    tabsManager.refreshTab(tabName); // TODO implement support for adding individual card without rebuilding
-                    break;
-                case REMOVED:
-                    texturesTab.deleteCards(card -> change.changeMap.get(keyConstructor.apply(card.getInternalName())) != null);
-                    break;
-                case MODIFIED:
-                    texturesTab.refreshCards(card -> change.changeMap.get(keyConstructor.apply(card.getInternalName())));
-                    break;
+                callback.accept(newInstance);
             }
-        };
+
+            // Clear the list of callbacks for the next load.
+            instanceLoadCallbacks.clear();
+        }
+
+        // Notify listeners that project has loaded
+        projectLoaded.notify(new ProjectLoadedEvent(newInstance.getGeometry().getBoundingBoxSize()));
+
+        GraphicsResourcesImageSpace<ContextType> resources =
+            Objects.requireNonNull(newInstance.getResources(), "Builder did not yield a valid renderable instance.");
+        if (resources.hasProcessedWeightMaps())
+        {
+            // Project has been processed previously; notify listeners
+            IntVector2 weightMapResolution = resources.getProcessedWeightMapResolution();
+            projectProcessed.notify(new ProjectProcessedEvent(
+                weightMapResolution.x, weightMapResolution.y));
+        }
+
+        // Ensure that the listeners are also notified if the project is processed in the future.
+        resources.weightMapsProcessedListeners().register(projectProcessed::notify);
+
+        // Update once before drawing
+        newInstance.update();
+
+        // Force GPU resources to be fully loaded / flushed by rendering once to a small throwaway FBO.
+        try(FramebufferObject<ContextType> tempFBO = context.buildFramebufferObject(256, 256)
+            .addColorAttachment()
+            .addDepthAttachment()
+            .createFramebufferObject())
+        {
+            newInstance.draw(tempFBO);
+        }
     }
 
-    private static <V> Observer<MappedChange<String, V>> getMappedChangeObserver(
-        TabsManager tabsManager, String tabName, Class<V> dataClass)
+    /**
+     * Does not initialize camera model.
+     * @param sceneModel
+     */
+    private void initializeSceneModel(@NotNull SceneModel sceneModel)
     {
-        return getMappedChangeObserver(tabsManager, tabName, dataClass, Function.identity());
-    }
-
-    private void initializeSceneModel(SceneModel sceneModel)
-    {
-        sceneModel.setObjectModel(this.objectModel);
-        sceneModel.setCameraModel(this.cameraModel);
-        sceneModel.setLightingModel(this.lightingModel);
-        sceneModel.setSettingsModel(this.settingsModel);
-        sceneModel.setCameraViewListModel(this.viewListModel);
+        sceneModel.setObjectModel(objectModel);
+        sceneModel.setLightingModel(lightingModel);
+        sceneModel.setSettingsModel(settingsModel);
+        sceneModel.setCameraViewListModel(viewListModel);
     }
 
     @Override
-    public void loadFromVSETFile(
-        String internalName, File vsetFile, File supportingFilesDirectory, ReadonlyLoadOptionsModel loadOptions)
+    public final void loadFromVSETFile(
+        String internalName, @NotNull File vsetFile, File supportingFilesDirectory, ReadonlyLoadOptionsModel loadOptions)
         throws UserCancellationException, MeshImportException, IOException
     {
-        if (this.progressMonitor.isConflictingProcess())
-        {
-            return;
-        }
-
-        this.progressMonitor.start();
-        this.progressMonitor.setProcessName("Load from File");
+        progressMonitor.start();
+        progressMonitor.setProcessName("Load from File");
 
         try
         {
             Builder<ContextType> builder;
             try
             {
-                builder = GraphicsResourcesImageSpace.getBuilderForContext(this.context)
-                    .setProgressMonitor(this.progressMonitor)
+                builder = GraphicsResourcesImageSpace.getBuilderForContext(context)
+                    .setProgressMonitor(progressMonitor)
                     .setImageLoadOptions(loadOptions)
                     .loadVSETFile(vsetFile, supportingFilesDirectory);
             }
@@ -413,17 +374,11 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     }
 
     @Override
-    public void loadFromMetashapeModel(File newProjectFile, MetashapeModel model, ReadonlyLoadOptionsModel loadOptionsModel)
+    public final void loadFromMetashapeModel(File newProjectFile, @NotNull MetashapeModel model, ReadonlyLoadOptionsModel loadOptionsModel)
         throws UserCancellationException, MissingImagesException, MeshImportException, IOException, XMLStreamException
     {
-
-        if (this.progressMonitor.isConflictingProcess())
-        {
-            return;
-        }
-
-        this.progressMonitor.start();
-        this.progressMonitor.setProcessName("Load from Agisoft Project");
+        progressMonitor.start();
+        progressMonitor.setProcessName("Load from Agisoft Project");
 
         MetashapeChunk parentChunk = model.getChunk();
 
@@ -435,8 +390,8 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
                 String orientationView = model.getLoadPreferences().getOrientationViewName();
                 double rotation = model.getLoadPreferences().getOrientationViewRotateDegrees();
 
-                builder = GraphicsResourcesImageSpace.getBuilderForContext(this.context)
-                    .setProgressMonitor(this.progressMonitor)
+                builder = GraphicsResourcesImageSpace.getBuilderForContext(context)
+                    .setProgressMonitor(progressMonitor)
                     .setImageLoadOptions(loadOptionsModel)
                     .loadFromMetashapeModel(model)
                     .setOrientationView(orientationView, rotation);
@@ -462,24 +417,20 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     }
 
     @Override
-    public void loadFromLooseFiles(File newProjectFile, String internalName, File xmlFile,
-                                   ViewSetLoadOptions viewSetLoadOptions, ReadonlyLoadOptionsModel imageLoadOptions)
+    public final void loadFromLooseFiles(File newProjectFile, String internalName, @NotNull File xmlFile,
+                                         @NotNull ViewSetLoadOptions viewSetLoadOptions, ReadonlyLoadOptionsModel imageLoadOptions)
         throws Exception
     {
-        if (this.progressMonitor.isConflictingProcess())
-        {
-            return;
-        }
-        this.progressMonitor.start();
-        this.progressMonitor.setProcessName("Load from loose files");
+        progressMonitor.start();
+        progressMonitor.setProcessName("Load from loose files");
 
         try
         {
             Builder<ContextType> builder;
             try
             {
-                builder = GraphicsResourcesImageSpace.getBuilderForContext(this.context)
-                    .setProgressMonitor(this.progressMonitor)
+                builder = GraphicsResourcesImageSpace.getBuilderForContext(context)
+                    .setProgressMonitor(progressMonitor)
                     .setImageLoadOptions(imageLoadOptions)
                     .loadLooseFiles(xmlFile, viewSetLoadOptions);
             }
@@ -501,68 +452,77 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
         }
     }
 
-    public RefreshableCollection<RenderRefreshable<ContextType, ImageBasedRenderingEngine<ContextType>>> getRenderViews()
+    public final @NotNull RefreshableCollection<RenderRefreshable<ContextType, ImageBasedRenderingEngine<ContextType>>> getRenderViews()
     {
         return renderViews;
     }
 
     @Override
-    public void addRenderView(ShaderInfo shader, FramebufferSize viewSize,
-                              int safeLeftPadding, int safeTopPadding, int safeRightPadding, int safeBottomPadding,
-                              Consumer<FramebufferCanvas<?>> framebufferCallback)
+    public final void addRenderView(@NotNull ShaderInfo shader, @NotNull FramebufferSize viewSize,
+                                    int safeLeftPadding, int safeTopPadding, int safeRightPadding, int safeBottomPadding,
+                                    @NotNull Consumer<FramebufferCanvas<?>> framebufferCallback)
     {
-        // Create a new rendering engine instance that references the same resources as the main rendering engine.
-        // This can run on any thread, but initialization needs to run on the graphics thread.
-        ImageBasedRenderingEngine<ContextType> renderView =
-            new ImageBasedRenderingEngine<>(renderableInstance.getInternalName(), context, renderableInstance.getResources());
-        renderView.setSafeRegionPadding(safeLeftPadding, safeTopPadding, safeRightPadding, safeBottomPadding);
-        initializeSceneModel(renderView.getSceneModel());
-
-        Rendering.runLater(() ->
+        ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
+        if (currentInstance != null)
         {
-            // Create framebuffer
-            DoubleFramebufferObject<ContextType> framebuffer =
-                DoubleFramebufferFactory.create(context, viewSize.width, viewSize.height);
+            // Create a new rendering engine instance that references the same resources as the main rendering engine.
+            // This can run on any thread, but initialization needs to run on the graphics thread.
+            ImageBasedRenderingEngine<ContextType> renderView =
+                new ImageBasedRenderingEngine<>(currentInstance.getInternalName(), context, currentInstance.getResources());
 
-            // Create and initialize refreshable, which will manage the framebuffer object
-            var refreshable = RenderRefreshable.createWithManagedFrambufferObject(context, renderView, framebuffer);
+            RenderViewCameraModel renderViewCameraModel = new RenderViewCameraModel(cameraModel);
+            renderViewCameraModel.setPadding(safeLeftPadding, safeTopPadding, safeRightPadding, safeBottomPadding);
 
-            try
+            SceneModel renderViewSceneModel = renderView.getSceneModel();
+            renderViewSceneModel.setCameraModel(renderViewCameraModel);
+            initializeSceneModel(renderViewSceneModel);
+
+            Rendering.runLater(() ->
             {
-                // Pre-initialize here so that we can set the shader right away.
-                // RefreshableCollection will just skip this one when processing its initialize queue
-                // as it sees that it is already initialized.
-                refreshable.initialize();
-            }
-            catch (InitializationException e)
-            {
-                LOG.error("Error initialing render view for shader: {}", shader.getFullName(), e);
-            }
+                // Create framebuffer
+                DoubleFramebufferObject<ContextType> framebuffer =
+                    DoubleFramebufferFactory.create(context, viewSize.width, viewSize.height);
 
-            // Set to use the specified shader.
-            RenderingSubject<ContextType> subject = renderView.getSubject();
-            subject.setExtraFragmentShaderDefinesFactory(shader::getDefines);
-            subject.useFragmentShader(shader.getFile());
+                // Create and initialize refreshable, which will manage the framebuffer object
+                var refreshable = RenderRefreshable.createWithManagedFrambufferObject(context, renderView, framebuffer);
 
-            // render views will defer actually adding it to its main list until its own refresh call
-            // so it can safely be added here in the processing of the runLater queue.
-            renderViews.add(refreshable);
+                try
+                {
+                    // Pre-initialize here so that we can set the shader right away.
+                    // RefreshableCollection will just skip this one when processing its initialize queue
+                    // as it sees that it is already initialized.
+                    refreshable.initialize();
+                }
+                catch (InitializationException e)
+                {
+                    LOG.error("Error initialing render view for shader: {}", shader.getFullName(), e);
+                }
 
-            // Also store it in a map so that we can find it by UserShader when it needs to be removed.
-            renderViewMap.put(shader, refreshable);
+                // Set to use the specified shader.
+                RenderingSubject<ContextType> subject = renderView.getSubject();
+                subject.setExtraFragmentShaderDefinesFactory(shader::getDefines);
+                subject.useFragmentShader(shader.getFile());
 
-            framebufferCallback.accept(FramebufferCanvas.createUsingExistingFramebuffer(framebuffer));
-        });
+                // render views will defer actually adding it to its main list until its own refresh call
+                // so it can safely be added here in the processing of the runLater queue.
+                renderViews.add(refreshable);
+
+                // Also store it in a map so that we can find it by UserShader when it needs to be removed.
+                renderViewMap.put(shader, refreshable);
+
+                framebufferCallback.accept(FramebufferCanvas.createUsingExistingFramebuffer(framebuffer));
+            });
+        }
     }
 
     @Override
-    public ImageBasedRenderingEngine<ContextType> getRenderableForShader(ShaderInfo shader)
+    public final ImageBasedRenderingEngine<ContextType> getRenderableForShader(ShaderInfo shader)
     {
         return renderViewMap.get(shader).getRenderable();
     }
 
     @Override
-    public void removeRenderView(ShaderInfo shader)
+    public final void removeRenderView(ShaderInfo shader)
     {
         var renderViewToRemove = renderViewMap.get(shader);
 
@@ -573,150 +533,117 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
         }
     }
 
-    private void requestFragmentShader(ShaderInfo shaderInfo)
+    private void requestFragmentShader(@NotNull ShaderInfo shaderInfo)
     {
-        if (renderableInstance != null)
+        ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
+        if (currentInstance != null)
         {
-            renderableInstance.getDynamicResourceManager().requestFragmentShader(shaderInfo.getFile(), shaderInfo::getDefines);
+            currentInstance.getDynamicResourceManager().requestFragmentShader(shaderInfo.getFile(), shaderInfo::getDefines);
         }
     }
 
     @Override
-    public ImageBasedRenderable<ContextType> getMainRenderable()
+    public final @Nullable ImageBasedRenderable<ContextType> getMainRenderable()
     {
         return renderableInstance;
     }
 
     @Override
-    public void setProgressMonitor(ProgressMonitor progressMonitor)
+    public final void setProgressMonitor(@NotNull ProgressMonitor progressMonitor)
     {
         this.progressMonitor = progressMonitor;
     }
 
-    @Override
-    public DoubleUnaryOperator getLuminanceEncodingFunction()
-    {
-        if (renderableInstance != null)
-        {
-            return renderableInstance.getViewSet().getLuminanceEncoding().encodeFunction;
-        }
-        else
-        {
-            // Default if no instance is loaded.
-            return new SampledLuminanceEncoding().encodeFunction;
-        }
-    }
-
-    @Override
-    public void setTonemapping(double[] linearLuminanceValues, byte[] encodedLuminanceValues)
-    {
-        if (renderableInstance != null)
-        {
-            renderableInstance.getDynamicResourceManager().setTonemapping(linearLuminanceValues, encodedLuminanceValues);
-        }
-    }
-
-    @Override
-    public void clearTonemapping()
-    {
-        if (renderableInstance != null)
-        {
-            renderableInstance.getDynamicResourceManager().clearTonemapping();
-        }
-    }
-
-    @Override
-    public void requestLightIntensityCalibration()
-    {
-        if (renderableInstance != null)
-        {
-            Rendering.runLater(() -> renderableInstance.getResources().calibrateLightIntensities());
-        }
-    }
-
-    @Override
-    public void applyLightCalibration()
-    {
-        if (renderableInstance != null)
-        {
-            renderableInstance.getDynamicResourceManager().setLightCalibration(
-                renderableInstance.getSceneModel().getSettingsModel().get("currentLightCalibration", Vector2.class).asVector3());
-        }
-    }
-
-    public void setCameraViewListModel(SelectableViewListModel viewListModel)
+    public final void setCameraViewListModel(SelectableViewListModel viewListModel)
     {
         this.viewListModel = viewListModel;
-        if (renderableInstance != null)
+        ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
+        if (currentInstance != null)
         {
-            renderableInstance.getSceneModel().setCameraViewListModel(viewListModel);
+            currentInstance.getSceneModel().setCameraViewListModel(viewListModel);
         }
     }
 
-    public void setObjectModel(ReadonlyObjectPoseModel objectModel)
+    public final void setObjectModel(ReadonlyObjectPoseModel objectModel)
     {
         this.objectModel = objectModel;
-        if (renderableInstance != null)
+        ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
+        if (currentInstance != null)
         {
-            renderableInstance.getSceneModel().setObjectModel(objectModel);
+            currentInstance.getSceneModel().setObjectModel(objectModel);
         }
     }
 
-    public void setCameraModel(ReadonlyViewpointModel cameraModel)
+    public final void setCameraModel(ReadonlyViewpointModel cameraModel)
     {
         this.cameraModel = cameraModel;
-        if (renderableInstance != null)
+        ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
+        if (currentInstance != null)
         {
-            renderableInstance.getSceneModel().setCameraModel(cameraModel);
+            currentInstance.getSceneModel().setCameraModel(cameraModel);
         }
     }
 
-    public void setLightingModel(ReadonlyLightingEnvironmentModel lightingModel)
+    public final void setLightingModel(ReadonlyLightingEnvironmentModel lightingModel)
     {
         this.lightingModel = lightingModel;
-        if (renderableInstance != null)
+        ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
+        if (currentInstance != null)
         {
-            renderableInstance.getSceneModel().setLightingModel(lightingModel);
+            currentInstance.getSceneModel().setLightingModel(lightingModel);
         }
     }
 
-    public void setUserShaderModel(ReadonlyActiveShaderModel userShaderModel)
+    public final void setUserShaderModel(@NotNull ReadonlyActiveShaderModel userShaderModel)
     {
         userShaderModel.registerHandler(this::requestFragmentShader);
     }
 
-    public void setSettingsModel(ReadonlyGeneralSettingsModel settingsModel)
+    public final void setSettingsModel(ReadonlyGeneralSettingsModel settingsModel)
     {
         this.settingsModel = settingsModel;
-        if (renderableInstance != null)
+        ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
+        if (currentInstance != null)
         {
-            renderableInstance.getSceneModel().setSettingsModel(settingsModel);
+            currentInstance.getSceneModel().setSettingsModel(settingsModel);
         }
     }
 
     @Override
-    public Optional<EncodableColorImage> loadEnvironmentMap(File environmentMapFile) throws FileNotFoundException
+    public final @Nullable EncodableColorImage loadEnvironmentMap(File environmentMapFile) throws FileNotFoundException
     {
-        return renderableInstance.getDynamicResourceManager().loadEnvironmentMap(environmentMapFile);
+        ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
+        if (currentInstance != null)
+        {
+            return currentInstance.getDynamicResourceManager().loadEnvironmentMap(environmentMapFile);
+        }
+        else
+        {
+            return null;
+        }
     }
 
     @Override
-    public void loadBackplate(File backplateFile) throws FileNotFoundException
+    public final void loadBackplate(File backplateFile) throws FileNotFoundException
     {
-        renderableInstance.getDynamicResourceManager().loadBackplate(backplateFile);
+        ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
+        if (currentInstance != null)
+        {
+            currentInstance.getDynamicResourceManager().loadBackplate(backplateFile);
+        }
     }
 
     @Override
-    public void saveToVSETFile(File vsetFile) throws IOException
+    public final void saveToVSETFile(@NotNull File vsetFile) throws IOException
     {
-        ViewSetWriterToVSET.getInstance().writeToFile(loadedViewSet, vsetFile);
+        ViewSetWriterToVSET.getInstance().writeToFile(Objects.requireNonNull(loadedViewSet, "No view set is currently loaded."), vsetFile);
     }
 
     @Override
-    public void saveAllMaterialFiles(File materialDirectory, Runnable finishedCallback)
+    public final void saveAllMaterialFiles(@NotNull File materialDirectory, @Nullable Runnable finishedCallback)
     {
-        if (renderableInstance == null || renderableInstance.getResources() == null
-            || renderableInstance.getResources().getTextureResources() == null)
+        ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
+        if (currentInstance == null || currentInstance.getResourcesOrNull() == null)
         {
             if (finishedCallback != null)
             {
@@ -725,34 +652,49 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
         }
         else
         {
-            Rendering.runLater(() ->
+            TextureResources<ContextType> textureResources = currentInstance.getResources().getTextureResources();
+            if (textureResources == null)
             {
-                renderableInstance.getResources().getTextureResources().saveAll(materialDirectory);
-
                 if (finishedCallback != null)
                 {
                     finishedCallback.run();
                 }
-            });
+            }
+            else
+            {
+                Rendering.runLater(() ->
+                {
+                    textureResources.saveAll(materialDirectory);
+
+                    if (finishedCallback != null)
+                    {
+                        finishedCallback.run();
+                    }
+                });
+            }
         }
     }
 
     @Override
-    public void saveGLTF(File outputDirectory, ExportSettings settings)
+    public final void saveGLTF(
+        @NotNull File outputDirectory, @NotNull ExportSettings settings,
+        @SuppressWarnings("ParameterNameDiffersFromOverriddenParameter") @NotNull ProgressMonitor saveMonitor)
     {
-        if (renderableInstance != null)
+        ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
+        if (currentInstance != null)
         {
-            renderableInstance.saveGLTF(outputDirectory, settings);
+            currentInstance.saveGLTF(outputDirectory, settings, saveMonitor);
         }
     }
 
     @Override
-    public void unload(Runnable onUnloadComplete)
+    public final void unload(@NotNull Runnable onUnloadComplete)
     {
         // Use the runLater system so that the rendering loop knows that an operation that might take longer is queued.
         Rendering.runLater(() ->
         {
-            if (renderableInstance != null)
+            ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
+            if (currentInstance != null)
             {
                 // Empty sidebar; will be repopulated when another project is opened.
                 // TODO rework this; might be a race condition and also isn't the best dependency
@@ -762,7 +704,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
                 renderViewMap.clear();
                 renderViews.clear();
 
-                renderableInstance.close();
+                currentInstance.close();
                 renderableInstance = null;
                 loadedViewSet = null;
                 loadedGeometry = null;
@@ -773,46 +715,107 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     }
 
     @Override
-    public void initialize() throws InitializationException
+    public final void initialize() throws InitializationException
     {
-        if (renderableInstance != null)
+        VertexGeometry currentGeometry = loadedGeometry;
+        ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
+        if (currentGeometry != null && currentInstance != null)
         {
-            renderableInstance.initialize();
+            initializeInstance(currentInstance);
         }
     }
 
     @Override
-    public void update()
+    public final void update()
     {
-        if (renderableInstance != null)
+        ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
+        if (currentInstance != null)
         {
-            renderableInstance.update();
+            currentInstance.update();
         }
     }
 
     @Override
-    public void draw(Framebuffer<ContextType> framebuffer)
+    public final void draw(Framebuffer<ContextType> framebuffer)
     {
-        if (renderableInstance != null)
+        ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
+        if (currentInstance != null)
         {
-            renderableInstance.draw(framebuffer);
+            currentInstance.draw(framebuffer);
         }
     }
 
     @Override
-    public void close()
+    public final void close()
     {
-        if (renderableInstance != null)
+        ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
+        if (currentInstance != null)
         {
-            renderableInstance.close();
+            currentInstance.close();
         }
     }
 
-    /**
-     * Work around for use in testing only
-     */
-    public void setLoadedViewSet(ViewSet viewSet)
+    private static final class RenderViewCameraModel implements ReadonlyCameraModel
     {
-        this.loadedViewSet = viewSet;
+        private final ReadonlyViewpointModel cameraModel;
+        private int paddingLeft = 0;
+        private int paddingTop = 0;
+        private int paddingRight = 0;
+        private int paddingBottom = 0;
+
+        RenderViewCameraModel(ReadonlyViewpointModel cameraModel)
+        {
+            this.cameraModel = cameraModel;
+        }
+
+        @Override
+        public Matrix4 getLookMatrix()
+        {
+            return cameraModel.getLookMatrix();
+        }
+
+        @Override
+        public float getHorizontalFOV()
+        {
+            return cameraModel.getHorizontalFOV();
+        }
+
+        @Override
+        public boolean isOrthographic()
+        {
+            return cameraModel.isOrthographic();
+        }
+
+        @Override
+        public int getPaddingLeft()
+        {
+            return paddingLeft;
+        }
+
+        @Override
+        public int getPaddingTop()
+        {
+            return paddingTop;
+        }
+
+        @Override
+        public int getPaddingRight()
+        {
+            return paddingRight;
+        }
+
+        @Override
+        public int getPaddingBottom()
+        {
+            return paddingBottom;
+        }
+
+        void setPadding(int left, int top, int right, int bottom)
+        {
+            paddingLeft = left;
+            paddingTop = top;
+            paddingRight = right;
+            paddingBottom = bottom;
+        }
     }
 }

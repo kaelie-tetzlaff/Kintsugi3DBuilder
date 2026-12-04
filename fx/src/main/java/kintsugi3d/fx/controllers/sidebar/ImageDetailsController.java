@@ -1,17 +1,22 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.fx.controllers.sidebar;
 
 import javafx.application.Platform;
+import javafx.beans.binding.BooleanExpression;
 import javafx.fxml.FXML;
 import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
@@ -27,16 +32,20 @@ import javafx.scene.shape.Rectangle;
 import javafx.scene.text.TextAlignment;
 import kintsugi3d.builder.util.FXImageHelper;
 import kintsugi3d.fx.util.ZoomSafeImageView;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 
 public class ImageDetailsController
 {
     private static final Logger LOG = LoggerFactory.getLogger(ImageDetailsController.class);
+
     @FXML private VBox detailBox;
     @FXML private HBox buttonRow;
 
@@ -54,13 +63,13 @@ public class ImageDetailsController
     private ZoomSafeImageView zoomSafeImageView;
 
     // Determines which mode we're in
-    private boolean canZoom = false;
-    private boolean canCrop = false;
-    private boolean canPan = false;
+    private BooleanExpression canZoom;
+    private BooleanExpression canCrop;
+    private BooleanExpression canPan;
     private ToggleGroup toggleGroup;
 
     // Current image and its current logical viewport.
-    private Image currentImage;
+    private @Nullable Image currentImage;
     private double currentWidth;
     private double currentHeight;
     private double currentX;
@@ -81,7 +90,7 @@ public class ImageDetailsController
      * Display Image is always the size of detailBox minus 8 for padding.
      * Adds clip to prevent long crop images.
      */
-    public void initialize()
+    public final void initialize()
     {
         setImage(null); // Sets default state to not shown.
 
@@ -131,7 +140,7 @@ public class ImageDetailsController
      * If filePath is null it will instead hide the detailsBox
      * @param
      */
-    public void setImage(String filePath)
+    public final void setImage(@Nullable String filePath)
     {
         if (filePath != null) //If there is a file path
         {
@@ -147,9 +156,17 @@ public class ImageDetailsController
                 currentImage = FXImageHelper.loadFXImage(imageFile);
                 zoomSafeImageView.setFullImage(currentImage); // ImageView is set to currentImage
 
-                // Resets viewport
-                currentWidth = currentImage.getWidth();
-                currentHeight = currentImage.getHeight();
+                if (currentImage != null)
+                {
+                    // Resets viewport
+                    currentWidth = currentImage.getWidth();
+                    currentHeight = currentImage.getHeight();
+                }
+                else
+                {
+                    LOG.warn("Image was not successfully loaded by JavaFX: {}", imageFile);
+                }
+
                 currentX = 0;
                 currentY = 0;
 
@@ -164,7 +181,7 @@ public class ImageDetailsController
             else
             {
                 // System error message if the image is not found
-                System.err.println("Error: File not found at " + imageFile.getAbsolutePath());
+                LOG.error("Error: File not found at {}", imageFile.getAbsolutePath());
             }
         }
         else
@@ -180,25 +197,42 @@ public class ImageDetailsController
      * Creates buttons with events, that are then added to buttonRow.
      * New buttons can be added and automatically given the same properties as current buttons.
      */
-    private Collection<Region> createButtons()
+    private @NotNull Collection<Region> createButtons()
     {
         toggleGroup = new ToggleGroup(); // Toggle group created so only 1 Radio button can be selected at once
 
         RadioButton zoom = createButton("Zoom"); // Zoom button created using createButton() method
-        zoom.setOnAction(e -> zoom()); // Zoom action
         buttonRow.getChildren().add(zoom); // Zoom added to buttonRow
 
         RadioButton pan = createButton("Pan");
-        pan.setOnAction(e -> pan());
         buttonRow.getChildren().add(pan);
 
         RadioButton marquee = createButton("Marquee");
-        marquee.setOnAction(e -> marquee());
         buttonRow.getChildren().add(marquee);
 
         RadioButton reset = createButton("Reset");
-        reset.setOnAction(e -> reset());
         buttonRow.getChildren().add(reset);
+
+        canZoom = toggleGroup.selectedToggleProperty().isEqualTo(zoom);
+        canPan = toggleGroup.selectedToggleProperty().isEqualTo(pan);
+        canCrop = toggleGroup.selectedToggleProperty().isEqualTo(marquee);
+
+        canCrop.addListener((observable, oldValue, newValue) ->
+        {
+            if (!newValue)
+            {
+                // Hide selection box while not cropping.
+                selectionBox.setVisible(false);
+            }
+        });
+
+        toggleGroup.selectedToggleProperty().addListener((observable, oldValue, newValue) ->
+        {
+            if (Objects.equals(newValue, reset))
+            {
+                resetViewport();
+            }
+        });
 
         return List.of(zoom, pan, marquee, reset);
     }
@@ -208,7 +242,7 @@ public class ImageDetailsController
      * @param name
      * @return Button
      */
-    private RadioButton createButton(String name)
+    private @NotNull RadioButton createButton(String name)
     {
         RadioButton button = new RadioButton(name); //New radio button
 
@@ -223,7 +257,7 @@ public class ImageDetailsController
         button.setMnemonicParsing(false); //No keyboard shortcuts
         button.setSelected(false); //No button selected
         button.setStyle("-fx-alignment: center;"); //Alignment of text
-        button.getStyleClass().add("right-stripped-radio-button"); //Button css (KintsugiStyling.css)
+        button.getStyleClass().add("stripped-radio-button"); //Button css (kintsugi.css)
         button.setTextAlignment(TextAlignment.CENTER); //Alignment of text wrapping
 
         HBox.setHgrow(button, Priority.ALWAYS); //Allow the button to grow horizontally in an HBox
@@ -267,14 +301,19 @@ public class ImageDetailsController
         refreshViewport();
     }
 
+    private @NotNull Image validateImage()
+    {
+        return Objects.requireNonNull(currentImage, "No image is currently selected.");
+    }
+
     private double calculateViewportWidthFromHeight(double height)
     {
-        return Math.min(currentImage.getWidth(), height * (stackPane.getWidth() / stackPane.getHeight()));
+        return Math.min(validateImage().getWidth(), height * (stackPane.getWidth() / stackPane.getHeight()));
     }
 
     private double calculateViewportHeightFromWidth(double width)
     {
-        return Math.min(currentImage.getHeight(), width * (stackPane.getHeight() / stackPane.getWidth()));
+        return Math.min(validateImage().getHeight(), width * (stackPane.getHeight() / stackPane.getWidth()));
     }
 
     private void refreshViewport()
@@ -295,10 +334,10 @@ public class ImageDetailsController
      * @param event
      */
     @FXML
-    public void scrollZoom(ScrollEvent event)
+    public final void scrollZoom(@NotNull ScrollEvent event)
     {
         // Will exit this function if we have no image or if canZoom is false
-        if (ScrollEvent.SCROLL.equals(event.getEventType()) && event.getDeltaY() != 0.0 && currentImage != null && canZoom)
+        if (ScrollEvent.SCROLL.equals(event.getEventType()) && event.getDeltaY() != 0.0 && currentImage != null && canZoom.get())
         {
             // Gets base dimensions for the image and its aspect ratio
             double imgOrigWidth = currentImage.getWidth();
@@ -309,7 +348,7 @@ public class ImageDetailsController
             double paneHeight = stackPane.getHeight();
 
             // Determine zoom (1 - normalized pixel size raised to the power of Delta Y)
-            double zoomFactor = Math.pow((paneHeight - 1.0) / paneHeight, event.getDeltaY());
+            double zoomFactor = StrictMath.pow((paneHeight - 1.0) / paneHeight, event.getDeltaY());
 
             // Calculate anticipated new width and height.
             // Ensure that we're not zooming out beyond the full image size
@@ -393,34 +432,37 @@ public class ImageDetailsController
      * @param event
      */
     @FXML
-    public void startSelection(MouseEvent event)
+    public final void startSelection(@NotNull MouseEvent event)
     {
         //Event location
         mousePressedX = event.getX();
         mousePressedY = event.getY();
 
-        // Initialize viewport if it hasn't been set yet
-        if (zoomSafeImageView.getLogicalViewport() == null)
+        if (currentImage != null)
         {
-            currentWidth = currentImage.getWidth();
-            currentHeight = currentImage.getHeight();
-            currentX = 0;
-            currentY = 0;
-            refreshViewport();
-        }
+            // Initialize viewport if it hasn't been set yet
+            if (zoomSafeImageView.getLogicalViewport() == null)
+            {
+                currentWidth = currentImage.getWidth();
+                currentHeight = currentImage.getHeight();
+                currentX = 0;
+                currentY = 0;
+                refreshViewport();
+            }
 
-        if (canPan) //If panning is active takes the current x any and assigns it to startViewport x and y
-        {
-            startViewportX = currentX;
-            startViewportY = currentY;
-        }
-        else if (canCrop) //If marquee is active we initiate selectionBox
-        {
-            selectionBox.setTranslateX(mousePressedX);
-            selectionBox.setTranslateY(mousePressedY);
-            selectionBox.setWidth(0);
-            selectionBox.setHeight(0);
-            selectionBox.setVisible(true);
+            if (canPan.get()) //If panning is active takes the current x any and assigns it to startViewport x and y
+            {
+                startViewportX = currentX;
+                startViewportY = currentY;
+            }
+            else if (canCrop.get()) //If marquee is active we initiate selectionBox
+            {
+                selectionBox.setTranslateX(mousePressedX);
+                selectionBox.setTranslateY(mousePressedY);
+                selectionBox.setWidth(0);
+                selectionBox.setHeight(0);
+                selectionBox.setVisible(true);
+            }
         }
     }
 
@@ -429,7 +471,7 @@ public class ImageDetailsController
      * @param event
      */
     @FXML
-    public void dragSelection(MouseEvent event)
+    public final void dragSelection(@NotNull MouseEvent event)
     {
         if (currentImage != null) // Safeguard if image is there
         {
@@ -439,7 +481,7 @@ public class ImageDetailsController
 
             Bounds bounds = zoomSafeImageView.getImageViewNode().getBoundsInParent();
 
-            if (canPan) //If panning
+            if (canPan.get()) //If panning
             {
                 //Gets pixel difference amount from pan
                 double deltaX = currentMouseX - mousePressedX;
@@ -467,7 +509,7 @@ public class ImageDetailsController
                 //Sets new viewport
                 refreshViewport();
             }
-            else if (canCrop) // If cropping
+            else if (canCrop.get()) // If cropping
             {
                 // Gets the max and min X and Y we can be at
                 double imageMinX = bounds.getMinX();
@@ -500,16 +542,16 @@ public class ImageDetailsController
 
     /**
      * This method handles operations after the drag ends.
-     * @param event
+     * @param ignoredEvent
      */
     @FXML
-    private void endSelection(MouseEvent event)
+    private void endSelection(MouseEvent ignoredEvent)
     {
         try //Does this if it can, will always do finally statement
         {
             //Checks to see if cropping is enabled (marquee) and looks for if the selection
             //box is wide and tall enough
-            if (canCrop && selectionBox.isVisible() && (selectionBox.getWidth() > 5.0) && (selectionBox.getHeight() > 5.0))
+            if (canCrop.get() && selectionBox.isVisible() && (selectionBox.getWidth() > 5.0) && (selectionBox.getHeight() > 5.0))
             {
                 if (currentImage != null) // Exits method if there is no image
                 {
@@ -602,66 +644,10 @@ public class ImageDetailsController
     }
 
     /**
-     * Method to handle zoom button.
-     * Sets booleans for crop and pan to false and true for zoom.
-     * Sets selectionBox to invisible.
-     */
-    @FXML
-    private void zoom()
-    {
-        canCrop = false;
-        canPan = false;
-        canZoom = true;
-        selectionBox.setVisible(false);
-    }
-
-    /**
-     * Method to handle pan button.
-     * Sets booleans for crop and zoom to false and true for pan.
-     * Sets selectionBox to invisible.
-     */
-    @FXML
-    private void pan()
-    {
-        canCrop = false;
-        canPan = true;
-        canZoom = false;
-        selectionBox.setVisible(false);
-    }
-
-    /**
-     * Method to handle marquee button.
-     * Sets booleans for zoom and pan to false and true for crop.
-     */
-    @FXML
-    private void marquee()
-    {
-        canCrop = true;
-        canPan = false;
-        canZoom = false;
-    }
-
-    /**
-     * Method to handle reset button.
-     * Sets booleans for crop, pan, and zoom to false.
-     * Resets viewport.
-     * Sets selectionBox to invisible and currentImage to originalImage.
-     */
-    @FXML
-    public void reset()
-    {
-        canCrop = false;
-        canPan = false;
-        canZoom = false;
-        resetViewport();
-        selectionBox.setVisible(false);
-    }
-
-    /**
      * Returns the imageView display image
      * @return
      */
-    public ZoomSafeImageView getDisplayImage()
+    public final ZoomSafeImageView getDisplayImage()
     {
         return zoomSafeImageView;
     }
@@ -670,7 +656,7 @@ public class ImageDetailsController
      * Takes in a boolean and sets stack panes mouse transparency to the opposite
      * @param enable
      */
-    public void setMouseInteractionEnabled(boolean enable)
+    public final void setMouseInteractionEnabled(boolean enable)
     {
         stackPane.setMouseTransparent(!enable);
     }

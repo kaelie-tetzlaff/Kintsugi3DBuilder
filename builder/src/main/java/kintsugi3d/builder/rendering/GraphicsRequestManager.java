@@ -1,23 +1,34 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.rendering;
 
 import kintsugi3d.gl.core.Context;
+import kintsugi3d.gl.interactive.DefaultProgressMonitor;
 import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
+import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.LinkedList;
+import java.util.Objects;
+import java.util.Queue;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
 
 public class GraphicsRequestManager<ContextType extends Context<ContextType>> implements GraphicsRequestQueue
 {
@@ -27,31 +38,50 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     public static final String ERROR_MESSAGE = "An error occurred during the operation.";
 
     private final ContextType context;
-    private final Queue<Runnable> requestList;
-    private final Collection<Runnable> requestAddedListeners = new ArrayList<>(1);
-    private RenderableManager<ContextType> renderableManager;
-    private ProgressMonitor progressMonitor;
+    private final @NotNull Queue<Runnable> requestList;
+    private final Collection<Runnable> requestAddedListeners = new CopyOnWriteArrayList<>();
+    private volatile RenderableManager<ContextType, ImageBasedRenderable<ContextType>> renderableManager;
+    private volatile @NotNull ProgressMonitor progressMonitor = new DefaultProgressMonitor();
 
-    public GraphicsRequestManager(ContextType context)
+    private final AtomicReference<Object> currentBlockingRequest = new AtomicReference<>();
+
+    GraphicsRequestManager(ContextType context)
     {
         this.context = context;
-        this.requestList = new LinkedList<>();
+        requestList = new LinkedList<>();
     }
 
     @Override
-    public boolean isEmpty()
+    public final boolean hasBlockingRequest()
     {
-        return requestList.isEmpty();
+        return currentBlockingRequest.get() != null;
     }
 
-    public void setRenderableManager(RenderableManager<ContextType> renderableManager)
+    /**
+     * Should be called once by Rendering.
+     * @param renderableManager
+     */
+    final void setRenderableManager(RenderableManager<ContextType, ImageBasedRenderable<ContextType>> renderableManager)
     {
         this.renderableManager = renderableManager;
     }
 
-    public void setProgressMonitor(ProgressMonitor progressMonitor)
+    /**
+     * Should be called once by Rendering.
+     * @param progressMonitor
+     */
+    final void setProgressMonitor(@NotNull ProgressMonitor progressMonitor)
     {
         this.progressMonitor = progressMonitor;
+    }
+
+    @Override
+    public final boolean isEmpty()
+    {
+        // Intentionally not synchronized to prevent blocking just for a simple isEmpty check.
+        // If isEmpty is called concurrently with a request being added,
+        // we'll just catch the next time through the rendering loop.
+        return requestList.isEmpty();
     }
 
     private static void logCancellation(Throwable e)
@@ -62,14 +92,10 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     private void handleCancellation(UserCancellationException e)
     {
         logCancellation(e);
-
-        if (progressMonitor != null)
-        {
-            progressMonitor.cancelComplete(e);
-        }
+        progressMonitor.cancelComplete(e);
     }
 
-    private static void logException(Throwable e)
+    private static void logException(@NotNull Throwable e)
     {
         Throwable cause = e.getCause();
         if (cause instanceof UserCancellationException)
@@ -82,7 +108,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         }
     }
 
-    private void handleException(Throwable e)
+    private void handleException(@NotNull Throwable e)
     {
         Throwable cause = e.getCause();
         if (cause instanceof UserCancellationException)
@@ -92,39 +118,36 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         else
         {
             logException(e);
-
-            if (progressMonitor != null)
-            {
-                progressMonitor.fail(e);
-            }
+            progressMonitor.fail(e);
         }
     }
 
     @Override
-    public void addRequestAddedListener(Runnable listener)
+    public final void addRequestAddedListener(Runnable listener)
     {
         requestAddedListeners.add(listener);
     }
 
     @Override
-    public void addBackgroundGraphicsRequest(ImageBasedGraphicsRequest request)
+    public final void addBackgroundImageBasedGraphicsRequest(@NotNull ImageBasedGraphicsRequest request)
     {
         if (renderableManager.getMainRenderable() == null)
         {
             // Instance is currently null, wait for a load and then call this function again (recursive-ish)
-            renderableManager.addMainRenderableLoadCallback(instance -> addBackgroundGraphicsRequest(request));
+            renderableManager.addMainRenderableLoadCallback(instance -> addBackgroundImageBasedGraphicsRequest(request));
         }
         else
         {
             synchronized (requestList)
             {
-                this.requestList.add(() ->
+                requestList.add(() ->
                 {
                     // Check again for null, just in case
-                    if (renderableManager.getMainRenderable() == null)
+                    ImageBasedRenderable<ContextType> mainRenderable = renderableManager.getMainRenderable();
+                    if (mainRenderable == null)
                     {
                         // Instance is currently null, wait for a load and then call this function again (recursive-ish)
-                        renderableManager.addMainRenderableLoadCallback(instance -> addBackgroundGraphicsRequest(request));
+                        renderableManager.addMainRenderableLoadCallback(instance -> addBackgroundImageBasedGraphicsRequest(request));
                     }
                     else
                     {
@@ -133,7 +156,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                         //noinspection ErrorNotRethrown
                         try
                         {
-                            request.executeRequest(renderableManager.getMainRenderable());
+                            request.executeRequest(mainRenderable, new DefaultProgressMonitor());
                         }
                         catch (UserCancellationException e)
                         {
@@ -156,34 +179,41 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     }
 
     @Override
-    public void addGraphicsRequest(ProgressMonitoredImageBasedGraphicsRequest request)
+    public final boolean addImageBasedGraphicsRequest(@NotNull ImageBasedGraphicsRequest request)
     {
-        if (this.progressMonitor.isConflictingProcess())
-        {
-            return;
-        }
-
         if (renderableManager.getMainRenderable() == null)
         {
             // Instance is currently null, wait for a load and then call this function again (recursive-ish)
-            renderableManager.addMainRenderableLoadCallback(instance -> addGraphicsRequest(request));
+            renderableManager.addMainRenderableLoadCallback(instance -> addImageBasedGraphicsRequest(request));
         }
         else
         {
+            synchronized (currentBlockingRequest)
+            {
+                if (currentBlockingRequest.get() != null)
+                {
+                    progressMonitor.blocked();
+                    return false;
+                }
+                else
+                {
+                    currentBlockingRequest.set(request);
+                }
+            }
+
             synchronized (requestList)
             {
-                this.requestList.add(() ->
+                requestList.add(() ->
                 {
-                    if (progressMonitor != null)
-                    {
-                        progressMonitor.start();
-                    }
-
                     // Check again for null, just in case
-                    if (renderableManager.getMainRenderable() == null)
+                    ImageBasedRenderable<ContextType> mainRenderable = renderableManager.getMainRenderable();
+                    if (mainRenderable == null)
                     {
+                        // Clear blocking request so that it can be registered again on the reattempt.
+                        currentBlockingRequest.set(null);
+
                         // Instance is currently null, wait for a load and then call this function again (recursive-ish)
-                        renderableManager.addMainRenderableLoadCallback(instance -> addGraphicsRequest(request));
+                        renderableManager.addMainRenderableLoadCallback(instance -> addImageBasedGraphicsRequest(request));
                     }
                     else
                     {
@@ -192,12 +222,9 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                         //noinspection ErrorNotRethrown
                         try
                         {
-                            request.executeRequest(renderableManager.getMainRenderable(), progressMonitor);
-
-                            if (progressMonitor != null)
-                            {
-                                progressMonitor.complete();
-                            }
+                            progressMonitor.start();
+                            request.executeRequest(mainRenderable, progressMonitor);
+                            progressMonitor.complete();
                         }
                         catch (UserCancellationException e)
                         {
@@ -206,6 +233,10 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                         catch (Exception | AssertionError e)
                         {
                             handleException(e);
+                        }
+                        finally
+                        {
+                            currentBlockingRequest.set(null);
                         }
                     }
                 });
@@ -217,6 +248,140 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         {
             r.run();
         }
+
+        return true;
+    }
+
+    @Override
+    public final void addBackgroundTextureReplacementGraphicsRequest(@NotNull TextureReplacementGraphicsRequest request)
+    {
+        if (renderableManager.getMainRenderable() == null)
+        {
+            // Instance is currently null, wait for a load and then call this function again (recursive-ish)
+            renderableManager.addMainRenderableLoadCallback(
+                instance -> addBackgroundTextureReplacementGraphicsRequest(request));
+        }
+        else
+        {
+            synchronized (requestList)
+            {
+                requestList.add(() ->
+                {
+                    // Check again for null, just in case
+                    ImageBasedRenderable<ContextType> mainRenderable = renderableManager.getMainRenderable();
+                    if (mainRenderable == null)
+                    {
+                        // Instance is currently null, wait for a load and then call this function again (recursive-ish)
+                        renderableManager.addMainRenderableLoadCallback(
+                            instance -> addBackgroundTextureReplacementGraphicsRequest(request));
+                    }
+                    else
+                    {
+                        // Suppress warning about catching and not rethrowing AssertionError.
+                        // The request should effectively be regarded a "sandbox" where a critical logic error should not result in the application terminating.
+                        //noinspection ErrorNotRethrown
+                        try
+                        {
+                            mainRenderable.getResources().replaceTextureResources(
+                                request.executeRequest(mainRenderable, new DefaultProgressMonitor()));
+                        }
+                        catch (UserCancellationException e)
+                        {
+                            logCancellation(e);
+                        }
+                        catch (Exception | AssertionError e)
+                        {
+                            logException(e);
+                        }
+                    }
+                });
+            }
+
+            // Notify listeners
+            for (Runnable r :  requestAddedListeners)
+            {
+                r.run();
+            }
+        }
+    }
+
+    @Override
+    public final boolean addTextureReplacementGraphicsRequest(@NotNull TextureReplacementGraphicsRequest request)
+    {
+        if (renderableManager.getMainRenderable() == null)
+        {
+            // Instance is currently null, wait for a load and then call this function again (recursive-ish)
+            renderableManager.addMainRenderableLoadCallback(
+                instance -> addTextureReplacementGraphicsRequest(request));
+        }
+        else
+        {
+            // Return early if another blocking request is already queued.
+            // Otherwise, register this request as a blocking request.
+            synchronized (currentBlockingRequest)
+            {
+                if (currentBlockingRequest.get() != null)
+                {
+                    progressMonitor.blocked();
+                    return false;
+                }
+                else
+                {
+                    currentBlockingRequest.set(request);
+                }
+            }
+
+            synchronized (requestList)
+            {
+                requestList.add(() ->
+                {
+                    // Check again for null, just in case
+                    ImageBasedRenderable<ContextType> mainRenderable = renderableManager.getMainRenderable();
+                    if (mainRenderable == null)
+                    {
+                        // Clear blocking request so that it can be registered again on the reattempt.
+                        currentBlockingRequest.set(null);
+
+                        // Instance is currently null, wait for a load and then call this function again (recursive-ish)
+                        renderableManager.addMainRenderableLoadCallback(
+                            instance -> addTextureReplacementGraphicsRequest(request));
+                    }
+                    else
+                    {
+                        // Suppress warning about catching and not rethrowing AssertionError.
+                        // The request should effectively be regarded a "sandbox" where a critical logic error should not result in the application terminating.
+                        //noinspection ErrorNotRethrown
+                        try
+                        {
+                            progressMonitor.start();
+                            mainRenderable.getResources().replaceTextureResources(request.executeRequest(mainRenderable, progressMonitor));
+                            progressMonitor.complete();
+                        }
+                        catch (UserCancellationException e)
+                        {
+                            handleCancellation(e);
+                        }
+                        catch (Exception | AssertionError e)
+                        {
+                            handleException(e);
+                        }
+                        finally
+                        {
+                            currentBlockingRequest.set(null);
+                        }
+                    }
+                });
+            }
+
+            return true;
+        }
+
+        // Notify listeners
+        for (Runnable r :  requestAddedListeners)
+        {
+            r.run();
+        }
+        return false;
     }
 
     /**
@@ -225,11 +390,11 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
      * @param request
      */
     @Override
-    public void addBackgroundGraphicsRequest(GraphicsRequest request)
+    public final void addBackgroundGraphicsRequest(@NotNull GraphicsRequest request)
     {
         synchronized (requestList)
         {
-            this.requestList.add(() ->
+            requestList.add(() ->
             {
                 // Suppress warning about catching and not rethrowing AssertionError.
                 // The request should effectively be regarded a "sandbox" where a critical logic error should not result in the application terminating.
@@ -250,40 +415,42 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         }
 
         // Notify listeners
-        for (Runnable r :  requestAddedListeners)
+        for (Runnable r : requestAddedListeners)
         {
             r.run();
         }
     }
 
     @Override
-    public void addGraphicsRequest(ProgressMonitoredGraphicsRequest request)
+    public final boolean addGraphicsRequest(@NotNull ProgressMonitoredGraphicsRequest request)
     {
+        // Return early if another blocking request is already queued.
+        // Otherwise, register this request as a blocking request.
+        synchronized (currentBlockingRequest)
+        {
+            if (currentBlockingRequest.get() != null)
+            {
+                progressMonitor.blocked();
+                return false;
+            }
+            else
+            {
+                currentBlockingRequest.set(request);
+            }
+        }
+
         synchronized (requestList)
         {
-            this.requestList.add(() ->
+            requestList.add(() ->
             {
-                if (progressMonitor != null)
-                {
-                    if (this.progressMonitor.isConflictingProcess())
-                    {
-                        return;
-                    }
-
-                    progressMonitor.start();
-                }
-
                 // Suppress warning about catching and not rethrowing AssertionError.
                 // The request should effectively be regarded a "sandbox" where a critical logic error should not result in the application terminating.
                 // noinspection ErrorNotRethrown
                 try
                 {
+                    progressMonitor.start();
                     request.executeRequest(context, progressMonitor);
-
-                    if (progressMonitor != null)
-                    {
-                        progressMonitor.complete();
-                    }
+                    progressMonitor.complete();
                 }
                 catch (UserCancellationException e)
                 {
@@ -293,6 +460,10 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                 {
                     handleException(e);
                 }
+                finally
+                {
+                    currentBlockingRequest.set(null);
+                }
             });
         }
 
@@ -301,10 +472,12 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         {
             r.run();
         }
+
+        return true;
     }
 
     @Override
-    public void clear()
+    public final void clear()
     {
         synchronized (requestList)
         {
@@ -312,7 +485,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         }
     }
 
-    public void executeQueue()
+    public final void executeQueue()
     {
         context.makeContextCurrent();
 
