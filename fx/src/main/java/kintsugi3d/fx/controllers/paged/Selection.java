@@ -24,8 +24,9 @@ public interface Selection
     {
     }
 
-    default void onSelect()
+    default boolean trySelect()
     {
+        return true;
     }
 
     default boolean isEnabled()

@@ -32,9 +32,10 @@ public class PageSelection<T> implements Selection
     }
 
     @Override
-    public final void onSelect()
+    public final boolean trySelect()
     {
         controller.getPage().setNextPage(page);
+        return true;
     }
 
     @Override

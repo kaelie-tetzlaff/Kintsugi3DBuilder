@@ -53,7 +53,7 @@ public abstract class FilesystemChooserSelection implements Selection
     }
 
     @Override
-    public final void onSelect()
+    public final boolean trySelect()
     {
         Window owner = ((Stage) selectionPageController.getRootNode().getScene().getWindow()).getOwner();
         File file = showDialog(owner);
@@ -61,10 +61,12 @@ public abstract class FilesystemChooserSelection implements Selection
         {
             setInitialDirectory(file);
             chosenFile = file;
+            return true;
         }
         else
         {
             selectionPageController.deselect();
+            return false;
         }
     }
 

@@ -48,10 +48,9 @@ public abstract class SelectionPageController<T, PageType extends Page<?, ?>> ex
     @FXML
     private Label selectionDetailsLabel;
 
-
     private final ToggleGroup toggleGroup = new ToggleGroup();
 
-    private Map<Toggle, Selection> toggleMapping;
+    private @NotNull Map<Toggle, Selection> toggleMapping = Map.of();
 
     @Override
     public final Region getRootNode()
@@ -68,6 +67,9 @@ public abstract class SelectionPageController<T, PageType extends Page<?, ?>> ex
         {
             setCanConfirm(true);
         }
+
+        toggleGroup.selectedToggleProperty().addListener((observable, oldValue, newValue) ->
+            onSelectedToggleChanged(newValue, newValue == null ? null : toggleMapping.get(newValue)));
     }
 
     @Override
@@ -88,9 +90,6 @@ public abstract class SelectionPageController<T, PageType extends Page<?, ?>> ex
 
         List<Entry<String, Selection>> choices = getChoices();
         toggleMapping = new HashMap<>(choices.size());
-
-        toggleGroup.selectedToggleProperty().addListener((observable, oldValue, newValue) ->
-            onSelectedToggleChanged(newValue, toggleMapping.get(newValue)));
 
         for (var choice : choices)
         {
@@ -150,22 +149,23 @@ public abstract class SelectionPageController<T, PageType extends Page<?, ?>> ex
         toggleGroup.selectToggle(null);
     }
 
-    private void onSelectedToggleChanged(@Nullable Toggle button, @NotNull Selection selection)
+    private void onSelectedToggleChanged(@Nullable Toggle button, @Nullable Selection selection)
     {
         if (button != null && button.isSelected())
         {
-            selection.onSelect();
-
-            // Refresh details label
-            String details = selection.getDetails();
-            if (details != null)
+            if (selection != null && selection.trySelect())
             {
-                selectionDetailsLabel.setText(details);
-                selectionDetailsLabel.setVisible(true);
-            }
-            else
-            {
-                selectionDetailsLabel.setVisible(false);
+                // Refresh details label
+                String details = selection.getDetails();
+                if (details != null)
+                {
+                    selectionDetailsLabel.setText(details);
+                    selectionDetailsLabel.setVisible(true);
+                }
+                else
+                {
+                    selectionDetailsLabel.setVisible(false);
+                }
             }
         }
         else
