@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.resources.project;
@@ -17,6 +21,7 @@ import kintsugi3d.builder.core.viewset.ViewSet;
 import kintsugi3d.builder.fit.decomposition.BasisMaterialInfo;
 import kintsugi3d.builder.io.ReadonlyLoadOptionsModel;
 import kintsugi3d.builder.io.events.ProjectProcessedListener;
+import kintsugi3d.builder.resources.project.events.TexturesReplacedListener;
 import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.builder.util.events.EventListeners;
 import kintsugi3d.builder.util.events.MappedChange;
@@ -26,11 +31,11 @@ import kintsugi3d.gl.geometry.GeometryResources;
 import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
 import kintsugi3d.gl.vecmath.IntVector2;
+import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.util.List;
 
-public abstract class ImageBasedGraphicsResourcesBase<ContextType extends Context<ContextType>> implements ImageBasedGraphicsResources<ContextType>
+abstract class ImageBasedGraphicsResourcesBase<ContextType extends Context<ContextType>> implements ImageBasedGraphicsResources<ContextType>
 {
     private final GraphicsResourcesCommon<ContextType> commonResources;
 
@@ -45,37 +50,25 @@ public abstract class ImageBasedGraphicsResourcesBase<ContextType extends Contex
         this.ownerOfCommonResources = ownerOfCommonResources;
     }
 
-    GraphicsResourcesCommon<ContextType> getCommonResources()
+    final GraphicsResourcesCommon<ContextType> getCommonResources()
     {
         return commonResources;
     }
 
     @Override
-    public final ContextType getContext()
+    public final @NotNull ContextType getContext()
     {
         return commonResources.getContext();
     }
 
     @Override
-    public final ViewSet getViewSet()
+    public final @NotNull ViewSet getViewSet()
     {
         return commonResources.getViewSet();
     }
 
     @Override
-    public float getCameraWeight(int index)
-    {
-        return commonResources.getViewWeight(index);
-    }
-
-    @Override
-    public List<Float> getCameraWeights()
-    {
-        return commonResources.getViewWeights();
-    }
-
-    @Override
-    public final GeometryResources<ContextType> getGeometryResources()
+    public final @NotNull GeometryResources<ContextType> getGeometryResources()
     {
         return commonResources.getGeometryResources();
     }
@@ -87,7 +80,7 @@ public abstract class ImageBasedGraphicsResourcesBase<ContextType extends Contex
     }
 
     @Override
-    public final LuminanceMapResources<ContextType> getLuminanceMapResources()
+    public final @NotNull LuminanceMapResources<ContextType> getLuminanceMapResources()
     {
         return commonResources.getLuminanceMapResources();
     }
@@ -100,14 +93,14 @@ public abstract class ImageBasedGraphicsResourcesBase<ContextType extends Contex
      * @return
      * @throws IOException
      */
-    public SingleCalibratedImageResource<ContextType> createSingleImageResource(View view, ReadonlyLoadOptionsModel loadOptions)
+    public final @NotNull SingleCalibratedImageResource<ContextType> createSingleImageResource(@NotNull View view, @NotNull ReadonlyLoadOptionsModel loadOptions)
         throws IOException
     {
         return new SingleCalibratedImageResource<>(getContext(), view, getGeometry(), loadOptions);
     }
 
     @Override
-    public ImageCache<ContextType> cache(ReadonlyImageCacheSettings settings, ProgressMonitor monitor)
+    public final @NotNull ImageCache<ContextType> cache(@NotNull ReadonlyImageCacheSettings settings, @NotNull ProgressMonitor monitor)
         throws IOException, UserCancellationException
     {
         ImageCache<ContextType> cache = new ImageCache<>(this, settings);
@@ -121,44 +114,51 @@ public abstract class ImageBasedGraphicsResourcesBase<ContextType extends Contex
     }
 
     @Override
-    public boolean hasProcessedWeightMaps()
+    public final boolean hasProcessedWeightMaps()
     {
         return commonResources.hasProcessedWeightMaps();
     }
 
     @Override
-    public IntVector2 getProcessedWeightMapResolution()
+    public final @NotNull IntVector2 getProcessedWeightMapResolution()
     {
-        return getCommonResources().getProcessedWeightMapResolution();
+        return commonResources.getProcessedWeightMapResolution();
     }
 
     @Override
-    public EventListeners<ProjectProcessedListener> weightMapsProcessedListeners()
+    public final @NotNull EventListeners<ProjectProcessedListener> weightMapsProcessedListeners()
     {
-        return getCommonResources().weightMapsProcessedListeners();
+        return commonResources.weightMapsProcessedListeners();
     }
 
     @Override
-    public void replaceTextureResources(TextureResources<ContextType> textureResources)
+    public final @NotNull EventListeners<TexturesReplacedListener> texturesReplacedListeners()
+    {
+        return commonResources.texturesReplacedListeners();
+    }
+
+    @Override
+    public final void replaceTextureResources(TextureResources<ContextType> textureResources)
     {
         commonResources.replaceTextureResources(textureResources);
     }
 
+    @SuppressWarnings("DesignForExtension")
     @Override
     public void close()
     {
-        if (this.ownerOfCommonResources && this.commonResources != null)
+        if (ownerOfCommonResources && commonResources != null)
         {
-            this.commonResources.close();
+            commonResources.close();
         }
     }
 
-    public EventListeners<Observer<MappedChange<String, BasisMaterialInfo>>> basisListeners()
+    public final @NotNull EventListeners<Observer<MappedChange<String, BasisMaterialInfo>>> basisListeners()
     {
         return commonResources.basisListeners();
     }
 
-    public EventListeners<Observer<MappedChange<String, TextureInfo>>> texturesListeners()
+    public final @NotNull EventListeners<Observer<MappedChange<String, TextureInfo>>> texturesListeners()
     {
         return commonResources.texturesListeners();
     }

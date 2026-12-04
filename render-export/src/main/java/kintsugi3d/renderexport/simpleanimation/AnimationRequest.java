@@ -1,81 +1,86 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.renderexport.simpleanimation;
 
-import kintsugi3d.builder.rendering.ImageBasedRenderable;
-import kintsugi3d.builder.rendering.ProgressMonitoredImageBasedGraphicsRequest;
+import kintsugi3d.builder.rendering.ImageBasedGraphicsRequest;
+import kintsugi3d.builder.rendering.ReadonlyImageBasedRenderable;
 import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.core.FramebufferObject;
 import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
 import kintsugi3d.gl.vecmath.Matrix4;
+import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
 import java.io.IOException;
 import java.text.MessageFormat;
 
-public abstract class AnimationRequest implements ProgressMonitoredImageBasedGraphicsRequest
+abstract class AnimationRequest implements ImageBasedGraphicsRequest
 {
     private final int width;
     private final int height;
     private final int frameCount;
     private final File exportPath;
 
-    protected abstract static class BuilderBase
+    abstract static class BuilderBase
     {
         private int width;
         private int height;
         private int frameCount;
         private File exportPath;
 
-        protected int getWidth()
+        protected final int getWidth()
         {
             return width;
         }
 
-        protected int getHeight()
+        protected final int getHeight()
         {
             return height;
         }
 
-        protected int getFrameCount()
+        protected final int getFrameCount()
         {
             return frameCount;
         }
 
-        protected File getExportPath()
+        protected final File getExportPath()
         {
             return exportPath;
         }
 
-        public BuilderBase setWidth(int width)
+        public final @NotNull BuilderBase setWidth(int width)
         {
             this.width = width;
             return this;
         }
 
-        public BuilderBase setHeight(int height)
+        public final @NotNull BuilderBase setHeight(int height)
         {
             this.height = height;
             return this;
         }
 
-        public BuilderBase setFrameCount(int frameCount)
+        public final @NotNull BuilderBase setFrameCount(int frameCount)
         {
             this.frameCount = frameCount;
             return this;
         }
 
-        public BuilderBase setExportPath(File exportPath)
+        public final @NotNull BuilderBase setExportPath(File exportPath)
         {
             this.exportPath = exportPath;
             return this;
@@ -94,13 +99,14 @@ public abstract class AnimationRequest implements ProgressMonitoredImageBasedGra
 
     protected abstract Matrix4 getViewMatrix(int frame, Matrix4 baseViewMatrix);
 
-    public int getFrameCount()
+    protected final int getFrameCount()
     {
         return frameCount;
     }
 
     @Override
-    public <ContextType extends Context<ContextType>> void executeRequest(ImageBasedRenderable<ContextType> renderable, ProgressMonitor monitor)
+    public final <ContextType extends Context<ContextType>> void executeRequest(
+        @NotNull ReadonlyImageBasedRenderable<ContextType> renderable, @NotNull ProgressMonitor monitor)
         throws IOException, UserCancellationException
     {
         try
@@ -111,18 +117,13 @@ public abstract class AnimationRequest implements ProgressMonitoredImageBasedGra
                 .createFramebufferObject()
         )
         {
-            if(monitor!=null){
-                monitor.setProcessName("Orbit Animation");
-                monitor.setMaxProgress(frameCount);
-                monitor.setStageCount(1);
-                monitor.setStage(0, "Processing orbit images...");
-            }
+            monitor.setProcessName("Orbit Animation");
+            monitor.setMaxProgress(frameCount);
+            monitor.setStageCount(1);
+            monitor.setStage(0, "Processing orbit images...");
             for (int i = 0; i < frameCount; i++)
             {
-                if (monitor != null)
-                {
-                    monitor.allowUserCancellation();
-                }
+                monitor.allowUserCancellation();
 
                 framebuffer.clearColorBuffer(0, 0.0f, 0.0f, 0.0f, /*1.0f*/0.0f);
                 framebuffer.clearDepthBuffer();
@@ -136,14 +137,9 @@ public abstract class AnimationRequest implements ProgressMonitoredImageBasedGra
                 exportFile.getParentFile().mkdirs();
                 framebuffer.getTextureReaderForColorAttachment(0).saveToFile("PNG", exportFile);
 
-                if (monitor != null)
-                {
-                    monitor.setProgress(i, MessageFormat.format("Frame {0}/{1}", i+1, frameCount));
-                }
+                monitor.setProgress(i, MessageFormat.format("Frame {0}/{1}", i + 1, frameCount));
             }
-            if(monitor != null){
-                monitor.setStage(1, "Finished orbit animation.");
-            }
+            monitor.setStage(1, "Finished orbit animation.");
         }
     }
 }

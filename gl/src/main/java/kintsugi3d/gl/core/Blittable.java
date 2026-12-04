@@ -1,15 +1,21 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.gl.core;
+
+import org.jetbrains.annotations.NotNull;
 
 public interface Blittable<SourceType extends TwoDimensional> extends TwoDimensional
 {
@@ -43,7 +49,7 @@ public interface Blittable<SourceType extends TwoDimensional> extends TwoDimensi
      *                        This may be ignored if linear filtering is not supported (i.e. for depth / stencil textures).
      */
     void blitCroppedAndScaled(int destX, int destY, int destWidth, int destHeight,
-        SourceType readSource, int srcX, int srcY, int srcWidth, int srcHeight, boolean linearFiltering);
+                              @NotNull SourceType readSource, int srcX, int srcY, int srcWidth, int srcHeight, boolean linearFiltering);
 
     /**
      * Copies pixels from one blittable to another.  The copying operation will be start at (x, y) within
@@ -56,7 +62,7 @@ public interface Blittable<SourceType extends TwoDimensional> extends TwoDimensi
      * @param linearFiltering Whether or not to use linear filtering if the dimensions of the source and destination are not the same.
      *                        This may be ignored if linear filtering is not supported (i.e. for depth / stencil textures).
      */
-    default void blitScaled(int destX, int destY, int destWidth, int destHeight, SourceType readSource, boolean linearFiltering)
+    default void blitScaled(int destX, int destY, int destWidth, int destHeight, @NotNull SourceType readSource, boolean linearFiltering)
     {
         blitCroppedAndScaled(destX, destY, destWidth, destHeight,
             readSource, 0, 0, readSource.getWidth(), readSource.getHeight(), linearFiltering);
@@ -69,9 +75,9 @@ public interface Blittable<SourceType extends TwoDimensional> extends TwoDimensi
      * @param linearFiltering Whether or not to use linear filtering if the dimensions of the source and destination are not the same.
      *                        This may be ignored if linear filtering is not supported (i.e. for depth / stencil textures).
      */
-    default void blitScaled(SourceType readSource, boolean linearFiltering)
+    default void blitScaled(@NotNull SourceType readSource, boolean linearFiltering)
     {
-        blitScaled(0, 0, this.getWidth(), this.getHeight(), readSource, linearFiltering);
+        blitScaled(0, 0, getWidth(), getHeight(), readSource, linearFiltering);
     }
 
     /**
@@ -85,9 +91,9 @@ public interface Blittable<SourceType extends TwoDimensional> extends TwoDimensi
      * @param linearFiltering Whether or not to use linear filtering if the dimensions of the source and destination are not the same.
      *                        This may be ignored if linear filtering is not supported (i.e. for depth / stencil textures).
      */
-    default void blitCroppedAndScaled(SourceType readSource, int srcX, int srcY, int srcWidth, int srcHeight, boolean linearFiltering)
+    default void blitCroppedAndScaled(@NotNull SourceType readSource, int srcX, int srcY, int srcWidth, int srcHeight, boolean linearFiltering)
     {
-        blitCroppedAndScaled(0, 0, this.getWidth(), this.getHeight(),
+        blitCroppedAndScaled(0, 0, getWidth(), getHeight(),
             readSource, srcX, srcY, srcWidth, srcHeight, linearFiltering);
     }
 
@@ -102,7 +108,7 @@ public interface Blittable<SourceType extends TwoDimensional> extends TwoDimensi
      * @param width The width of the rectangle to copy.
      * @param height The height of the rectangle to copy.
      */
-    default void blitCropped(int destX, int destY, SourceType readSource, int srcX, int srcY, int width, int height)
+    default void blitCropped(int destX, int destY, @NotNull SourceType readSource, int srcX, int srcY, int width, int height)
     {
         blitCroppedAndScaled(destX, destY, width, height, readSource, srcX, srcY, width, height, false);
     }
@@ -116,7 +122,7 @@ public interface Blittable<SourceType extends TwoDimensional> extends TwoDimensi
      * @param width The width of the rectangle to copy.
      * @param height The height of the rectangle to copy.
      */
-    default void blitCropped(SourceType readSource, int srcX, int srcY, int width, int height)
+    default void blitCropped(@NotNull SourceType readSource, int srcX, int srcY, int width, int height)
     {
         blitCroppedAndScaled(0, 0, width, height, readSource, srcX, srcY, width, height, false);
     }
@@ -128,7 +134,7 @@ public interface Blittable<SourceType extends TwoDimensional> extends TwoDimensi
      * @param y The bottom edge of the rectangle to copy into within this blittable.
      * @param readSource The blittable source to copy from.
      */
-    default void blit(int x, int y, SourceType readSource)
+    default void blit(int x, int y, @NotNull SourceType readSource)
     {
         blitCropped(x, y, readSource, 0, 0, readSource.getWidth(), readSource.getHeight());
     }
@@ -138,7 +144,7 @@ public interface Blittable<SourceType extends TwoDimensional> extends TwoDimensi
      * The copying operation will be start at the lower left corner of this blittable, and will preserve the resolution of the read source
      * @param readSource The blittable source to copy from.
      */
-    default void blit(SourceType readSource)
+    default void blit(@NotNull SourceType readSource)
     {
         blit(0, 0, readSource);
     }

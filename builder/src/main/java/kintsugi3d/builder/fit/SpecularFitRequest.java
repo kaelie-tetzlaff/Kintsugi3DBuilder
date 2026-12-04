@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.fit;
@@ -15,19 +19,20 @@ import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.metrics.ReadonlyColorAppearanceRMSE;
 import kintsugi3d.builder.fit.decomposition.ReadonlyBasisResources;
 import kintsugi3d.builder.fit.settings.*;
-import kintsugi3d.builder.rendering.ImageBasedRenderable;
-import kintsugi3d.builder.rendering.ProgressMonitoredImageBasedGraphicsRequest;
-import kintsugi3d.builder.resources.project.ImageBasedGraphicsResources;
+import kintsugi3d.builder.rendering.TextureReplacementGraphicsRequest;
+import kintsugi3d.builder.rendering.ReadonlyImageBasedRenderable;
+import kintsugi3d.builder.resources.project.texture.TextureResources;
+import kintsugi3d.builder.state.settings.ReadonlyGeneralSettingsModel;
+import kintsugi3d.gl.interactive.ShaderResources;
 import kintsugi3d.builder.resources.project.ReadonlyImageBasedGraphicsResources;
-import kintsugi3d.builder.resources.project.ShaderProgramFactory;
+import kintsugi3d.gl.interactive.ShaderProgramFactory;
 import kintsugi3d.builder.resources.project.texture.ReadonlyTextureResources;
-import kintsugi3d.builder.state.cards.TabsManager;
-import kintsugi3d.builder.state.settings.GeneralSettingsModel;
 import kintsugi3d.builder.util.ApplicationFolders;
-import kintsugi3d.builder.util.Kintsugi3DViewerLauncher;
 import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -38,14 +43,14 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
-public final class SpecularFitRequest implements ProgressMonitoredImageBasedGraphicsRequest
+public final class SpecularFitRequest implements TextureReplacementGraphicsRequest
 {
     private static final Logger LOG = LoggerFactory.getLogger(SpecularFitRequest.class);
 
     private static final boolean DEBUG_IMAGES = false;
 
     private final ReadonlySpecularFitSettings settings;
-    private final ReadonlyBasisOptimizationSettings basisOptimizationSettings;
+    private final @Nullable ReadonlyBasisOptimizationSettings basisOptimizationSettings;
 
     private File outputDirectory;
 
@@ -57,7 +62,7 @@ public final class SpecularFitRequest implements ProgressMonitoredImageBasedGrap
     }
 
     private SpecularFitRequest(ReadonlySpecularFitSettings settings,
-                               ReadonlyBasisOptimizationSettings basisOptimizationSettings)
+                               @Nullable ReadonlyBasisOptimizationSettings basisOptimizationSettings)
     {
         this.settings = settings;
         this.basisOptimizationSettings = basisOptimizationSettings;
@@ -69,28 +74,26 @@ public final class SpecularFitRequest implements ProgressMonitoredImageBasedGrap
      * @param args args[0] is the project name; args[1] is the name of this class; args[2] is the output directory
      * @return the request object
      */
-    public static SpecularFitRequest create(String... args)
+    public static @NotNull SpecularFitRequest create(String @NotNull ... args)
     {
         SpecularFitSettings params = new SpecularFitSettings(2048, 2048, 256, 256);
         File outputDirectory = new File(args[2]);
         return new SpecularFitRequest(params, new BasisOptimizationSettings(), outputDirectory);
     }
 
-    public static SpecularFitRequest createReoptimizeTexturesRequest()
+    public static @NotNull SpecularFitRequest createReoptimizeTexturesRequest()
     {
         return new SpecularFitRequest(getSettingsFromProject(), null);
     }
 
-    public static SpecularFitRequest createBasisAndTexturesOptimizationRequest()
+    public static @NotNull SpecularFitRequest createBasisAndTexturesOptimizationRequest()
     {
         return new SpecularFitRequest(getSettingsFromProject(), getBasisOptimizationSettingsFromProject());
     }
 
-    private static ReadonlySpecularFitSettings getSettingsFromProject()
+    private static @NotNull ReadonlySpecularFitSettings getSettingsFromProject()
     {
-        GeneralSettingsModel projectSettings = Global.io()
-            .validateRenderable()
-            .getLoadedViewSet().getProjectSettings();
+        ReadonlyGeneralSettingsModel projectSettings = Global.io().getLoadedViewSet().getProjectSettings();
 
         // Start with texture size
         int textureSize = projectSettings.getInt("textureSize");
@@ -122,11 +125,9 @@ public final class SpecularFitRequest implements ProgressMonitoredImageBasedGrap
         return settings;
     }
 
-    private static ReadonlyBasisOptimizationSettings getBasisOptimizationSettingsFromProject()
+    private static @NotNull ReadonlyBasisOptimizationSettings getBasisOptimizationSettingsFromProject()
     {
-        GeneralSettingsModel projectSettings = Global.io()
-            .validateRenderable()
-            .getLoadedViewSet().getProjectSettings();
+        ReadonlyGeneralSettingsModel projectSettings = Global.io().getLoadedViewSet().getProjectSettings();
 
         BasisOptimizationSettings settings = new BasisOptimizationSettings();
 
@@ -162,69 +163,37 @@ public final class SpecularFitRequest implements ProgressMonitoredImageBasedGrap
      *                   If this is unused, an "infinite loading" indicator will be displayed instead.
      */
     @Override
-    public <ContextType extends Context<ContextType>> void executeRequest(ImageBasedRenderable<ContextType> renderable, ProgressMonitor monitor)
-        throws UserCancellationException
+    public <ContextType extends Context<ContextType>>
+    @NotNull TextureResources<ContextType> executeRequest(
+        @NotNull ReadonlyImageBasedRenderable<ContextType> renderable, @NotNull ProgressMonitor monitor)
+        throws UserCancellationException, IOException
     {
-        try
+        if (outputDirectory == null) // If the output directory wasn't overridden
         {
-            if (outputDirectory == null) // If the output directory wasn't overridden
-            {
-                // Set the output directory based on the view set's texture fit file path
-                outputDirectory = renderable.getViewSet().getSupportingFilesDirectory();
-            }
-
-            if (monitor != null)
-            {
-                monitor.setProcessName("Process Textures");
-            }
-
-            // Perform the specular fit
-            ImageBasedGraphicsResources<ContextType> resources = renderable.getResources();
-
-            if (basisOptimizationSettings != null)
-            {
-                BasisAndTexturesOptimizationProcess process = new BasisAndTexturesOptimizationProcess(settings, basisOptimizationSettings, outputDirectory);
-                resources.replaceTextureResources(process.optimizeFitWithCache(resources, monitor));
-            }
-            else
-            {
-                ReoptimizeTexturesProcess process = new ReoptimizeTexturesProcess(settings, outputDirectory);
-                resources.replaceTextureResources(process.reoptimizeTexturesWithCache(resources, monitor));
-            }
-
-            // Reload shaders in case preprocessor constants (i.e. number of basis functions) have changed
-            renderable.reloadShaders();
-
-            // Save project to avoid inconsistency between results and settings
-            Global.io().saveProject(() ->
-            {
-                // Perform reconstruction
-                //performReconstruction(renderable.getGraphicsResources(), renderable.getGraphicsResources().getSpecularMaterialResources());
-
-                if (settings.getExportSettings().shouldOpenViewerOnceComplete())
-                {
-                    try
-                    {
-                        Kintsugi3DViewerLauncher.launchViewer(new File(outputDirectory, "model.glb"));
-                    }
-                    catch (IOException|RuntimeException e)
-                    {
-                        Global.state().getProjectModel().error("Error launching Kintsugi 3D Viewer", e);
-                    }
-                }
-
-                // Refresh tabs
-                new TabsManager(renderable).refreshAllTabs();
-            });
+            // Set the output directory based on the view set's texture fit file path
+            outputDirectory = renderable.getViewSet().getSupportingFilesDirectory();
         }
-        catch (IOException|RuntimeException e)
+
+        monitor.setProcessName("Process Textures");
+
+        // Perform the specular fit
+        ReadonlyImageBasedGraphicsResources<ContextType> resources = renderable.getResources();
+
+        if (basisOptimizationSettings != null)
         {
-            Global.state().getProjectModel().error("Error executing specular fit request", e);
+            BasisAndTexturesOptimizationProcess process = new BasisAndTexturesOptimizationProcess(settings, basisOptimizationSettings, outputDirectory);
+            return process.optimizeFitWithCache(resources, monitor);
+        }
+        else
+        {
+            ReoptimizeTexturesProcess process = new ReoptimizeTexturesProcess(settings, outputDirectory);
+            return process.reoptimizeTexturesWithCache(resources, monitor);
         }
     }
 
+    @SuppressWarnings("unused")
     private <ContextType extends Context<ContextType>> void performReconstruction(
-        ReadonlyImageBasedGraphicsResources<ContextType> resources, ReadonlyTextureResources<ContextType> specularFit)
+        @NotNull ReadonlyImageBasedGraphicsResources<ContextType> resources, @NotNull ReadonlyTextureResources<ContextType> specularFit)
         throws IOException
     {
         if (outputDirectory != null)
@@ -232,53 +201,56 @@ public final class SpecularFitRequest implements ProgressMonitoredImageBasedGrap
             // Create output directory
             outputDirectory.mkdirs();
 
-            if (resources.getViewSet() != null)
-            {
-                // Determine basis count and resolution based on the new specularFit.
-                // This will result in a program factory that overrides whatever basis count and resolution
-                // would be specified by the original resources.
-                ReadonlyBasisResources<ContextType> basisResources = specularFit.getBasisResources();
-                ReadonlyBasisSettings basisSettings = new SimpleBasisSettings(
-                    basisResources.getActiveMaterialCount(), basisResources.getBasisResolution());
+            // Determine basis count and resolution based on the new specularFit.
+            // This will result in a program factory that overrides whatever basis count and resolution
+            // would be specified by the original resources.
+            ShaderProgramFactory<ContextType> programFactory = getProgramFactory(resources, specularFit);
+            FinalReconstruction<ContextType> reconstruction =
+                new FinalReconstruction<>(resources, settings.getTextureResolution(), settings.getReconstructionSettings());
 
-                // Reconstruct images both from basis functions and from fitted roughness
-                ShaderProgramFactory<ContextType> programFactory =
-                    new SpecularFitResourcesWrapper<ContextType>(settings.isSmithMaskingShadowingEnabled(), basisSettings).wrap(resources);
-                FinalReconstruction<ContextType> reconstruction =
-                    new FinalReconstruction<>(resources, settings.getTextureResolution(), settings.getReconstructionSettings());
+            // Reconstruct images both from basis functions and from fitted roughness
+            LOG.info("Reconstructing:");
+            List<Map<String, ReadonlyColorAppearanceRMSE>> rmseList = reconstruction.reconstruct(specularFit, Map.of(
+                    "basis", ReconstructionShaders.getBasisModelReconstructionProgramBuilder(programFactory, specularFit),
+                    "reflectivity", ReconstructionShaders.getReflectivityModelReconstructionProgramBuilder(programFactory, specularFit)),
+                ReconstructionShaders.getIncidentRadianceProgramBuilder(programFactory),
+                DEBUG_IMAGES ? outputDirectory : null,
+                DEBUG_IMAGES ? new File(outputDirectory, "ground-truth") : null);
 
-                LOG.info("Reconstructing:");
-                List<Map<String, ReadonlyColorAppearanceRMSE>> rmseList = reconstruction.reconstruct(specularFit, Map.of(
-                        "basis", ReconstructionShaders.getBasisModelReconstructionProgramBuilder(programFactory, specularFit),
-                        "reflectivity", ReconstructionShaders.getReflectivityModelReconstructionProgramBuilder(programFactory, specularFit)),
-                    ReconstructionShaders.getIncidentRadianceProgramBuilder(programFactory),
-                    DEBUG_IMAGES ? outputDirectory : null,
-                    DEBUG_IMAGES ? new File(outputDirectory, "ground-truth") : null);
-
-                double reconstructionRMSE = rmseList.stream().mapToDouble(map ->
-                    {
-                        double rmse = map.get("basis").getEncodedGroundTruth();
-                        return rmse * rmse; // mean of mean-squared errors
-                    })
-                    .average().orElse(0.0);
-
-                double fittedRMSE = rmseList.stream().mapToDouble(map ->
-                    {
-                        double rmse = map.get("reflectivity").getEncodedGroundTruth();
-                        return rmse * rmse; // mean of mean-squared errors
-                    })
-                    .average().orElse(0.0);
-
-                if (!settings.getReconstructionSettings().shouldReconstructAll()) // Write to just one RMSE file if only doing a single image per reconstruction method
+            double reconstructionRMSE = rmseList.stream()
+                .mapToDouble(map ->
                 {
-                    try (PrintStream rmseOut = new PrintStream(new File(outputDirectory, "rmse.txt"), StandardCharsets.UTF_8))
-                    // Text file containing error information
-                    {
-                        rmseOut.printf("basis, %s%n", reconstructionRMSE);
-                        rmseOut.printf("reflectivity, %s%n", fittedRMSE);
-                    }
+                    double rmse = map.get("basis").getEncodedGroundTruth();
+                    return rmse * rmse; // mean of mean-squared errors
+                })
+                .average().orElse(0.0);
+
+            double fittedRMSE = rmseList.stream().mapToDouble(map ->
+                {
+                    double rmse = map.get("reflectivity").getEncodedGroundTruth();
+                    return rmse * rmse; // mean of mean-squared errors
+                })
+                .average().orElse(0.0);
+
+            if (!settings.getReconstructionSettings().shouldReconstructAll()) // Write to just one RMSE file if only doing a single image per reconstruction method
+            {
+                try (PrintStream rmseOut = new PrintStream(new File(outputDirectory, "rmse.txt"), StandardCharsets.UTF_8))
+                // Text file containing error information
+                {
+                    rmseOut.printf("basis, %s\n", reconstructionRMSE);
+                    rmseOut.printf("reflectivity, %s\n", fittedRMSE);
                 }
             }
         }
+    }
+
+    private <ContextType extends Context<ContextType>> @NotNull ShaderProgramFactory<ContextType> getProgramFactory(
+        ShaderResources<ContextType> resources, @NotNull ReadonlyTextureResources<ContextType> specularFit)
+    {
+        ReadonlyBasisResources<ContextType> basisResources = specularFit.getBasisResources();
+        ReadonlyBasisSettings basisSettings = basisResources != null ?
+            new BasisSettings(basisResources.getActiveMaterialCount(), basisResources.getBasisResolution()) : new BasisSettings();
+
+        return new SpecularFitResourcesWrapper<ContextType>(settings.isSmithMaskingShadowingEnabled(), basisSettings).wrap(resources);
     }
 }

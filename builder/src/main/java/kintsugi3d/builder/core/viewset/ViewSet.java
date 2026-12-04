@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.core.viewset;
@@ -33,6 +37,8 @@ import kintsugi3d.gl.vecmath.Matrix3;
 import kintsugi3d.gl.vecmath.Matrix4;
 import kintsugi3d.gl.vecmath.Vector3;
 import kintsugi3d.util.ImageFinder;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -65,14 +71,14 @@ public final class ViewSet implements ReadonlyViewSet
     /**
      * Views indexed by nominal file path.
      */
-    private final Map<File, View> views;
+    private final @NotNull Map<File, View> views;
 
     /**
      * A list of projection transformations defining the intrinsic properties of each camera.
      * This list can be much smaller than the number of views if the same intrinsic properties apply for multiple views.
      * This array may be added to but should never be removed from as indices are expected to be persistent.
      */
-    private final List<Projection> cameraProjectionList;
+    private final @NotNull List<Projection> cameraProjectionList;
 
     /**
      * A list of light source positions, used only for reflectance fields and illumination-dependent rendering (ignored for light fields).
@@ -80,24 +86,24 @@ public final class ViewSet implements ReadonlyViewSet
      * This list can be much smaller than the number of views if the same illumination conditions apply for multiple views.
      * This array may be added to but should never be removed from as indices are expected to be persistent.
      */
-    private final List<Vector3> lightPositionList;
+    private final @NotNull List<Vector3> lightPositionList;
 
     /**
      * A list of light source intensities, used only for reflectance fields and illumination-dependent rendering (ignored for light fields).
      * This list can be much smaller than the number of views if the same illumination conditions apply for multiple views.
      * This array may be added to but should never be removed from as indices are expected to be persistent.
      */
-    private final List<Vector3> lightIntensityList;
+    private final @NotNull List<Vector3> lightIntensityList;
 
     /**
      * The reference linear luminance values used for decoding pixel colors.
      */
-    private double[] linearLuminanceValues;
+    private double @Nullable [] linearLuminanceValues;
 
     /**
      * The reference encoded luminance values used for decoding pixel colors.
      */
-    private byte[] encodedLuminanceValues;
+    private byte @Nullable [] encodedLuminanceValues;
 
     /**
      * Synchronizes access to linear and encoded luminance values
@@ -114,32 +120,32 @@ public final class ViewSet implements ReadonlyViewSet
     /**
      * The directory to be used for loading images. It is an absolute file path.
      */
-    private volatile File fullResImageDirectory;
+    private volatile @Nullable File fullResImageDirectory;
 
     /**
      * The directory to be used for saving preview images.
      */
-    private volatile File previewImageDirectory;
+    private volatile @Nullable File previewImageDirectory;
 
     /**
      * The directory where the results of the texture / specular fitting are stored
      */
-    private volatile File supportingFilesDirectory;
+    private volatile @Nullable File supportingFilesDirectory;
 
     /**
      * The directory where thumbnail images are stored
      */
-    private volatile File thumbnailImageDirectory;
+    private volatile @Nullable File thumbnailImageDirectory;
 
     /**
      * The directory where the masks are stored, if any are present (null if no masks)
      */
-    private volatile File masksDirectory;
+    private volatile @Nullable File masksDirectory;
 
     /**
      * The mesh file.
      */
-    private volatile File geometryFile;
+    private volatile @Nullable File geometryFile;
 
     /**
      * The recommended near plane to use when rendering this view set.
@@ -154,12 +160,12 @@ public final class ViewSet implements ReadonlyViewSet
     /**
      * The view used for color calibration
      */
-    private volatile View primaryView;
+    private volatile @Nullable View primaryView;
 
     /**
      * The view used to reorient the model
      */
-    private volatile View orientationView;
+    private volatile @Nullable View orientationView;
 
     private int gpuBufferSize = 0;
 
@@ -197,12 +203,12 @@ public final class ViewSet implements ReadonlyViewSet
      */
     private boolean hasUnsupportedCorrections = false;
 
-    public static ViewSetBuilder getBuilder(File rootDirectory, int initialCapacity)
+    public static @NotNull ViewSetBuilder getBuilder(File rootDirectory, int initialCapacity)
     {
         return new ViewSetBuilder(rootDirectory, initialCapacity);
     }
 
-    public static ViewSetBuilder getBuilder(File rootDirectory, File supportingFilesDirectory, int initialCapacity)
+    public static @NotNull ViewSetBuilder getBuilder(File rootDirectory, @Nullable File supportingFilesDirectory, int initialCapacity)
     {
         return new ViewSetBuilder(rootDirectory, supportingFilesDirectory, initialCapacity);
     }
@@ -217,9 +223,9 @@ public final class ViewSet implements ReadonlyViewSet
         views = Collections.synchronizedMap(new HashMap<>(initialCapacity));
 
         // Often these lists will have just one element
-        this.cameraProjectionList = Collections.synchronizedList(new ArrayList<>(1));
-        this.lightIntensityList = Collections.synchronizedList(new ArrayList<>(1));
-        this.lightPositionList = Collections.synchronizedList(new ArrayList<>(1));
+        cameraProjectionList = Collections.synchronizedList(new ArrayList<>(1));
+        lightIntensityList = Collections.synchronizedList(new ArrayList<>(1));
+        lightPositionList = Collections.synchronizedList(new ArrayList<>(1));
     }
 
     /**
@@ -228,7 +234,7 @@ public final class ViewSet implements ReadonlyViewSet
      */
     public boolean hasUnsupportedCorrections()
     {
-        return this.hasUnsupportedCorrections;
+        return hasUnsupportedCorrections;
     }
 
     /**
@@ -275,7 +281,7 @@ public final class ViewSet implements ReadonlyViewSet
     }
 
     @Override
-    public ReadonlyNativeVectorBuffer getCameraPoseData()
+    public @Nullable ReadonlyNativeVectorBuffer getCameraPoseData()
     {
         synchronized (views)
         {
@@ -287,7 +293,7 @@ public final class ViewSet implements ReadonlyViewSet
             else
             {
                 // Flatten the camera pose matrices into 16-component vectors and store them in the vertex list data structure.
-                NativeVectorBuffer cameraPoseData = NativeVectorBufferFactory.getInstance().createEmpty(
+                NativeVectorBuffer cameraPoseData = NativeVectorBufferFactory.createEmpty(
                     NativeDataType.FLOAT, 16, gpuBufferSize);
 
                 for (View view : views.values())
@@ -297,7 +303,7 @@ public final class ViewSet implements ReadonlyViewSet
                     {
                         for (int row = 0; row < 4; row++) // row
                         {
-                            cameraPoseData.set(view.getGPUViewIndex(), d, view.cameraPose.get(row, col));
+                            cameraPoseData.set(view.getGPUViewIndex(), d, view.getCameraPose().get(row, col));
                             d++;
                         }
                     }
@@ -309,7 +315,7 @@ public final class ViewSet implements ReadonlyViewSet
     }
 
     @Override
-    public ReadonlyNativeVectorBuffer getCameraProjectionData()
+    public @Nullable ReadonlyNativeVectorBuffer getCameraProjectionData()
     {
         synchronized (cameraProjectionList)
         {
@@ -321,7 +327,7 @@ public final class ViewSet implements ReadonlyViewSet
             else
             {
                 // Flatten the camera projection matrices into 16-component vectors and store them in the vertex list data structure.
-                NativeVectorBuffer cameraProjectionData = NativeVectorBufferFactory.getInstance().createEmpty(NativeDataType.FLOAT, 16, cameraProjectionList.size());
+                NativeVectorBuffer cameraProjectionData = NativeVectorBufferFactory.createEmpty(NativeDataType.FLOAT, 16, cameraProjectionList.size());
 
                 for (int k = 0; k < cameraProjectionList.size(); k++)
                 {
@@ -342,7 +348,7 @@ public final class ViewSet implements ReadonlyViewSet
     }
 
     @Override
-    public ReadonlyNativeVectorBuffer getCameraProjectionIndexData()
+    public @Nullable ReadonlyNativeVectorBuffer getCameraProjectionIndexData()
     {
         synchronized (views)
         {
@@ -356,15 +362,15 @@ public final class ViewSet implements ReadonlyViewSet
                 int[] indexArray = new int[gpuBufferSize];
                 for (View view : views.values())
                 {
-                    indexArray[view.gpuViewIndex] = view.cameraProjectionIndex;
+                    indexArray[view.getGPUViewIndex()] = view.getCameraProjectionIndex();
                 }
-                return NativeVectorBufferFactory.getInstance().createFromIntArray(false, 1, gpuBufferSize, indexArray);
+                return NativeVectorBufferFactory.createFromIntArray(false, 1, gpuBufferSize, indexArray);
             }
         }
     }
 
     @Override
-    public ReadonlyNativeVectorBuffer getLightPositionData()
+    public @Nullable ReadonlyNativeVectorBuffer getLightPositionData()
     {
         synchronized (lightPositionList)
         {
@@ -375,7 +381,7 @@ public final class ViewSet implements ReadonlyViewSet
             }
             else
             {
-                NativeVectorBuffer lightPositionData = NativeVectorBufferFactory.getInstance().createEmpty(NativeDataType.FLOAT, 4, lightPositionList.size());
+                NativeVectorBuffer lightPositionData = NativeVectorBufferFactory.createEmpty(NativeDataType.FLOAT, 4, lightPositionList.size());
                 for (int k = 0; k < lightPositionList.size(); k++)
                 {
                     lightPositionData.set(k, 0, lightPositionList.get(k).x);
@@ -390,7 +396,7 @@ public final class ViewSet implements ReadonlyViewSet
     }
 
     @Override
-    public ReadonlyNativeVectorBuffer getLightIntensityData()
+    public @Nullable ReadonlyNativeVectorBuffer getLightIntensityData()
     {
         synchronized (lightIntensityList)
         {
@@ -401,7 +407,7 @@ public final class ViewSet implements ReadonlyViewSet
             }
             else
             {
-                NativeVectorBuffer lightIntensityData = NativeVectorBufferFactory.getInstance().createEmpty(NativeDataType.FLOAT, 4, lightIntensityList.size());
+                NativeVectorBuffer lightIntensityData = NativeVectorBufferFactory.createEmpty(NativeDataType.FLOAT, 4, lightIntensityList.size());
                 for (int k = 0; k < lightIntensityList.size(); k++)
                 {
                     lightIntensityData.set(k, 0, lightIntensityList.get(k).x);
@@ -415,7 +421,7 @@ public final class ViewSet implements ReadonlyViewSet
     }
 
     @Override
-    public ReadonlyNativeVectorBuffer getLightIndexData()
+    public @Nullable ReadonlyNativeVectorBuffer getLightIndexData()
     {
         synchronized (views)
         {
@@ -429,14 +435,14 @@ public final class ViewSet implements ReadonlyViewSet
                 int[] indexArray = new int[gpuBufferSize];
                 for (View view : views.values())
                 {
-                    indexArray[view.gpuViewIndex] = view.lightIndex;
+                    indexArray[view.getGPUViewIndex()] = view.getLightIndex();
                 }
-                return NativeVectorBufferFactory.getInstance().createFromIntArray(false, 1, gpuBufferSize, indexArray);
+                return NativeVectorBufferFactory.createFromIntArray(false, 1, gpuBufferSize, indexArray);
             }
         }
     }
 
-    public ReadonlyNativeVectorBuffer getViewIndexData()
+    public @Nullable ReadonlyNativeVectorBuffer getViewIndexData()
     {
         synchronized (views)
         {
@@ -453,90 +459,92 @@ public final class ViewSet implements ReadonlyViewSet
             }
             else
             {
-                return NativeVectorBufferFactory.getInstance().createFromIntArray(false, 1, indexArray.length, indexArray);
+                return NativeVectorBufferFactory.createFromIntArray(false, 1, indexArray.length, indexArray);
             }
         }
     }
 
     @Override
-    public ViewSet copy()
+    public @NotNull ViewSet copy()
     {
-        ViewSet result = new ViewSet(this.getViewCount());
+        ViewSet result = new ViewSet(getViewCount());
 
-        result.uuid = this.uuid;
+        result.uuid = uuid;
 
         synchronized (views)
         {
-            for (var entry : this.views.entrySet())
+            for (var entry : views.entrySet())
             {
                 result.views.put(entry.getKey(), entry.getValue().copy(result));
             }
 
-            result.gpuBufferSize = this.gpuBufferSize;
+            result.gpuBufferSize = gpuBufferSize;
 
-            if (this.primaryView != null)
+            View currentPrimaryView = primaryView;
+            if (currentPrimaryView != null)
             {
-                result.primaryView = result.views.get(this.primaryView.getImageFile());
+                result.primaryView = result.views.get(currentPrimaryView.getImageFile());
             }
 
-            if (this.orientationView != null)
+            View currentOrientationView = orientationView;
+            if (currentOrientationView != null)
             {
-                result.orientationView = result.views.get(this.orientationView.getImageFile());
+                result.orientationView = result.views.get(currentOrientationView.getImageFile());
             }
         }
 
         synchronized (cameraProjectionList)
         {
-            result.cameraProjectionList.addAll(this.cameraProjectionList);
+            result.cameraProjectionList.addAll(cameraProjectionList);
         }
 
         synchronized (lightPositionList)
         {
-            result.lightPositionList.addAll(this.lightPositionList);
+            result.lightPositionList.addAll(lightPositionList);
         }
 
         synchronized (lightIntensityList)
         {
-            result.lightIntensityList.addAll(this.lightIntensityList);
+            result.lightIntensityList.addAll(lightIntensityList);
         }
 
         synchronized (luminanceEncodingLock)
         {
-            if (this.linearLuminanceValues != null && this.encodedLuminanceValues != null)
+            if (linearLuminanceValues != null && encodedLuminanceValues != null)
             {
                 result.setLuminanceEncoding(
-                    Arrays.copyOf(this.linearLuminanceValues, this.linearLuminanceValues.length),
-                    Arrays.copyOf(this.encodedLuminanceValues, this.encodedLuminanceValues.length));
+                    Arrays.copyOf(linearLuminanceValues, linearLuminanceValues.length),
+                    Arrays.copyOf(encodedLuminanceValues, encodedLuminanceValues.length));
             }
         }
 
-        result.rootDirectory = this.rootDirectory;
-        result.fullResImageDirectory = this.fullResImageDirectory;
-        result.previewImageDirectory = this.previewImageDirectory;
-        result.supportingFilesDirectory = this.supportingFilesDirectory;
-        result.thumbnailImageDirectory = this.thumbnailImageDirectory;
-        result.masksDirectory = this.masksDirectory;
-        result.geometryFile = this.geometryFile;
+        result.rootDirectory = rootDirectory;
+        result.fullResImageDirectory = fullResImageDirectory;
+        result.previewImageDirectory = previewImageDirectory;
+        result.supportingFilesDirectory = supportingFilesDirectory;
+        result.thumbnailImageDirectory = thumbnailImageDirectory;
+        result.masksDirectory = masksDirectory;
+        result.geometryFile = geometryFile;
 
-        result.recommendedNearPlane = this.recommendedNearPlane;
-        result.recommendedFarPlane = this.recommendedFarPlane;
+        result.recommendedNearPlane = recommendedNearPlane;
+        result.recommendedFarPlane = recommendedFarPlane;
 
-        result.orientationViewRotationDegrees = this.orientationViewRotationDegrees;
-        result.orientationMatrix = this.orientationMatrix;
-        result.objectTranslation = this.objectTranslation;
-        result.objectScale = this.objectScale;
+        result.orientationViewRotationDegrees = orientationViewRotationDegrees;
+        result.orientationMatrix = orientationMatrix;
+        result.objectTranslation = objectTranslation;
+        result.objectScale = objectScale;
 
-        result.previewWidth = this.previewWidth;
-        result.previewHeight = this.previewHeight;
+        result.previewWidth = previewWidth;
+        result.previewHeight = previewHeight;
 
-        result.projectSettings.copyFrom(this.projectSettings);
-        result.resourceMap.putAll(this.resourceMap);
+        result.projectSettings.copyAllFrom(projectSettings);
+        result.resourceMap.putAll(resourceMap);
 
         return result;
     }
 
-    public static ReadonlyViewSet createFromLookAt(List<Vector3> viewDir, Vector3 center, Vector3 up, float distance,
-        float nearPlane, float aspect, float sensorWidth, float focalLength)
+    public static @NotNull ReadonlyViewSet createFromLookAt(@NotNull List<Vector3> viewDir, @NotNull Vector3 center, @NotNull Vector3 up, float distance,
+                                                            float nearPlane, float aspect, float sensorWidth, float focalLength)
     {
         ViewSet result = new ViewSet(viewDir.size());
 
@@ -575,48 +583,53 @@ public final class ViewSet implements ReadonlyViewSet
         this.uuid = uuid;
     }
 
-    public void toggleViewEnabled(File image)
+    public void toggleViewEnabled(@NotNull File image)
     {
         View view = findViewByName(image.getName());
         if (view != null)
         {
-            setViewEnabled(image, !view.isEnabled);
+            setViewEnabled(image, !view.isEnabled());
         }
     }
 
-    public void setViewEnabled(File image, boolean isEnabled)
+    private @NotNull View findViewOrThrow(@NotNull File image)
     {
-        View view = findViewByName(image.getName());
+        return Objects.requireNonNull(findViewByName(image.getName()), String.format("View not found: %s", image));
+    }
 
-        if (view.isEnabled) // Currently enabled, so disable camera
+    public void setViewEnabled(@NotNull File image, boolean isEnabled)
+    {
+        View view = findViewOrThrow(image);
+
+        if (view.isEnabled()) // Currently enabled, so disable camera
         {
-            view.isEnabled = isEnabled;
+            view.setEnabled(isEnabled);
             if (!isEnabled)
             {
-                viewsObservable.notify(new MappedChange<>(Type.MODIFIED, view.imageFile, view));
+                viewsObservable.notify(new MappedChange<>(Type.MODIFIED, view.getImageFile(), view));
             }
             // Else still enabled so nothing needs to change
         }
         else // Currently disabled, so enable camera
         {
-            view.isEnabled = isEnabled;
+            view.setEnabled(isEnabled);
             if (isEnabled)
             {
-                viewsObservable.notify(new MappedChange<>(Type.MODIFIED, view.imageFile, view));
+                viewsObservable.notify(new MappedChange<>(Type.MODIFIED, view.getImageFile(), view));
             }
             // Else still disabled so nothing needs to change
         }
     }
 
-    public void setViewsEnabled(Collection<File> images, boolean isEnabled)
+    public void setViewsEnabled(@NotNull Collection<File> images, boolean isEnabled)
     {
         Map<File, View> imageFilesModified = new HashMap<>(images.size());
         synchronized (views)
         {
             for (File image : images)
             {
-                View view = findViewByName(image.getName());
-                view.isEnabled = isEnabled;
+                View view = findViewOrThrow(image);
+                view.setEnabled(isEnabled);
                 imageFilesModified.put(view.getImageFile(), view);
             }
         }
@@ -630,7 +643,7 @@ public final class ViewSet implements ReadonlyViewSet
     @Override
     public File getRootDirectory()
     {
-        return this.rootDirectory;
+        return rootDirectory;
     }
 
     /**
@@ -647,21 +660,21 @@ public final class ViewSet implements ReadonlyViewSet
     public File getSupportingFilesDirectory()
     {
         // Fallback to root directory if no supporting files defined
-        return Optional.ofNullable(this.supportingFilesDirectory).orElse(this.rootDirectory);
+        return Optional.ofNullable(supportingFilesDirectory).orElse(rootDirectory);
     }
 
     @Override
-    public String getRelativeSupportingFilesPathName()
+    public @Nullable String getRelativeSupportingFilesPathName()
     {
-        File effectiveSupportingFilesDirectory = this.getSupportingFilesDirectory();
+        File effectiveSupportingFilesDirectory = getSupportingFilesDirectory();
         try
         {
-            return this.getAbsoluteRootDirectory().relativize(effectiveSupportingFilesDirectory.toPath().toAbsolutePath()).toString();
+            return getAbsoluteRootDirectory().relativize(effectiveSupportingFilesDirectory.toPath().toAbsolutePath()).toString();
         }
         catch (RuntimeException e) // If the root and other directories are located under different drive letters on Windows
         {
             LOG.warn("Could not relativize supporting files directory ({}) using root directory {}",
-                effectiveSupportingFilesDirectory, this.getAbsoluteRootDirectory(), e);
+                effectiveSupportingFilesDirectory, getAbsoluteRootDirectory(), e);
             return effectiveSupportingFilesDirectory == null ? null : effectiveSupportingFilesDirectory.toString();
         }
     }
@@ -671,20 +684,20 @@ public final class ViewSet implements ReadonlyViewSet
      *
      * @param supportingFilesDirectory The file path of the supporting files directory.
      */
-    public void setSupportingFilesDirectory(File supportingFilesDirectory)
+    public void setSupportingFilesDirectory(@Nullable File supportingFilesDirectory)
     {
         this.supportingFilesDirectory = supportingFilesDirectory;
 
         // TODO would this work?
-        this.thumbnailImageDirectory = new File(supportingFilesDirectory, "thumbnails");
+        thumbnailImageDirectory = new File(supportingFilesDirectory, "thumbnails");
     }
 
     @Override
     public File getFullResImageDirectory()
     {
-        return Optional.ofNullable(this.fullResImageDirectory)
-            .orElse(Optional.ofNullable(this.previewImageDirectory)
-                .orElse(this.rootDirectory));
+        return Optional.ofNullable(fullResImageDirectory)
+            .orElse(Optional.ofNullable(previewImageDirectory)
+                .orElse(rootDirectory));
     }
 
     /**
@@ -692,13 +705,13 @@ public final class ViewSet implements ReadonlyViewSet
      *
      * @param absoluteImageDirectory The image file path.
      */
-    public void setFullResImageDirectory(File absoluteImageDirectory)
+    public void setFullResImageDirectory(@Nullable File absoluteImageDirectory)
     {
-        this.fullResImageDirectory = absoluteImageDirectory;
+        fullResImageDirectory = absoluteImageDirectory;
     }
 
     @Override
-    public String getRelativeFullResImagePathName()
+    public @Nullable String getRelativeFullResImagePathName()
     {
         File effectiveFullResImageDirectory = getFullResImageDirectory();
 
@@ -709,14 +722,14 @@ public final class ViewSet implements ReadonlyViewSet
         catch (RuntimeException e) // If the root and other directories are located under different drive letters on Windows
         {
             LOG.warn("Could not relativize full resolution image directory ({}) using root directory {}",
-                effectiveFullResImageDirectory, this.getAbsoluteRootDirectory(), e);
+                effectiveFullResImageDirectory, getAbsoluteRootDirectory(), e);
             return effectiveFullResImageDirectory == null ? null : effectiveFullResImageDirectory.toString();
         }
     }
 
-    private Path getAbsoluteRootDirectory()
+    private @NotNull Path getAbsoluteRootDirectory()
     {
-        return this.rootDirectory.toPath().toAbsolutePath();
+        return rootDirectory.toPath().toAbsolutePath();
     }
 
     /**
@@ -724,21 +737,21 @@ public final class ViewSet implements ReadonlyViewSet
      *
      * @param relativeImagePath The image file path.
      */
-    public void setRelativeFullResImagePathName(String relativeImagePath)
+    public void setRelativeFullResImagePathName(@NotNull String relativeImagePath)
     {
-        this.fullResImageDirectory = this.getAbsoluteRootDirectory().resolve(relativeImagePath).toFile();
+        fullResImageDirectory = getAbsoluteRootDirectory().resolve(relativeImagePath).toFile();
     }
 
     @Override
     public File getPreviewImageDirectory()
     {
         // If no preview images, default to just using full res images, or root directory as last fallback
-        return Optional.ofNullable(this.previewImageDirectory)
-            .orElse(Optional.ofNullable(this.fullResImageDirectory)
-                .orElse(this.rootDirectory));
+        return Optional.ofNullable(previewImageDirectory)
+            .orElse(Optional.ofNullable(fullResImageDirectory)
+                .orElse(rootDirectory));
     }
 
-    public void setPreviewImageDirectory(File previewImageDirectory)
+    public void setPreviewImageDirectory(@Nullable File previewImageDirectory)
     {
         this.previewImageDirectory = previewImageDirectory;
     }
@@ -747,22 +760,22 @@ public final class ViewSet implements ReadonlyViewSet
     public File getThumbnailImageDirectory()
     {
         // If no thumbnail images, default to just using full res images, or preview images, or root directory as last fallback
-        return Optional.ofNullable(this.thumbnailImageDirectory).orElse(getFullResImageDirectory());
+        return Optional.ofNullable(thumbnailImageDirectory).orElse(getFullResImageDirectory());
     }
 
     @Override
-    public String getRelativePreviewImagePathName()
+    public @Nullable String getRelativePreviewImagePathName()
     {
-        File effectivePreviewImageDirectory = this.getPreviewImageDirectory();
+        File effectivePreviewImageDirectory = getPreviewImageDirectory();
 
         try
         {
-            return this.getAbsoluteRootDirectory().relativize(effectivePreviewImageDirectory.toPath().toAbsolutePath()).toString();
+            return getAbsoluteRootDirectory().relativize(effectivePreviewImageDirectory.toPath().toAbsolutePath()).toString();
         }
         catch (RuntimeException e) // If the root and other directories are located under different drive letters on Windows
         {
             LOG.warn("Could not relativize preview image directory ({}) using root directory {}",
-                effectivePreviewImageDirectory, this.getAbsoluteRootDirectory(), e);
+                effectivePreviewImageDirectory, getAbsoluteRootDirectory(), e);
             return effectivePreviewImageDirectory == null ? null : effectivePreviewImageDirectory.toString();
         }
     }
@@ -772,19 +785,19 @@ public final class ViewSet implements ReadonlyViewSet
      *
      * @param relativeImagePath The image file path.
      */
-    public void setRelativePreviewImagePathName(String relativeImagePath)
+    public void setRelativePreviewImagePathName(@NotNull String relativeImagePath)
     {
-        this.previewImageDirectory = this.getAbsoluteRootDirectory().resolve(relativeImagePath).toFile();
+        previewImageDirectory = getAbsoluteRootDirectory().resolve(relativeImagePath).toFile();
     }
 
-    public void setRelativeThumbnailImagePathName(String relativeImagePath)
+    public void setRelativeThumbnailImagePathName(@NotNull String relativeImagePath)
     {
-        this.thumbnailImageDirectory = this.getAbsoluteRootDirectory().resolve(relativeImagePath).toFile();
+        thumbnailImageDirectory = getAbsoluteRootDirectory().resolve(relativeImagePath).toFile();
     }
 
-    public void setRelativeMasksPathName(String relativeMasksPath)
+    public void setRelativeMasksPathName(@NotNull String relativeMasksPath)
     {
-        this.masksDirectory = this.getAbsoluteRootDirectory().resolve(relativeMasksPath).toFile();
+        masksDirectory = getAbsoluteRootDirectory().resolve(relativeMasksPath).toFile();
     }
 
     @Override
@@ -801,18 +814,18 @@ public final class ViewSet implements ReadonlyViewSet
 
     public void setPreviewImageResolution(int width, int height)
     {
-        this.previewWidth = width;
-        this.previewHeight = height;
+        previewWidth = width;
+        previewHeight = height;
     }
 
 
     @Override
-    public View getPrimaryView()
+    public @Nullable View getPrimaryView()
     {
         return primaryView;
     }
 
-    public void setPrimaryView(View primaryView)
+    public void setPrimaryView(@NotNull View primaryView)
     {
         synchronized (views)
         {
@@ -828,9 +841,9 @@ public final class ViewSet implements ReadonlyViewSet
     }
 
     @Override
-    public View getOrientationView()
+    public @Nullable View getOrientationView()
     {
-        return this.orientationView;
+        return orientationView;
     }
 
     /**
@@ -838,7 +851,7 @@ public final class ViewSet implements ReadonlyViewSet
      *
      * @param orientationView Can be null to use default orientation.
      */
-    public void setOrientationView(View orientationView)
+    public void setOrientationView(@Nullable View orientationView)
     {
         synchronized (views)
         {
@@ -865,7 +878,7 @@ public final class ViewSet implements ReadonlyViewSet
      *
      * @param viewName Can be null to use default orientation.
      */
-    public void setOrientationViewByName(String viewName)
+    public void setOrientationViewByName(@Nullable String viewName)
     {
         synchronized (views)
         {
@@ -875,7 +888,7 @@ public final class ViewSet implements ReadonlyViewSet
 
                 if (newView != null)
                 {
-                    this.orientationView = newView;
+                    orientationView = newView;
                 }
                 else
                 {
@@ -884,7 +897,7 @@ public final class ViewSet implements ReadonlyViewSet
             }
             else
             {
-                this.orientationView = null;
+                orientationView = null;
             }
         }
     }
@@ -901,7 +914,7 @@ public final class ViewSet implements ReadonlyViewSet
     @Override
     public double getOrientationViewRotationDegrees()
     {
-        return this.orientationViewRotationDegrees;
+        return orientationViewRotationDegrees;
     }
 
     public void setOrientationViewRotationDegrees(double rotation)
@@ -910,7 +923,7 @@ public final class ViewSet implements ReadonlyViewSet
     }
 
     @Override
-    public View getRepresentativeView()
+    public @Nullable View getRepresentativeView()
     {
         synchronized (views)
         {
@@ -933,7 +946,7 @@ public final class ViewSet implements ReadonlyViewSet
         }
     }
 
-    public View findViewByName(String viewName)
+    public @Nullable View findViewByName(@Nullable String viewName)
     {
         // Treat null as "not found" or "not present"
         // Important for allowing for orientation pose to remain unset.
@@ -976,14 +989,14 @@ public final class ViewSet implements ReadonlyViewSet
         }
     }
 
-    private static String removeExt(String fileName)
+    private static @NotNull String removeExt(@NotNull String fileName)
     {
         int dotIndex = fileName.lastIndexOf('.');
         return (dotIndex == -1) ? fileName : fileName.substring(0, dotIndex);
     }
 
     @Override
-    public Set<View> getViews()
+    public @NotNull Set<View> getViews()
     {
         // Make a copy to ensure that the list is not changed while another object is using it.
         synchronized (views)
@@ -993,7 +1006,7 @@ public final class ViewSet implements ReadonlyViewSet
     }
 
     @Override
-    public List<View> getViewsSorted()
+    public @NotNull List<View> getViewsSorted()
     {
         // Make a copy to ensure that the list is not changed while another object is using it.
         synchronized (views)
@@ -1003,7 +1016,7 @@ public final class ViewSet implements ReadonlyViewSet
     }
 
     @Override
-    public Set<View> getEnabledViews()
+    public @NotNull Set<View> getEnabledViews()
     {
         synchronized (views)
         {
@@ -1012,7 +1025,7 @@ public final class ViewSet implements ReadonlyViewSet
     }
 
     @Override
-    public Set<View> getDisabledViews()
+    public @NotNull Set<View> getDisabledViews()
     {
         synchronized (views)
         {
@@ -1021,7 +1034,7 @@ public final class ViewSet implements ReadonlyViewSet
     }
 
     @Override
-    public List<View> getEnabledViewsSorted()
+    public @NotNull List<View> getEnabledViewsSorted()
     {
         synchronized (views)
         {
@@ -1033,7 +1046,7 @@ public final class ViewSet implements ReadonlyViewSet
     }
 
     @Override
-    public List<View> getDisabledViewsSorted()
+    public @NotNull List<View> getDisabledViewsSorted()
     {
         synchronized (views)
         {
@@ -1044,7 +1057,7 @@ public final class ViewSet implements ReadonlyViewSet
         }
     }
 
-    void addView(View view)
+    void addView(@NotNull View view)
     {
         synchronized (views)
         {
@@ -1058,19 +1071,20 @@ public final class ViewSet implements ReadonlyViewSet
             }
         }
 
-        viewsObservable.notify(new MappedChange<>(Type.ADDED, view.imageFile, view));
+        viewsObservable.notify(new MappedChange<>(Type.ADDED, view.getImageFile(), view));
     }
 
-    public void removeViewByImageFilename(File image)
+    public void removeViewByImageFilename(@NotNull File image)
     {
-        View removed = null;
+        View removed;
 
         synchronized (views)
         {
             removed = views.remove(image);
 
             // Check to see if we just removed the tone calibration primary or orientation views.
-            if (primaryView != null && Objects.equals(image.getName(), primaryView.imageFile.getName()))
+            View currentPrimaryView = primaryView;
+            if (currentPrimaryView != null && Objects.equals(image.getName(), currentPrimaryView.getImageFile().getName()))
             {
                 // Primary view should always be non-null, if possible.
                 // NOTE: This will not automatically re-calculate light intensity;
@@ -1081,17 +1095,21 @@ public final class ViewSet implements ReadonlyViewSet
                 primaryView = views.isEmpty() ? null : getRepresentativeView();
             }
 
-            if (orientationView != null && Objects.equals(image.getName(), orientationView.imageFile.getName()))
+            View currentOrientationView = orientationView;
+            if (currentOrientationView != null)
             {
-                // Orientation view can be null.
-                // TODO notify renderer that the orientation has changed.
-                orientationView = null;
+                if (Objects.equals(image.getName(), currentOrientationView.getImageFile().getName()))
+                {
+                    // Orientation view can be null.
+                    // TODO notify renderer that the orientation has changed.
+                    orientationView = null;
+                }
             }
         }
 
         if (removed != null)
         {
-            viewsObservable.notify(new MappedChange<>(Type.REMOVED, removed.imageFile, removed));
+            viewsObservable.notify(new MappedChange<>(Type.REMOVED, removed.getImageFile(), removed));
         }
     }
 
@@ -1100,7 +1118,7 @@ public final class ViewSet implements ReadonlyViewSet
     {
         synchronized (cameraProjectionList)
         {
-            return this.cameraProjectionList.get(projectionIndex);
+            return cameraProjectionList.get(projectionIndex);
         }
     }
 
@@ -1108,7 +1126,7 @@ public final class ViewSet implements ReadonlyViewSet
     {
         synchronized (cameraProjectionList)
         {
-            this.cameraProjectionList.add(projection);
+            cameraProjectionList.add(projection);
         }
     }
 
@@ -1117,7 +1135,7 @@ public final class ViewSet implements ReadonlyViewSet
     {
         synchronized (lightPositionList)
         {
-            return this.lightPositionList.get(lightIndex);
+            return lightPositionList.get(lightIndex);
         }
     }
 
@@ -1126,7 +1144,7 @@ public final class ViewSet implements ReadonlyViewSet
     {
         synchronized (lightIntensityList)
         {
-            return this.lightIntensityList.get(lightIndex);
+            return lightIntensityList.get(lightIndex);
         }
     }
 
@@ -1136,8 +1154,8 @@ public final class ViewSet implements ReadonlyViewSet
 
         synchronized (lightPositionList)
         {
-            this.lightPositionList.set(lightIndex, lightPosition);
-            event = new LightCalibrationChangedEvent(this.lightPositionList, null);
+            lightPositionList.set(lightIndex, lightPosition);
+            event = new LightCalibrationChangedEvent(lightPositionList, null);
         }
 
         lightCalibrationChanged.notify(event);
@@ -1150,10 +1168,10 @@ public final class ViewSet implements ReadonlyViewSet
         {
             for (int i = 0; i < getLightCount(); i++)
             {
-                this.lightPositionList.set(i, lightPosition);
+                lightPositionList.set(i, lightPosition);
             }
 
-            event = new LightCalibrationChangedEvent(this.lightPositionList, null);
+            event = new LightCalibrationChangedEvent(lightPositionList, null);
         }
 
         lightCalibrationChanged.notify(event);
@@ -1164,8 +1182,8 @@ public final class ViewSet implements ReadonlyViewSet
         LightCalibrationChangedEvent event;
         synchronized (lightIntensityList)
         {
-            this.lightIntensityList.set(lightIndex, lightIntensity);
-            event = new LightCalibrationChangedEvent(null, this.lightIntensityList);
+            lightIntensityList.set(lightIndex, lightIntensity);
+            event = new LightCalibrationChangedEvent(null, lightIntensityList);
         }
 
         lightCalibrationChanged.notify(event);
@@ -1178,10 +1196,10 @@ public final class ViewSet implements ReadonlyViewSet
         {
             for (int i = 0; i < getLightCount(); i++)
             {
-                this.lightIntensityList.set(i, lightIntensity);
+                lightIntensityList.set(i, lightIntensity);
             }
 
-            event = new LightCalibrationChangedEvent(null, this.lightIntensityList);
+            event = new LightCalibrationChangedEvent(null, lightIntensityList);
         }
 
         lightCalibrationChanged.notify(event);
@@ -1193,7 +1211,7 @@ public final class ViewSet implements ReadonlyViewSet
 
         synchronized (lightIntensityList)
         {
-            this.lightIntensityList.add(intensity);
+            lightIntensityList.add(intensity);
 
             // Copy here just in case for synchronization.
             lightIntensityListCopy = new ArrayList<>(lightIntensityList);
@@ -1204,8 +1222,8 @@ public final class ViewSet implements ReadonlyViewSet
         LightCalibrationChangedEvent event;
         synchronized (lightPositionList)
         {
-            this.lightPositionList.add(position);
-            event = new LightCalibrationChangedEvent(this.lightPositionList, lightIntensityListCopy);
+            lightPositionList.add(position);
+            event = new LightCalibrationChangedEvent(lightPositionList, lightIntensityListCopy);
         }
 
         lightCalibrationChanged.notify(event);
@@ -1243,7 +1261,7 @@ public final class ViewSet implements ReadonlyViewSet
     {
         synchronized (views)
         {
-            return this.gpuBufferSize;
+            return gpuBufferSize;
         }
     }
 
@@ -1260,7 +1278,7 @@ public final class ViewSet implements ReadonlyViewSet
             // Reassign view indices for smaller data set.
             for (int i = 0; i < sortedViews.size(); ++i)
             {
-                sortedViews.get(i).gpuViewIndex = i;
+                sortedViews.get(i).setGpuViewIndex(i);
             }
             gpuBufferSize = views.size();
         }
@@ -1271,7 +1289,7 @@ public final class ViewSet implements ReadonlyViewSet
     {
         synchronized (cameraProjectionList)
         {
-            return this.cameraProjectionList.size();
+            return cameraProjectionList.size();
         }
     }
 
@@ -1280,26 +1298,26 @@ public final class ViewSet implements ReadonlyViewSet
     {
         synchronized (lightPositionList)
         {
-            return this.lightPositionList.size();
+            return lightPositionList.size();
         }
     }
 
     @Override
     public float getRecommendedNearPlane()
     {
-        return this.recommendedNearPlane;
+        return recommendedNearPlane;
     }
 
     @Override
     public float getRecommendedFarPlane()
     {
-        return this.recommendedFarPlane;
+        return recommendedFarPlane;
     }
 
     void setRecommmendedClipPlanes(float near, float far)
     {
-        this.recommendedNearPlane = near;
-        this.recommendedFarPlane = far;
+        recommendedNearPlane = near;
+        recommendedFarPlane = far;
     }
 
     @Override
@@ -1313,12 +1331,14 @@ public final class ViewSet implements ReadonlyViewSet
     }
 
     @Override
-    public SampledLuminanceEncoding getLuminanceEncoding()
+    public @NotNull SampledLuminanceEncoding getLuminanceEncoding()
     {
         synchronized (luminanceEncodingLock)
         {
             if (hasCustomLuminanceEncoding())
             {
+                assert linearLuminanceValues != null;
+                assert encodedLuminanceValues != null;
                 return new SampledLuminanceEncoding(linearLuminanceValues, encodedLuminanceValues);
             }
             else
@@ -1329,24 +1349,26 @@ public final class ViewSet implements ReadonlyViewSet
     }
 
     @Override
-    public double[] getLinearLuminanceValues()
+    public double @Nullable [] getLinearLuminanceValues()
     {
         synchronized (luminanceEncodingLock)
         {
-            return Arrays.copyOf(this.linearLuminanceValues, this.linearLuminanceValues.length);
+            double[] currentValues = linearLuminanceValues;
+            return currentValues == null ? null : Arrays.copyOf(currentValues, currentValues.length);
         }
     }
 
     @Override
-    public byte[] getEncodedLuminanceValues()
+    public byte @Nullable [] getEncodedLuminanceValues()
     {
         synchronized (luminanceEncodingLock)
         {
-            return Arrays.copyOf(this.encodedLuminanceValues, this.encodedLuminanceValues.length);
+            byte[] currentValues = encodedLuminanceValues;
+            return currentValues == null ? null : Arrays.copyOf(currentValues, currentValues.length);
         }
     }
 
-    public void setLuminanceEncoding(double[] linearLuminanceValues, byte[] encodedLuminanceValues)
+    public void setLuminanceEncoding(double @NotNull [] linearLuminanceValues, byte @NotNull [] encodedLuminanceValues)
     {
         if (linearLuminanceValues.length != encodedLuminanceValues.length)
         {
@@ -1370,8 +1392,8 @@ public final class ViewSet implements ReadonlyViewSet
     {
         synchronized (luminanceEncodingLock)
         {
-            this.linearLuminanceValues = null;
-            this.encodedLuminanceValues = null;
+            linearLuminanceValues = null;
+            encodedLuminanceValues = null;
         }
 
         luminanceEncodingChanged.notify(new LuminanceEncodingChangedEvent(null, null));
@@ -1384,30 +1406,35 @@ public final class ViewSet implements ReadonlyViewSet
     }
 
     @Override
-    public File getMasksDirectory()
+    public @Nullable File getMasksDirectory()
     {
         return masksDirectory;
     }
 
-    public void setMasksDirectory(File dir)
+    public void setMasksDirectory(@Nullable File dir)
     {
         masksDirectory = dir;
     }
 
     @Override
-    public String getRelativeMaskPathName()
+    public @Nullable String getRelativeMaskPathName()
     {
         File masksDirectoryRef = masksDirectory;
-
-        try
+        if (masksDirectoryRef == null)
         {
-            return this.getAbsoluteRootDirectory().relativize(masksDirectoryRef.toPath().toAbsolutePath()).toString();
+            return null;
         }
-        catch (RuntimeException e) // If the root and other directories are located under different drive letters on Windows
+        else
         {
-            LOG.warn("Could not relativize masks directory ({}) using root directory {}",
-                masksDirectoryRef, this.getAbsoluteRootDirectory(), e);
-            return masksDirectoryRef == null ? null : masksDirectoryRef.toString();
+            try
+            {
+                return getAbsoluteRootDirectory().relativize(masksDirectoryRef.toPath().toAbsolutePath()).toString();
+            }
+            catch (RuntimeException e) // If the root and other directories are located under different drive letters on Windows
+            {
+                LOG.warn("Could not relativize masks directory ({}) using root directory {}", masksDirectoryRef, getAbsoluteRootDirectory(), e);
+                return masksDirectoryRef.toString();
+            }
         }
     }
 
@@ -1429,7 +1456,7 @@ public final class ViewSet implements ReadonlyViewSet
 
                     // Could set maskFile to null if it doesn't actually exist,
                     // or change the file extension if it exists with a different file extension.
-                    maskFile = ImageFinder.getInstance().tryFindImageFile(maskFile);
+                    maskFile = ImageFinder.tryFindImageFile(maskFile);
 
                     if (maskFile == null)
                     {
@@ -1441,37 +1468,42 @@ public final class ViewSet implements ReadonlyViewSet
                 {
                     // Search for the name of the photo in the masks directory
                     // Will check both with and without _mask suffix
-                    maskFile = ImageFinder.getInstance().tryFindImageFile(
-                        new File(getMasksDirectory(), view.getFullResImageFile().getName()),
+                    maskFile = ImageFinder.tryFindImageFile(
+                        new File(masksDirectory, view.getFullResImageFile().getName()),
                         "_mask");
                 }
 
                 // Remove if no mask file was found, otherwise overwrite based on the file that was found
-                view.maskFile = maskFile;
+                view.setMaskFile(maskFile);
             }
         }
     }
 
     @Override
-    public String getGeometryFileName()
+    public @Nullable String getGeometryFileName()
     {
         // Grab reference for thread synchronization, just in case.
-        File geometryFileRef = this.geometryFile;
-
-        try
+        File geometryFileRef = geometryFile;
+        if (geometryFileRef == null)
         {
-            return this.getAbsoluteRootDirectory().relativize(geometryFileRef.toPath().toAbsolutePath()).toString();
+            return null;
         }
-        catch (RuntimeException e) // If the root and other directories are located under different drive letters on windows
+        else
         {
-            LOG.warn("Could not relativize geometry file ({}) using root directory {}",
-                geometryFileRef, this.getAbsoluteRootDirectory(), e);
-            return geometryFileRef == null ? null : geometryFileRef.toString();
+            try
+            {
+                return getAbsoluteRootDirectory().relativize(geometryFileRef.toPath().toAbsolutePath()).toString();
+            }
+            catch (RuntimeException e) // If the root and other directories are located under different drive letters on windows
+            {
+                LOG.warn("Could not relativize geometry file ({}) using root directory {}", geometryFileRef, getAbsoluteRootDirectory(), e);
+                return geometryFileRef.toString();
+            }
         }
     }
 
     @Override
-    public File getGeometryFile()
+    public @Nullable File getGeometryFile()
     {
         return geometryFile;
     }
@@ -1481,30 +1513,30 @@ public final class ViewSet implements ReadonlyViewSet
      *
      * @param geometryFile The geometry file.
      */
-    public void setGeometryFile(File geometryFile)
+    public void setGeometryFile(@Nullable File geometryFile)
     {
         this.geometryFile = geometryFile;
     }
 
     @Override
-    public GeneralSettingsModel getProjectSettings()
+    public @NotNull GeneralSettingsModel getProjectSettings()
     {
         return projectSettings;
     }
 
     @Override
-    public Map<String, File> getResourceMap()
+    public @NotNull Map<String, File> getResourceMap()
     {
         return Collections.unmodifiableMap(resourceMap);
     }
 
-    void putResources(Map<String, File> newResourceMap)
+    void putResources(@NotNull Map<String, File> newResourceMap)
     {
-        this.resourceMap.putAll(newResourceMap);
+        resourceMap.putAll(newResourceMap);
     }
 
     @Override
-    public <ContextType extends Context<ContextType>> ProgramBuilder<ContextType> getShaderProgramBuilder(ContextType context)
+    public <ContextType extends Context<ContextType>> ProgramBuilder<ContextType> getShaderProgramBuilder(@NotNull ContextType context)
     {
         // Determine shader defines here that should apply globally as defaults without require specific resources other than view set data.
         // The defines can be overridden by the actual shader.
@@ -1523,7 +1555,7 @@ public final class ViewSet implements ReadonlyViewSet
     }
 
     @Override
-    public <ContextType extends Context<ContextType>> void setupShaderProgram(Program<ContextType> program)
+    public <ContextType extends Context<ContextType>> void setupShaderProgram(@NotNull Program<ContextType> program)
     {
         // Determine shader uniforms here that should apply globally as defaults without require specific resources other than view set data.
         // The uniforms can be overridden by the actual shader.
@@ -1532,17 +1564,17 @@ public final class ViewSet implements ReadonlyViewSet
         program.setUniform("edgeProximityCutoff", projectSettings.getFloat("edgeProximityCutoff"));
     }
 
-    public EventListeners<Observer<MappedChange<File, View>>> viewsChangedListeners()
+    public @NotNull EventListeners<Observer<MappedChange<File, View>>> viewsChangedListeners()
     {
         return viewsObservable;
     }
 
-    public EventListeners<LightCalibrationChangedListener> lightCalibrationChangedListeners()
+    public @NotNull EventListeners<LightCalibrationChangedListener> lightCalibrationChangedListeners()
     {
         return lightCalibrationChanged;
     }
 
-    public EventListeners<LuminanceEncodingChangedListener> luminanceEncodingChangedListeners()
+    public @NotNull EventListeners<LuminanceEncodingChangedListener> luminanceEncodingChangedListeners()
     {
         return luminanceEncodingChanged;
     }

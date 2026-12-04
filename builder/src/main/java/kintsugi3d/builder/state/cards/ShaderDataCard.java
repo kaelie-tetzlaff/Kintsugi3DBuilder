@@ -1,18 +1,24 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.state.cards;
 
 import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.state.shader.ShaderInfo;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.Map;
@@ -32,7 +38,7 @@ public class ShaderDataCard extends ProjectDataCard
      * Used in initialization
      * @param shader
      */
-    private static Map<String, Runnable> getActionMap(ShaderInfo shader)
+    private static @NotNull Map<String, Runnable> getActionMap(ShaderInfo shader)
     {
         Runnable viewShader = () ->
         {
@@ -46,11 +52,11 @@ public class ShaderDataCard extends ProjectDataCard
             Global.state().getCarouselModel().addToCarousel(shader);
         };
 
-        Runnable sendToSplitView = () ->
-        {
+//        Runnable sendToSplitView = () ->
+//        {
             //TODO: Add code for sending shader to split view
             //Global.state().getSplitCanvasModel().setCanvas();
-        };
+//        };
 
         return Map.of(
             "Send to Main View", viewShader,
@@ -70,8 +76,8 @@ public class ShaderDataCard extends ProjectDataCard
      * @param isEnabled
      */
     public ShaderDataCard(
-        String internalName, String title, ShaderInfo shader, String thumbnailPath, String fullResImageFilePath,
-        Map<String, String> textFields, Collection<? extends Map<String, Runnable>> actionGroups, boolean isEnabled)
+        String internalName, String title, ShaderInfo shader, String thumbnailPath, @Nullable String fullResImageFilePath,
+        @NotNull Map<String, String> textFields, @NotNull Collection<? extends Map<String, Runnable>> actionGroups, boolean isEnabled)
     {
         super(internalName, title, fullResImageFilePath, thumbnailPath, textFields,
             Stream.concat(Stream.of(getActionMap(shader)), actionGroups.stream()).collect(Collectors.toList()),
@@ -90,14 +96,14 @@ public class ShaderDataCard extends ProjectDataCard
      * @param isEnabled
      */
     public ShaderDataCard(
-        String internalName, ShaderInfo shader, String thumbnailPath, String fullResImageFilePath,
-        Map<String, String> textFields, Collection<? extends Map<String, Runnable>> actionGroups, boolean isEnabled)
+        String internalName, @NotNull ShaderInfo shader, String thumbnailPath, @Nullable String fullResImageFilePath,
+        @NotNull Map<String, String> textFields, @NotNull Collection<? extends Map<String, Runnable>> actionGroups, boolean isEnabled)
     {
         this(internalName, shader.getFriendlyName(), shader, thumbnailPath, fullResImageFilePath, textFields,
             actionGroups, isEnabled);
     }
 
-    public ShaderInfo getShader()
+    public final ShaderInfo getShader()
     {
         return shader;
     }

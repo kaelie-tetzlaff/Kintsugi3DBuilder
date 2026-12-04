@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.state.cards;
@@ -16,40 +20,40 @@ import kintsugi3d.builder.fit.decomposition.BasisImageCreator;
 import kintsugi3d.builder.fit.decomposition.BasisMaterialInfo;
 import kintsugi3d.builder.fit.decomposition.ReadonlyBasisResources;
 import kintsugi3d.builder.fit.decomposition.VisualizationShaders;
-import kintsugi3d.builder.rendering.ImageBasedRenderable;
 import kintsugi3d.builder.rendering.Rendering;
+import kintsugi3d.builder.resources.project.ImageBasedGraphicsResources;
 import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.builder.state.shader.ShaderInfo;
 import kintsugi3d.builder.state.shader.WeightmapOverlayShaderInfo;
 import kintsugi3d.builder.util.AppIcon;
 import kintsugi3d.gl.core.Context;
 import kintsugi3d.util.ImageFinder;
+import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 public class MaterialCardFactory extends ProjectDataCardFactoryBase<BasisMaterialInfo>
 {
-    public MaterialCardFactory(ImageBasedRenderable<?> instance)
+    public MaterialCardFactory(@NotNull ImageBasedGraphicsResources<? extends Context<?>> resources)
     {
-        super(instance);
+        super(resources);
     }
 
     @Override
-    public List<? extends Map<String, Runnable>> getGlobalActions()
+    public final @NotNull List<? extends Map<String, Runnable>> getGlobalActions()
     {
         return List.of(Map.of(
             "Disable All", () ->
                 // needs to run on graphics thread to replace GPU resources
                 Rendering.runLater(() ->
                 {
-                    TextureResources<?> resources = getInstance().getResources().getTextureResources();
+                    TextureResources<?> resources = getResources().getTextureResources();
                     ReadonlyBasisResources<?> basisResources = resources.getBasisResources();
                     if (basisResources != null)
                     {
@@ -64,7 +68,7 @@ public class MaterialCardFactory extends ProjectDataCardFactoryBase<BasisMateria
                 // needs to run on graphics thread to replace GPU resources
                 Rendering.runLater(() ->
                 {
-                    TextureResources<?> resources = getInstance().getResources().getTextureResources();
+                    TextureResources<?> resources = getResources().getTextureResources();
                     ReadonlyBasisResources<?> basisResources = resources.getBasisResources();
                     if (basisResources != null)
                     {
@@ -78,20 +82,20 @@ public class MaterialCardFactory extends ProjectDataCardFactoryBase<BasisMateria
     }
 
     @Override
-    public Class<BasisMaterialInfo> getDataClass()
+    public final @NotNull Class<BasisMaterialInfo> getDataClass()
     {
         return BasisMaterialInfo.class;
     }
 
     @Override
-    public ProjectDataCard createCard(BasisMaterialInfo material)
+    public final @NotNull ProjectDataCard createCard(@NotNull BasisMaterialInfo material)
     {
         String name = material.getName();
 
         String thumbnailPath;
         try
         {
-            thumbnailPath = ImageFinder.getInstance().findImageFile(
+            thumbnailPath = ImageFinder.findImageFile(
                 new File(getViewSet().getThumbnailImageDirectory(),
                     BasisImageCreator.getBasisImageFilename(name))).toString();
         }
@@ -105,7 +109,7 @@ public class MaterialCardFactory extends ProjectDataCardFactoryBase<BasisMateria
             VisualizationShaders.getForBasisMaterial(VisualizationShaders.BASIS_MATERIAL_WEIGHTED,
                 material, VisualizationShaders.FORMAT_PALETTE_MATERIAL);
 
-        TextureResources<?> resources = getInstance().getResources().getTextureResources();
+        TextureResources<?> resources = getResources().getTextureResources();
 
         return new ShaderDataCard(name, material.getFriendlyName(), shader, thumbnailPath, null, Map.of(),
             List.of(
@@ -150,15 +154,13 @@ public class MaterialCardFactory extends ProjectDataCardFactoryBase<BasisMateria
     }
 
     @Override
-    public List<ProjectDataCard> createAllCards()
+    public final @NotNull List<ProjectDataCard> createAllCards()
     {
-        ReadonlyBasisResources<? extends Context<?>> basisResources =
-            getInstance().getResources().getTextureResources().getBasisResources();
+        ReadonlyBasisResources<? extends Context<?>> basisResources = getResources().getTextureResources().getBasisResources();
         if (basisResources != null)
         {
             return basisResources.getBasis().getMaterials().stream()
                 .map(this::createCard)
-                .filter(Objects::nonNull)
                 .sorted(Comparator.comparing(ProjectDataCard::getInternalName))
                 .collect(Collectors.toUnmodifiableList());
         }

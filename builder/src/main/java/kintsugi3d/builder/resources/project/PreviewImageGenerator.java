@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.resources.project;
@@ -16,6 +20,7 @@ import kintsugi3d.builder.core.viewset.ViewSet;
 import kintsugi3d.gl.interactive.DefaultProgressMonitor;
 import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
+import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
 import java.io.IOException;
@@ -27,18 +32,18 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class PreviewImageGenerator
 {
     private final ViewSet viewSet;
-    private final ProgressMonitor progressMonitor;
+    private final @NotNull ProgressMonitor progressMonitor;
 
     private final AtomicInteger finishedCount = new AtomicInteger(0);
     private final AtomicInteger failedCount = new AtomicInteger(0);
     private final AtomicReference<UserCancellationException> cancelled = new AtomicReference<>(null);
 
-    static PreviewImageGenerator start(ViewSet viewSet)
+    static @NotNull PreviewImageGenerator start(@NotNull ViewSet viewSet)
     {
         return start(viewSet, new DefaultProgressMonitor());
     }
 
-    static PreviewImageGenerator start(ViewSet viewSet, ProgressMonitor progressMonitor)
+    static @NotNull PreviewImageGenerator start(@NotNull ViewSet viewSet, @NotNull ProgressMonitor progressMonitor)
     {
         if (Objects.equals(viewSet.getRelativePreviewImagePathName(), viewSet.getRelativeFullResImagePathName()))
         {
@@ -53,18 +58,18 @@ public final class PreviewImageGenerator
         return new PreviewImageGenerator(viewSet, progressMonitor);
     }
 
-    private PreviewImageGenerator(ViewSet viewSet, ProgressMonitor progressMonitor)
+    private PreviewImageGenerator(@NotNull ViewSet viewSet, @NotNull ProgressMonitor progressMonitor)
     {
         this.viewSet = viewSet;
         this.progressMonitor = progressMonitor;
     }
 
-    PreviewImages forView(View view)
+    @NotNull PreviewImages forView(@NotNull View view)
     {
         return new PreviewImages(view, progressMonitor, finishedCount, failedCount);
     }
 
-    Collection<View> getViews()
+    @NotNull Collection<View> getViews()
     {
         // Includes both enabled and disabled views, all of which will have preview images generated.
         return viewSet.getViews();
@@ -107,7 +112,7 @@ public final class PreviewImageGenerator
         }
     }
 
-    private static void throwUndistortFailed(ProgressMonitor progressMonitor, int failedCount) throws IOException
+    private static void throwUndistortFailed(@NotNull ProgressMonitor progressMonitor, int failedCount) throws IOException
     {
         IOException e = new IOException("Failed to undistort " + failedCount + " images");
         progressMonitor.warn(e);

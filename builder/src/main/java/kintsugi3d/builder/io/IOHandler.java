@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.io;
@@ -16,28 +20,29 @@ import kintsugi3d.builder.fit.settings.ExportSettings;
 import kintsugi3d.builder.io.events.ProjectLoadedListener;
 import kintsugi3d.builder.io.events.ProjectProcessedListener;
 import kintsugi3d.builder.io.metashape.MetashapeModel;
-import kintsugi3d.builder.rendering.ImageBasedRenderable;
+import kintsugi3d.builder.rendering.ReadonlyImageBasedRenderable;
 import kintsugi3d.builder.state.shader.ShaderInfo;
 import kintsugi3d.builder.util.events.EventListeners;
-import kintsugi3d.gl.geometry.VertexGeometry;
+import kintsugi3d.gl.core.Context;
+import kintsugi3d.gl.geometry.ReadonlyVertexGeometry;
 import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.util.EncodableColorImage;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
-import java.util.Optional;
-import java.util.function.DoubleUnaryOperator;
 
 public interface IOHandler
 {
-    ViewSet getLoadedViewSet();
-    VertexGeometry getLoadedGeometry();
+    @Nullable ViewSet getLoadedViewSet();
+    @Nullable ReadonlyVertexGeometry getLoadedGeometry();
 
 
     boolean isRenderableLoaded();
-    ImageBasedRenderable<?> getMainRenderable();
-    ImageBasedRenderable<?> getRenderableForShader(ShaderInfo shader);
+    @Nullable ReadonlyImageBasedRenderable<?> getMainRenderable();
+    ReadonlyImageBasedRenderable<? extends Context<?>> getRenderableForShader(ShaderInfo shader);
 
     EventListeners<ProjectLoadedListener> projectLoadedListeners();
     EventListeners<ProjectProcessedListener> projectProcessedListeners();
@@ -59,7 +64,7 @@ public interface IOHandler
      * @param viewSetLoadOptions
      * @param imageLoadOptions
      */
-    void loadFromLooseFiles(File newProjectFile, String internalName, File xmlFile,
+    void loadFromLooseFiles(@Nullable File newProjectFile, String internalName, File xmlFile,
                             ViewSetLoadOptions viewSetLoadOptions, ReadonlyLoadOptionsModel imageLoadOptions)
         throws Exception;
 
@@ -71,7 +76,7 @@ public interface IOHandler
     void loadFromMetashapeModel(File newProjectFile, MetashapeModel model, ReadonlyLoadOptionsModel loadOptionsModel)
         throws Exception;
 
-    Optional<EncodableColorImage> loadEnvironmentMap(File environmentMapFile) throws FileNotFoundException;
+    @Nullable EncodableColorImage loadEnvironmentMap(File environmentMapFile) throws FileNotFoundException;
     void loadBackplate(File backplateFile) throws FileNotFoundException;
 
     void saveToVSETFile(File vsetFile) throws IOException;
@@ -81,9 +86,9 @@ public interface IOHandler
      * @param materialDirectory
      * @param finishedCallback No guarantees are made about which thread the callback will run on.
      */
-    void saveAllMaterialFiles(File materialDirectory, Runnable finishedCallback);
+    void saveAllMaterialFiles(@NotNull File materialDirectory, @Nullable Runnable finishedCallback);
 
-    void saveGLTF(File outputDirectory, ExportSettings settings);
+    void saveGLTF(@NotNull File outputDirectory, @NotNull ExportSettings settings, @NotNull ProgressMonitor progressMonitor);
 
     /**
      *
@@ -94,12 +99,5 @@ public interface IOHandler
      */
     void unload(Runnable onUnloadComplete);
 
-    void setProgressMonitor(ProgressMonitor progressMonitor);
-
-    DoubleUnaryOperator getLuminanceEncodingFunction();
-    void setTonemapping(double[] linearLuminanceValues, byte[] encodedLuminanceValues);
-    void clearTonemapping();
-    void requestLightIntensityCalibration();
-
-    void applyLightCalibration();
+    void setProgressMonitor(@NotNull ProgressMonitor progressMonitor);
 }

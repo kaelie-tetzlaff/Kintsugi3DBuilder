@@ -1,20 +1,24 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.rendering;
 
 import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.core.Framebuffer;
-import kintsugi3d.gl.core.FramebufferViewport;
 import kintsugi3d.gl.vecmath.Matrix4;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * Class for representing a portion of a camera's view, i.e. for rendering a perspective scene in subdivisions.
@@ -22,20 +26,20 @@ import kintsugi3d.gl.vecmath.Matrix4;
 public class CameraViewport
 {
     private final Matrix4 view;
-    private final Matrix4 fullProjection;
-    private final Matrix4 viewportCrop;
-    private final Matrix4 viewportProjection;
+    private final @NotNull Matrix4 fullProjection;
+    private final @NotNull Matrix4 viewportCrop;
+    private final @NotNull Matrix4 viewportProjection;
     private final int x;
     private final int y;
     private final int width;
     private final int height;
 
-    public CameraViewport(Matrix4 view, Matrix4 fullProjection, Matrix4 viewportCrop, int x, int y, int width, int height)
+    public CameraViewport(Matrix4 view, @NotNull Matrix4 fullProjection, @NotNull Matrix4 viewportCrop, int x, int y, int width, int height)
     {
         this.view = view;
         this.fullProjection = fullProjection;
         this.viewportCrop = viewportCrop;
-        this.viewportProjection = viewportCrop.times(fullProjection);
+        viewportProjection = viewportCrop.times(fullProjection);
         this.x = x;
         this.y = y;
         this.width = width;
@@ -47,12 +51,12 @@ public class CameraViewport
      * @param newView
      * @return
      */
-    public CameraViewport copyForView(Matrix4 newView)
+    public final @NotNull CameraViewport copyForView(Matrix4 newView)
     {
         return new CameraViewport(newView, fullProjection, viewportCrop, x, y, width, height);
     }
 
-    public Matrix4 getView()
+    public final Matrix4 getView()
     {
         return view;
     }
@@ -61,7 +65,7 @@ public class CameraViewport
      * The full projection matrix that would fill the entire window
      * @return
      */
-    public Matrix4 getFullProjection()
+    public final @NotNull Matrix4 getFullProjection()
     {
         return fullProjection;
     }
@@ -70,7 +74,7 @@ public class CameraViewport
      * The matrix which crops the full clip space into the viewport being rendered.
      * @return
      */
-    public Matrix4 getViewportCrop()
+    public final @NotNull Matrix4 getViewportCrop()
     {
         return viewportCrop;
     }
@@ -80,32 +84,32 @@ public class CameraViewport
      * Will be equal to viewportCrop * fullProjection.
      * @return
      */
-    public Matrix4 getViewportProjection()
+    public final @NotNull Matrix4 getViewportProjection()
     {
         return viewportProjection;
     }
 
-    public int getX()
+    public final int getX()
     {
         return x;
     }
 
-    public int getY()
+    public final int getY()
     {
         return y;
     }
 
-    public int getWidth()
+    public final int getWidth()
     {
         return width;
     }
 
-    public int getHeight()
+    public final int getHeight()
     {
         return height;
     }
 
-    public <ContextType extends Context<ContextType>> FramebufferViewport<ContextType> ofFramebuffer(Framebuffer<ContextType> framebuffer)
+    public final <ContextType extends Context<ContextType>> Framebuffer<ContextType> ofFramebuffer(@NotNull Framebuffer<ContextType> framebuffer)
     {
         return framebuffer.getViewport(x, y, width, height);
     }

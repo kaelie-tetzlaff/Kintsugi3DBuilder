@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.fit;
@@ -20,9 +24,9 @@ import kintsugi3d.builder.fit.normal.NormalOptimization;
 import kintsugi3d.builder.fit.roughness.RoughnessOptimization;
 import kintsugi3d.builder.fit.settings.ReadonlyBasisOptimizationSettings;
 import kintsugi3d.builder.fit.settings.ReadonlyNormalOptimizationSettings;
-import kintsugi3d.builder.resources.project.ReadonlyGraphicsResources;
-import kintsugi3d.builder.resources.project.ShaderProgramFactory;
-import kintsugi3d.builder.resources.project.texture.ReadonlyTextureResources;
+import kintsugi3d.builder.resources.project.texture.ReadonlyTextureSet;
+import kintsugi3d.gl.interactive.ShaderResources;
+import kintsugi3d.gl.interactive.ShaderProgramFactory;
 import kintsugi3d.builder.resources.project.texture.ReadonlyTextureResourcesBase;
 import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.gl.core.*;
@@ -34,6 +38,8 @@ import kintsugi3d.gl.util.ColorList;
 import kintsugi3d.optimization.ReadonlyErrorReport;
 import kintsugi3d.optimization.ShaderBasedErrorCalculator;
 import kintsugi3d.optimization.function.GeneralizedSmoothStepBasis;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -53,21 +59,21 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
 {
     private static final Logger LOG = LoggerFactory.getLogger(SpecularFitOptimizable.class);
 
-    private final ContextType context;
+    private final @NotNull ContextType context;
 
-    private final ReadonlyGraphicsResources<ContextType> resources;
-    private final TextureResolution textureResolution;
+    private final @NotNull ShaderResources<ContextType> resources;
+    private final @NotNull TextureResolution textureResolution;
 
-    private final FinalDiffuseOptimization<ContextType> diffuseOptimization;
-    private final NormalOptimization<ContextType> normalOptimization;
+    private final @NotNull FinalDiffuseOptimization<ContextType> diffuseOptimization;
+    private final @NotNull NormalOptimization<ContextType> normalOptimization;
 
-    private final ShaderBasedErrorCalculator<ContextType> errorCalculator;
+    private final @NotNull ShaderBasedErrorCalculator<ContextType> errorCalculator;
 
-    private final SpecularFitBase<ContextType> base;
+    private final @NotNull SpecularFitBase<ContextType> base;
 
     private SpecularFitOptimizable(
-        ReadonlyGraphicsResources<ContextType> resources, BasisResources<ContextType> basisResources,
-        SpecularFitResourcesWrapper<ContextType> programFactory, TextureResolution textureResolution,
+        @NotNull ShaderResources<ContextType> resources, @NotNull BasisResources<ContextType> basisResources,
+        @NotNull SpecularFitResourcesWrapper<ContextType> programFactory, @NotNull TextureResolution textureResolution,
         ReadonlyNormalOptimizationSettings normalOptimizationSettings, boolean includeConstantTerm)
         throws IOException
     {
@@ -76,11 +82,11 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
                 textureResolution.width, textureResolution.height, basisResources.getBasis()),
             textureResolution);
 
-        this.context = resources.getContext();
+        context = resources.getContext();
         this.resources = resources;
         this.textureResolution = textureResolution;
 
-        ReadonlyGraphicsResources<ContextType> wrappedResources = programFactory.wrap(resources);
+        ShaderResources<ContextType> wrappedResources = programFactory.wrap(resources);
 
         // Final diffuse estimation
         diffuseOptimization = new FinalDiffuseOptimization<>(wrappedResources, textureResolution, includeConstantTerm);
@@ -93,12 +99,24 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
 
         errorCalculator = ShaderBasedErrorCalculator.create(resources.getContext(),
             () -> createErrorCalcProgram(wrappedResources),
-            program -> createErrorCalcDrawable(this, resources, program),
+            program -> createErrorCalcDrawable(
+                // Copy textures other than error calc itself for use by error calculator.
+                () -> StandardTexture.convertEnumMapToObjectMap(buildTexturesMap()), program),
             textureResolution.width, textureResolution.height);
     }
 
+    private @NotNull Map<StandardTexture, Texture2D<ContextType>> buildTexturesMap()
+    {
+        Map<StandardTexture, Texture2D<ContextType>> errorCalcTextures = new EnumMap<>(base.getStandardTextures());
+        errorCalcTextures.putAll(Map.of(
+            StandardTexture.DIFFUSE_COLOR, diffuseOptimization.getDiffuseMap(),
+            StandardTexture.NORMAL_MAP, normalOptimization.getNormalMap()));
+        // Error calc intentionally excluded since we need to also pass this to the error calc drawable.
+        return errorCalcTextures;
+    }
+
     @Override
-    public ContextType getContext()
+    public @NotNull ContextType getContext()
     {
         return base.getContext();
     }
@@ -116,20 +134,11 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
     }
 
     @Override
-    public Map<StandardTexture, Texture2D<ContextType>> getStandardTextures()
+    public @NotNull Map<StandardTexture, Texture2D<ContextType>> getStandardTextures()
     {
         // Mutable copy of getSpecularTextures()
-        Map<StandardTexture, Texture2D<ContextType>> standardTextures = new EnumMap<>(base.getStandardTextures());
-
-        standardTextures.putAll(Map.of(
-            StandardTexture.DIFFUSE_COLOR, diffuseOptimization.getDiffuseMap(),
-            StandardTexture.NORMAL_MAP, normalOptimization.getNormalMap()));
-
-        if (errorCalculator != null)
-        {
-            standardTextures.put(StandardTexture.ERROR, errorCalculator.getFramebufferAsTexture());
-        }
-
+        Map<StandardTexture, Texture2D<ContextType>> standardTextures = buildTexturesMap();
+        standardTextures.put(StandardTexture.ERROR, errorCalculator.getFramebufferAsTexture());
         return Collections.unmodifiableMap(standardTextures);
     }
 
@@ -145,13 +154,13 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
         return base.getBasisWeightResources();
     }
 
-    public RoughnessOptimization<ContextType> getRoughnessOptimization()
+    public @NotNull RoughnessOptimization<ContextType> getRoughnessOptimization()
     {
         return base.getRoughnessOptimization();
     }
 
     @Override
-    public Map<TextureInfo, Texture2D<ContextType>> getTextures()
+    public @NotNull Map<TextureInfo, Texture2D<ContextType>> getTextures()
     {
         // Convert to enum-based keys to string-based keys
         Map<TextureInfo, Texture2D<ContextType>> standardTextures = StandardTexture.convertEnumMapToObjectMap(getStandardTextures());
@@ -165,7 +174,7 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
     /**
      * Final diffuse estimate
      */
-    public FinalDiffuseOptimization<ContextType> getDiffuseOptimization()
+    public @NotNull FinalDiffuseOptimization<ContextType> getDiffuseOptimization()
     {
         return diffuseOptimization;
     }
@@ -173,24 +182,49 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
     /**
      * Estimated surface normals
      */
-    public NormalOptimization<ContextType> getNormalOptimization()
+    public @NotNull NormalOptimization<ContextType> getNormalOptimization()
     {
         return normalOptimization;
     }
 
-
-    private Drawable<ContextType> getNormalDrawable(Program<ContextType> estimationProgram,
-                                                    ShaderProgramFactory<ContextType> programFactory)
+    /**
+     * Applies both basis resources and basis weight resources to the specified program if each is not null.
+     * @param program
+     */
+    public void validateAndUseAllBasisResources(@NotNull Program<ContextType> program)
     {
-        Drawable<ContextType> drawable = resources.createDrawable(estimationProgram);
+        ReadonlyBasisResources<ContextType> basisResources = getBasisResources();
+        if (basisResources != null)
+        {
+            basisResources.useWithShaderProgram(program);
+        }
+        else
+        {
+            LOG.warn("No basis resources found.");
+        }
+
+        BasisWeightResources<ContextType> basisWeightResources = getBasisWeightResources();
+        if (basisWeightResources != null)
+        {
+            basisWeightResources.useWithShaderProgram(program);
+        }
+        else
+        {
+            LOG.warn("No basis weight resources found.");
+        }
+    }
+
+    private DrawableResource<ContextType> getNormalDrawable(
+        @NotNull Program<ContextType> estimationProgram, @NotNull ShaderProgramFactory<ContextType> programFactory)
+    {
+        DrawableResource<ContextType> drawable = resources.createDrawable(estimationProgram);
         programFactory.setupShaderProgram(estimationProgram);
-        getBasisResources().useWithShaderProgram(estimationProgram);
-        getBasisWeightResources().useWithShaderProgram(estimationProgram);
+        validateAndUseAllBasisResources(estimationProgram);
         return drawable;
     }
 
     private static <ContextType extends Context<ContextType>>
-    ProgramObject<ContextType> createErrorCalcProgram(ShaderProgramFactory<ContextType> programFactory)
+    @Nullable ProgramObject<ContextType> createErrorCalcProgram(@NotNull ShaderProgramFactory<ContextType> programFactory)
     {
         try
         {
@@ -205,22 +239,21 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
         }
     }
 
-    private static <ContextType extends Context<ContextType>> Drawable<ContextType> createErrorCalcDrawable(
-        ReadonlyTextureResources<ContextType> specularFit, ReadonlyGraphicsResources<ContextType> resources,
-        Program<ContextType> errorCalcProgram)
+    private DrawableResource<ContextType> createErrorCalcDrawable(
+        @NotNull ReadonlyTextureSet<ContextType> specularFit, @NotNull Program<ContextType> errorCalcProgram)
     {
-        Drawable<ContextType> errorCalcDrawable = resources.createDrawable(errorCalcProgram);
-        specularFit.getBasisResources().useWithShaderProgram(errorCalcProgram);
-        specularFit.getBasisWeightResources().useWithShaderProgram(errorCalcProgram);
+        DrawableResource<ContextType> errorCalcDrawable = resources.createDrawable(errorCalcProgram);
+        validateAndUseAllBasisResources(errorCalcProgram);
+        
         errorCalcProgram.setTexture("tex_roughness", specularFit.getTexture(StandardTexture.ROUGHNESS));
         errorCalcProgram.setTexture("tex_normal", specularFit.getTexture(StandardTexture.NORMAL_MAP));
         errorCalcProgram.setUniform("sRGB", false);
         return errorCalcDrawable;
     }
 
-    public static <ContextType extends Context<ContextType>> SpecularFitOptimizable<ContextType> createNew(
-        ReadonlyGraphicsResources<ContextType> resources, SpecularFitResourcesWrapper<ContextType> programFactory,
-        MaterialBasis materialBasis, TextureResolution textureResolution,
+    public static <ContextType extends Context<ContextType>> @NotNull SpecularFitOptimizable<ContextType> createNew(
+        @NotNull ShaderResources<ContextType> resources, @NotNull SpecularFitResourcesWrapper<ContextType> programFactory,
+        @NotNull MaterialBasis materialBasis, @NotNull TextureResolution textureResolution,
         ReadonlyNormalOptimizationSettings normalOptimizationSettings, boolean includeConstantTerm)
         throws IOException
     {
@@ -229,12 +262,12 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
             programFactory, textureResolution, normalOptimizationSettings, includeConstantTerm);
     }
 
-    public TextureResolution getTextureResolution()
+    public @NotNull TextureResolution getTextureResolution()
     {
         return textureResolution;
     }
 
-    private void optimize(Runnable iteration, boolean multipleBasisMaterials, double convergenceTolerance, ProgressMonitor monitor)
+    private void optimize(@NotNull Runnable iteration, boolean multipleBasisMaterials, double convergenceTolerance, @NotNull ProgressMonitor monitor)
         throws UserCancellationException
     {
         //monitor.setMaxProgress(1.0 / convergenceTolerance);
@@ -260,8 +293,8 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
     }
 
     void optimizeFromExistingBasis(
-        SpecularDecomposition specularDecomposition, GraphicsStreamResource<ContextType> reflectanceStream,
-        double convergenceTolerance, ProgressMonitor monitor, File debugDirectory)
+        @NotNull SpecularDecomposition specularDecomposition, @NotNull GraphicsStreamResource<ContextType> reflectanceStream,
+        double convergenceTolerance, @NotNull ProgressMonitor monitor, @Nullable File debugDirectory)
         throws UserCancellationException
     {
         prepareForOptimization(reflectanceStream);
@@ -281,8 +314,9 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
     }
 
     void optimizeFromScratch(
-        ReadonlyBasisOptimizationSettings basisOptimizationSettings, SpecularDecompositionFromScratch specularDecomposition,
-        GraphicsStreamResource<ContextType> reflectanceStream, double convergenceTolerance, ProgressMonitor monitor, File debugDirectory)
+        @NotNull ReadonlyBasisOptimizationSettings basisOptimizationSettings, @NotNull SpecularDecompositionFromScratch specularDecomposition,
+        @NotNull GraphicsStreamResource<ContextType> reflectanceStream, double convergenceTolerance, @NotNull ProgressMonitor monitor,
+        @Nullable File debugDirectory)
         throws UserCancellationException
     {
         prepareForOptimization(reflectanceStream);
@@ -305,15 +339,23 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
 
                 if (debugDirectory != null)
                 {
-                    // Save basis image visualization for reference and debugging
-                    try (BasisImageCreator<ContextType> basisImageCreator =
-                             new BasisImageCreator<>(context, 2 * basisOptimizationSettings.getBasisResolution() + 1))
+                    ReadonlyBasisResources<ContextType> basisResources = getBasisResources();
+                    if (basisResources != null)
                     {
-                        basisImageCreator.createImages(getBasisResources(), debugDirectory);
+                        // Save basis image visualization for reference and debugging
+                        try (BasisImageCreator<ContextType> basisImageCreator =
+                                 new BasisImageCreator<>(context, 2 * basisOptimizationSettings.getBasisResolution() + 1))
+                        {
+                            basisImageCreator.createImages(basisResources, debugDirectory);
+                        }
+                        catch (IOException e)
+                        {
+                            LOG.error("Error occurred while creating basis images:", e);
+                        }
                     }
-                    catch (IOException e)
+                    else
                     {
-                        LOG.error("Error occurred while creating basis images:", e);
+                        LOG.warn("No basis data found for which to create images.");
                     }
 
                     // write out diffuse texture for debugging
@@ -326,8 +368,8 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
             basisOptimizationSettings.getMaterialCount() > 1, convergenceTolerance, monitor);
     }
 
-    private void weightAndNormalIteration(SpecularDecomposition specularDecomposition, GraphicsStream<ColorList[]> reflectanceStream,
-                                          SpecularWeightOptimization weightOptimization, double convergenceTolerance, File debugDirectory)
+    private void weightAndNormalIteration(@NotNull SpecularDecomposition specularDecomposition, @NotNull GraphicsStream<ColorList[]> reflectanceStream,
+                                          @NotNull SpecularWeightOptimization weightOptimization, double convergenceTolerance, @Nullable File debugDirectory)
     {
         if (specularDecomposition.getMaterialBasis().getEnabledMaterialCount() > 1)
         {
@@ -337,7 +379,11 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
         // Prepare for error calculation and then normal optimization on the GPU.
         // Weight maps will have changed.
         // TODO: do we need to do this when basis count == 1?  Not sure where they're initialized otherwise.
-        base.getBasisWeightResources().updateFromSolution(specularDecomposition);
+        BasisWeightResources<ContextType> basisWeightResources = base.getBasisWeightResources();
+        if (basisWeightResources != null)
+        {
+            basisWeightResources.updateFromSolution(specularDecomposition);
+        }
 
         // Use the current front normal buffer for calculating error.
         errorCalculator.getProgram().setTexture("tex_normal", getTexture(StandardTexture.NORMAL_MAP));
@@ -362,7 +408,7 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
         }
     }
 
-    private void prepareForOptimization(GraphicsStreamResource<ContextType> reflectanceStream)
+    private void prepareForOptimization(@NotNull GraphicsStreamResource<ContextType> reflectanceStream)
     {
         // Setup reflectance extraction program
         resources.setupShaderProgram(reflectanceStream.getProgram());
@@ -390,8 +436,8 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
      * @param monitor
      */
     private void basisOptimizationIteration(
-        ReadonlyBasisOptimizationSettings basisOptimizationSettings, SpecularDecompositionFromScratch specularDecomposition,
-        GraphicsStream<ColorList[]> reflectanceStreamParallel, ProgressMonitor monitor)
+        @NotNull ReadonlyBasisOptimizationSettings basisOptimizationSettings, @NotNull SpecularDecompositionFromScratch specularDecomposition,
+        @NotNull GraphicsStream<ColorList[]> reflectanceStreamParallel, @NotNull ProgressMonitor monitor)
     {
         BRDFReconstruction brdfReconstruction = new BRDFReconstruction(
             basisOptimizationSettings,
@@ -417,7 +463,11 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
 
         // Prepare for error calculation on the GPU.
         // Basis functions will have changed.
-        getBasisResources().refreshGraphicsResources();
+        ReadonlyBasisResources<ContextType> basisResources = getBasisResources();
+        if (basisResources != null)
+        {
+            basisResources.refreshGraphicsResources();
+        }
 
         LOG.debug("Calculating error...");
         errorCalculator.update();
@@ -425,8 +475,8 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
     }
 
     private void weightOptimizationIteration(
-        SpecularDecomposition specularDecomposition, GraphicsStream<ColorList[]> reflectanceStream,
-        SpecularWeightOptimization weightOptimization, File debugDirectory)
+        @NotNull SpecularDecomposition specularDecomposition, @NotNull GraphicsStream<ColorList[]> reflectanceStream,
+        @NotNull SpecularWeightOptimization weightOptimization, @Nullable File debugDirectory)
     {
         int weightBlockSize = weightOptimization.getWeightBlockSize();
 
@@ -458,7 +508,7 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
         }
     }
 
-    private void normalOptimizationIteration(double convergenceTolerance, File debugDirectory)
+    private void normalOptimizationIteration(double convergenceTolerance, @Nullable File debugDirectory)
     {
         LOG.info("Optimizing normals...");
 
@@ -485,7 +535,7 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
         }
     }
 
-    private static void logError(ReadonlyErrorReport report)
+    private static void logError(@NotNull ReadonlyErrorReport report)
     {
         LOG.debug("Error: {} (Previous error: {})", report.getError(), report.getPreviousError());
     }

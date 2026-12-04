@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.fx.controllers.sidebar;
@@ -27,6 +31,9 @@ import javafx.scene.layout.VBox;
 import javafx.scene.text.TextAlignment;
 import kintsugi3d.fx.internal.ObservableCardsModel;
 import kintsugi3d.fx.internal.ObservableTabsModel;
+import org.jetbrains.annotations.NotNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.util.*;
@@ -34,6 +41,8 @@ import java.util.Map.Entry;
 
 public class SideBarController
 {
+    private static final Logger LOG = LoggerFactory.getLogger(SideBarController.class);
+
     private static final int DEFAULT_WIDTH = 400;
     private static final int MINIMIZED_WIDTH = 23;
 
@@ -62,12 +71,12 @@ public class SideBarController
     private boolean minimized = false;
     private boolean resizingSidebar = false;
 
-    public Node getRootNode()
+    public final Node getRootNode()
     {
         return mainBox;
     }
 
-    public void init(ObservableTabsModel tabModels)
+    public final void init(@SuppressWarnings("ParameterHidesMemberVariable") @NotNull ObservableTabsModel tabModels)
     {
         this.tabModels = tabModels;
 
@@ -136,7 +145,7 @@ public class SideBarController
 
         if (Objects.equals(tabToggleGroup.getSelectedToggle(), button))
         {
-            if (this.tabModels.getAllTabs().isEmpty())
+            if (tabModels.getAllTabs().isEmpty())
             {
                 // Deselect if no tabs remain.
                 tabToggleGroup.selectToggle(null);
@@ -149,23 +158,31 @@ public class SideBarController
         }
     }
 
-    private void addTab(ObservableCardsModel<?> model)
+    private void addTab(@NotNull ObservableCardsModel<?> model)
     {
         RadioButton newButton = createButton(model.getLabel());
-        VBox newTab = createTab(model);
 
-        buttonBox.getChildren().add(newButton);
-        mainBox.getChildren().add(newTab);
+        try
+        {
+            VBox newTab = createTab(model);
 
-        buttonMap.put(model.getLabel(), newButton);
-        inverseButtonMap.put(newButton, model);
-        tabMap.put(model.getLabel(), newTab);
+            buttonBox.getChildren().add(newButton);
+            mainBox.getChildren().add(newTab);
 
-        newTab.visibleProperty().bind(newButton.selectedProperty());
-        newTab.managedProperty().bind(newButton.selectedProperty());
+            buttonMap.put(model.getLabel(), newButton);
+            inverseButtonMap.put(newButton, model);
+            tabMap.put(model.getLabel(), newTab);
+
+            newTab.visibleProperty().bind(newButton.selectedProperty());
+            newTab.managedProperty().bind(newButton.selectedProperty());
+        }
+        catch (IOException e)
+        {
+            LOG.error("Error loading FXML for tab.", e);
+        }
     }
 
-    private RadioButton createButton(String name)
+    private @NotNull RadioButton createButton(String name)
     {
         RadioButton button = new RadioButton(name);
 
@@ -180,7 +197,7 @@ public class SideBarController
         button.setMnemonicParsing(false);
         button.setSelected(false);
         button.setStyle("-fx-alignment: center;");
-        button.getStyleClass().add("stripped-radio-button");
+        button.getStyleClass().add("tab-stripped-radio-button");
         button.setTextAlignment(TextAlignment.CENTER);
 
         // Add to ToggleGroup
@@ -194,28 +211,20 @@ public class SideBarController
         return button;
     }
 
-    private VBox createTab(ObservableCardsModel<?> model)
+    private VBox createTab(@NotNull ObservableCardsModel<?> model) throws IOException
     {
-        VBox newTab = null;
         FXMLLoader loader = new FXMLLoader();
-        try
-        {
-            loader.setLocation(getClass().getResource("/fxml/main/leftpanel/CardTab.fxml"));
-            newTab = loader.load();
-            CardTabController newTabController = loader.getController();
+        loader.setLocation(getClass().getResource("/fxml/main/leftpanel/CardTab.fxml"));
+        VBox newTab = loader.load();
+        CardTabController newTabController = loader.getController();
 
-            tabControllers.add(newTabController);
+        tabControllers.add(newTabController);
 
-            newTabController.init(model);
-        }
-        catch (IOException e)
-        {
-            // throw new RuntimeException(e);
-        }
+        newTabController.init(model);
         return newTab;
     }
 
-    public void setVisibility(boolean visible)
+    public final void setVisibility(boolean visible)
     {
         mainBox.setVisible(visible);
         mainBox.setManaged(visible);
@@ -230,7 +239,7 @@ public class SideBarController
      * minimize button has a "+" it will set the mainBox size to 400 and will call
      * maximize
      */
-    public void toggleSideBar()
+    public final void toggleSideBar()
     {
         if (minimized)
         {
@@ -249,7 +258,7 @@ public class SideBarController
      * If it is, cursor is set to resize cursor. Otherwise, default cursor.
      * @param event
      */
-    public void mouseMoved(MouseEvent event)
+    public final void mouseMoved(@NotNull MouseEvent event)
     {
         if (event.getX() > (mainBox.getWidth() - RESIZE_WIDTH))
         {
@@ -267,7 +276,7 @@ public class SideBarController
      * @param event
      */
     @FXML
-    public void mousePressed(MouseEvent event)
+    public final void mousePressed(MouseEvent event)
     {
         if (Objects.equals(mainBox.getCursor(), Cursor.E_RESIZE))
         {
@@ -285,7 +294,7 @@ public class SideBarController
      * @param event
      */
     @FXML
-    public void mouseDragged(MouseEvent event)
+    public final void mouseDragged(@NotNull MouseEvent event)
     {
         double newWidth = event.getX();
 
@@ -340,7 +349,7 @@ public class SideBarController
      * @param event
      */
     @FXML
-    public void mouseReleased(MouseEvent event)
+    public final void mouseReleased(MouseEvent event)
     {
         resizingSidebar = false;
 
@@ -451,9 +460,9 @@ public class SideBarController
         }
     }
 
-    public void refreshTabs()
+    public final void refreshTabs()
     {
         tabControllers.forEach(CardTabController::reloadCardList);
     }
-    public double getTabWidth() {return mainBox.getWidth();}
+    public final double getTabWidth() {return mainBox.getWidth();}
 }

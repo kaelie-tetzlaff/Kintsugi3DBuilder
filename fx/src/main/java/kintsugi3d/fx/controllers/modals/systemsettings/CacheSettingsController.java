@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.fx.controllers.modals.systemsettings;
@@ -17,7 +21,6 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.control.Alert.AlertType;
-import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
@@ -30,6 +33,8 @@ import kintsugi3d.fx.internal.ObservableCacheModel;
 import kintsugi3d.fx.internal.ObservableGeneralSettingsModel;
 import kintsugi3d.fx.util.SafeFloatStringConverter;
 import kintsugi3d.fx.util.SafeNumberStringConverter;
+import kintsugi3d.fx.util.StaticUtilities;
+import org.jetbrains.annotations.NotNull;
 
 import java.awt.*;
 import java.io.File;
@@ -46,12 +51,11 @@ public class CacheSettingsController implements SystemSettingsControllerBase
     @FXML private Label previewImageCacheLabel;
     @FXML private Label specularFitCacheLabel;
     @FXML private Label cacheSizeLabel;
-    @FXML private Button cleanCacheButton;
 
     private ObservableCacheModel cacheModel;
 
     @Override
-    public void initializePage(Window parentWindow, JavaFXState state)
+    public final void initializePage(Window parentWindow, @NotNull JavaFXState state)
     {
         previewImageCacheLabel.setText(ApplicationFolders.getPreviewImagesRootDirectory().toString());
         specularFitCacheLabel.setText(ApplicationFolders.getFitCacheRootDirectory().toString());
@@ -71,12 +75,13 @@ public class CacheSettingsController implements SystemSettingsControllerBase
             .otherwise(new ReadOnlyStringWrapper("Cache Size: (calculating...)")));
 
         // Request a refresh of the cache size without an explicit callback.
-        cacheModel.requestCacheSizeRefresh();
+        // Don't force a new refresh since we don't want to essentially spam an endless queue of refresh requests.
+        cacheModel.requestCacheSizeRefresh(false);
 
         bind(state.getSettingsModel());
     }
 
-    public void bind(ObservableGeneralSettingsModel injectedSettingsModel)
+    private void bind(@NotNull ObservableGeneralSettingsModel injectedSettingsModel)
     {
         sizeCheck.selectedProperty().bindBidirectional(injectedSettingsModel.getBooleanProperty("sizePromptEnabled"));
         recentCheck.selectedProperty().bindBidirectional(injectedSettingsModel.getBooleanProperty("recentPromptEnabled"));
@@ -84,13 +89,18 @@ public class CacheSettingsController implements SystemSettingsControllerBase
 
         numGB.textProperty().bindBidirectional(injectedSettingsModel.getNumericProperty("cacheSizeLimit"),
             new SafeFloatStringConverter(32.0f));
+        StaticUtilities.makeClampedNumeric(0.0, Double.POSITIVE_INFINITY, numGB);
+
         numRecent.textProperty().bindBidirectional(injectedSettingsModel.getNumericProperty("recentProjectLimit"),
             new SafeNumberStringConverter(5));
+        StaticUtilities.makeClampedInteger(0, Integer.MAX_VALUE, numRecent);
+
         numDays.textProperty().bindBidirectional(injectedSettingsModel.getNumericProperty("fileAgeLimit"),
             new SafeNumberStringConverter(30));
+        StaticUtilities.makeClampedInteger(0, Integer.MAX_VALUE, numDays);
     }
 
-    @FXML private void openDirectory(MouseEvent e)
+    @FXML private void openDirectory(@NotNull MouseEvent e)
     {
         if (!(e.getSource() instanceof Label))
         {

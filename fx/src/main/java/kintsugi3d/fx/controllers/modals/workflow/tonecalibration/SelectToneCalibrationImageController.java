@@ -1,22 +1,24 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.fx.controllers.modals.workflow.tonecalibration;
 
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
-import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
-import javafx.scene.control.Alert.AlertType;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.stage.FileChooser;
@@ -25,6 +27,8 @@ import kintsugi3d.builder.core.viewset.View;
 import kintsugi3d.builder.core.viewset.ViewSet;
 import kintsugi3d.fx.controllers.paged.NonDataPageControllerBase;
 import kintsugi3d.fx.internal.ObservableProjectModel;
+import kintsugi3d.fx.util.StaticUtilities;
+import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -44,7 +48,7 @@ public class SelectToneCalibrationImageController extends NonDataPageControllerB
     @FXML private ToggleButton selectImageFileButton;
     @FXML private Label selectImageFileLabel;
 
-    private final FileChooser imageFileChooser;
+    private final @NotNull FileChooser imageFileChooser;
     private final ObjectProperty<File> selectedImageFile = new SimpleObjectProperty<>(null);
 
     private final ToggleGroup buttonGroup = new ToggleGroup();
@@ -56,13 +60,13 @@ public class SelectToneCalibrationImageController extends NonDataPageControllerB
     }
 
     @Override
-    public Region getRootNode()
+    public final Region getRootNode()
     {
         return rootPane;
     }
 
     @Override
-    public void initPage()
+    public final void initPage()
     {
         buttonGroup.getToggles().add(primaryViewImageButton);
         buttonGroup.getToggles().add(previousImageButton);
@@ -70,28 +74,34 @@ public class SelectToneCalibrationImageController extends NonDataPageControllerB
 
         buttonGroup.selectToggle(primaryViewImageButton);
 
-        selectImageFileButton.setOnAction(this::selectImageFileAction);
-        previousImageButton.setOnAction(e ->
+        buttonGroup.selectedToggleProperty().addListener((observable, oldValue, newValue) ->
         {
-            if (hasPreviousColorCheckerImage())
+            if (Objects.equals(newValue, selectImageFileButton))
             {
-                selectedImageFile.set(getState().getProjectModel().getColorCheckerFile());
-                refreshImageLabel();
+                selectImageFileAction();
             }
-            else
+            else if (Objects.equals(newValue, previousImageButton))
             {
-                selectedImageFile.set(null);
+                if (hasPreviousColorCheckerImage())
+                {
+                    selectedImageFile.set(getState().getProjectModel().getColorCheckerFile());
+                    refreshImageLabel();
+                }
+                else
+                {
+                    selectedImageFile.set(null);
+                }
             }
         });
 
         selectImageFileLabel.visibleProperty().bind(selectImageFileButton.selectedProperty()
             .or(previousImageButton.selectedProperty().and(selectedImageFile.isNotNull())));
 
-        this.getCanAdvanceObservable().bind(buttonGroup.selectedToggleProperty().isNotNull());
+        getCanAdvanceObservable().bind(buttonGroup.selectedToggleProperty().isNotNull());
     }
 
     @Override
-    public void refresh()
+    public final void refresh()
     {
         if (hasPreviousColorCheckerImage())
         {
@@ -118,21 +128,29 @@ public class SelectToneCalibrationImageController extends NonDataPageControllerB
     }
 
     @Override
-    public boolean advance()
+    public final boolean tryAdvance()
     {
-        ViewSet viewSet = Global.io().validateRenderable().getLoadedViewSet();
+        ViewSet viewSet = Global.io().getLoadedViewSet();
 
         File imageFile = null;
         if (Objects.equals(buttonGroup.getSelectedToggle(), primaryViewImageButton))
         {
             View primaryView = viewSet.getPrimaryView();
-            try
+            if (primaryView != null)
             {
-                imageFile = primaryView.findFullResImageFile();
+                try
+                {
+                    imageFile = primaryView.findFullResImageFile();
+                }
+                catch (FileNotFoundException e)
+                {
+                    error("File not found", String.format("Could not find file: %s", primaryView.getFullResImageFile()));
+                    return false;
+                }
             }
-            catch (FileNotFoundException e)
+            else
             {
-                error("File not found", String.format("Could not find file: %s", primaryView.getFullResImageFile()));
+                error("No primary view selected", "No primary view selected.");
                 return false;
             }
         }
@@ -145,9 +163,9 @@ public class SelectToneCalibrationImageController extends NonDataPageControllerB
         {
             if (viewSet.hasCustomLuminanceEncoding())
             {
-                Alert alert = new Alert(AlertType.CONFIRMATION, "This will clear any previous tone calibration values!");
+                Dialog<ButtonType> alert = StaticUtilities.createConfirmDialog("This will clear any previous tone calibration values!");
                 alert.setHeaderText("Change tone calibration image?");
-                Optional<ButtonType> confirmResult = alert.showAndWait();
+                Optional<@NotNull ButtonType> confirmResult = alert.showAndWait();
                 if (confirmResult.isEmpty() || !Objects.equals(confirmResult.get(), ButtonType.OK))
                 {
                     return false;
@@ -183,7 +201,7 @@ public class SelectToneCalibrationImageController extends NonDataPageControllerB
         return true;
     }
 
-    private void selectImageFileAction(ActionEvent event)
+    private void selectImageFileAction()
     {
         // Don't show file chooser when deselecting
         if (!selectImageFileButton.isSelected())
@@ -199,7 +217,7 @@ public class SelectToneCalibrationImageController extends NonDataPageControllerB
         }
         else
         {
-            ViewSet viewSet = Global.io().validateRenderable().getLoadedViewSet();
+            ViewSet viewSet = Global.io().getLoadedViewSet();
             imageFileChooser.setInitialDirectory(viewSet.getFullResImageDirectory());
         }
         File temp = imageFileChooser.showOpenDialog(rootPane.getScene().getWindow());

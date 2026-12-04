@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.io.metashape;
@@ -15,6 +19,8 @@ import javafx.scene.image.Image;
 import kintsugi3d.builder.resources.project.MissingImagesException;
 import kintsugi3d.builder.util.UnzipHelper;
 import kintsugi3d.util.ImageFinder;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.w3c.dom.Document;
@@ -27,6 +33,8 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.text.MessageFormat;
 import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 
 public final class MetashapeChunk
@@ -34,26 +42,29 @@ public final class MetashapeChunk
     private static final Logger LOG = LoggerFactory.getLogger(MetashapeChunk.class);
 
     private final MetashapeDocument metashapeDocument;
-    private final String label;
+    private final @Nullable String label;
     private int id;//TODO: is this optional?
 
     private Document chunkXML;
-    private Document frameXML;
+    private @Nullable Document frameXML;
 
-    private List<MetashapeModel> models = new ArrayList<>(8);
-    private Optional<Integer> defaultModelID;
-    private MetashapeModel currModel;
+    private @NotNull List<MetashapeModel> models = new ArrayList<>(8);
+    private @Nullable Integer defaultModelID;
+    private MetashapeModel currentModel;
     private File thumbnailsDir;
-    private File masksDir = null;
-    private File masksDirOverride = null;
 
-    public static MetashapeChunk parseFromElement(MetashapeDocument document, Element chunkElement) throws IOException
+    private @Nullable File masksDir;
+    private @Nullable File masksDirOverride;
+
+    private boolean masksEnabled;
+
+    public static @NotNull MetashapeChunk parseFromElement(@NotNull MetashapeDocument document, @NotNull Element chunkElement) throws IOException
     {
-        Optional<Integer> chunkID = Optional.empty();
+        Integer chunkID = null;
         String tempChunkID = chunkElement.getAttribute("id");
         if (!tempChunkID.isBlank())
         {
-            chunkID = Optional.of(Integer.parseInt(tempChunkID));
+            chunkID = Integer.parseInt(tempChunkID);
         }
 
         String chunkZipPath = chunkElement.getAttribute("path"); //gives xx/chunk.zip where xx is a number
@@ -65,11 +76,15 @@ public final class MetashapeChunk
         Document fullChunkDocument = UnzipHelper.unzipToDocument(new File(chunkZipPath));
 
         //get default model id if the chunk has one
-        Optional<Integer> defaultModelID = Optional.empty();
+        Integer defaultModelID = null;
+
+        // TODO Figure out why NullPointException would be thrown, change to explicit null check,
+        //  and remove inspection suppression.
+        //noinspection ProhibitedExceptionCaught
         try
         {
             Element modelsElem = (Element) fullChunkDocument.getElementsByTagName("models").item(0);
-            defaultModelID = Optional.of(Integer.parseInt(modelsElem.getAttribute("active_id")));
+            defaultModelID = Integer.parseInt(modelsElem.getAttribute("active_id"));
         }
         catch (NumberFormatException | NullPointerException e)
         {
@@ -79,10 +94,10 @@ public final class MetashapeChunk
         //only one chunk in this inner chunk document, so no need for a for loop
         Element fullChunkElement = (Element) fullChunkDocument.getElementsByTagName("chunk").item(0);
 
-        Optional<String> chunkName = Optional.of(fullChunkElement.getAttribute("label"));
-        if (chunkName.get().isBlank())
+        String chunkName = fullChunkElement.getAttribute("label");
+        if (chunkName.isBlank())
         {
-            chunkName = Optional.empty();
+            chunkName = null;
         }
 
         //unzip frame.zip, use frame 0 by default
@@ -105,7 +120,7 @@ public final class MetashapeChunk
             LOG.error("An error occurred loading frame.xml for Metashape chunk:", e);
         }
 
-        MetashapeChunk returned = new MetashapeChunk(chunkName.orElse(null), document)
+        MetashapeChunk returned = new MetashapeChunk(chunkName, document)
             .setChunkXml(fullChunkDocument)
             .setFrameXml(frameXML)
             .setChunkID(chunkID)
@@ -151,7 +166,7 @@ public final class MetashapeChunk
                 if (modelElem != null)
                 {
                     MetashapeModel model = MetashapeModel.parseFromElement(returned, modelElem);
-                    returned.currModel = model;
+                    returned.currentModel = model;
                     models.add(model);
                 }
             }
@@ -162,9 +177,9 @@ public final class MetashapeChunk
         {
             Element elem = (Element) modelList.item(i);
             MetashapeModel model = MetashapeModel.parseFromElement(returned, elem);
-            if (model.getId().isPresent() && model.getId().equals(defaultModelID))
+            if (model.getId() != null && model.getId().equals(defaultModelID))
             {
-                returned.currModel = model;
+                returned.currentModel = model;
                 defaultIdNotFound = false;
             }
             models.add(model);
@@ -172,7 +187,7 @@ public final class MetashapeChunk
 
         if (defaultIdNotFound && !models.isEmpty())
         {
-            returned.currModel = models.get(0);
+            returned.currentModel = models.get(0);
         }
 
         returned.models = models;
@@ -180,115 +195,95 @@ public final class MetashapeChunk
         return returned;
     }
 
-    private void setMasksDir(File masksDir)
-    {
-        this.masksDir = masksDir;
-    }
-
     public boolean hasModels()
     {
         return !models.isEmpty();
     }
 
-    private void setThumbnailsDir(File thumbnailsDir)
-    {
-        this.thumbnailsDir = thumbnailsDir;
-    }
-
     public void selectModel(MetashapeModel model)
     {
-        currModel = model;
+        currentModel = model;
     }
 
-    private MetashapeChunk setChunkID(Optional<Integer> chunkID)
+    private @NotNull MetashapeChunk setChunkID(@Nullable Integer chunkID)
     {
-        this.id = chunkID.orElse(-1);
+        id = Objects.requireNonNullElse(chunkID, -1);
         return this;
     }
 
-    private MetashapeChunk setDefaultModelID(Optional<Integer> defaultModelID)
+    private @NotNull MetashapeChunk setDefaultModelID(@Nullable Integer defaultModelID)
     {
         this.defaultModelID = defaultModelID;
         return this;
     }
 
-    private MetashapeChunk setFrameXml(Document frameXML)
+    private @NotNull MetashapeChunk setFrameXml(@Nullable Document frameXML)
     {
         this.frameXML = frameXML;
         return this;
     }
 
-    private MetashapeChunk setChunkXml(Document doc)
+    private @NotNull MetashapeChunk setChunkXml(Document doc)
     {
-        this.chunkXML = doc;
+        chunkXML = doc;
         return this;
     }
 
-    private void setModels(List<MetashapeModel> models)
+    public @NotNull Document getFrameXML()
     {
-        this.models = models;
+        return Objects.requireNonNull(frameXML, "No frame XML has been specified.");
     }
 
-    public Document getFrameXML()
+    public @NotNull String getChunkDirectoryPath()
     {
-        return frameXML;
-    }
-
-    public String getChunkDirectoryPath()
-    {
-        String psxFilePath = this.metashapeDocument.getPsxFilePath();
+        String psxFilePath = metashapeDocument.getPsxFilePath();
         String psxPathBase = psxFilePath.substring(0, psxFilePath.length() - 4); //remove ".psx" from path
         return new File(new File(psxPathBase + ".files"), Integer.toString(id)).getPath();
     }
 
-    public String getFrameDirectoryPath()
+    public @NotNull String getFrameDirectoryPath()
     {
         return new File(new File(getChunkDirectoryPath()), "0").getPath();
     }
 
-    public String getFramePath()
+    public @NotNull String getFramePath()
     {
         return new File(new File(getFrameDirectoryPath()), "frame.zip").getPath();
     }
 
 
-    private MetashapeChunk(String label, MetashapeDocument parentDocument)
+    private MetashapeChunk(@Nullable String label, MetashapeDocument parentDocument)
     {
         this.label = label;
-        this.metashapeDocument = parentDocument;
+        metashapeDocument = parentDocument;
     }
 
-    public Integer getID()
+    public @NotNull Integer getID()
     {
         return id;
     }
 
     public MetashapeModel getSelectedModel()
     {
-        return currModel;
+        return currentModel;
     }
 
-    public Map<Integer, Image> loadThumbnailImageList()
+    public @NotNull Map<Integer, Image> loadThumbnailImageList()
     {
         return UnzipHelper.unzipImagesToMap(thumbnailsDir);
     }
 
-    public List<Element> findChunkXmlCameras()
+    private @NotNull List<Element> findChunkXmlCameras()
     {
-        NodeList cams = this.chunkXML.getElementsByTagName("camera");
-        List<Element> cameras = new ArrayList<>(cams.getLength());
-        for (int i = 0; i < cams.getLength(); ++i)
-        {
-            Node camera = cams.item(i);
-            if (camera.getNodeType() == Node.ELEMENT_NODE)
-            {
-                cameras.add((Element) camera);
-            }
-        }
-        return cameras;
+        NodeList cams = chunkXML.getElementsByTagName("camera");
+        return IntStream.range(0, cams.getLength())
+            .mapToObj(cams::item)
+            .filter(camera -> camera.getNodeType() == Node.ELEMENT_NODE)
+            .map(camera -> (Element) camera)
+            .collect(Collectors.toList());
     }
 
-    public List<Element> findEnabledCameras()
+    public @NotNull List<Element> findEnabledCameras()
     {
         Collection<Element> cams = findChunkXmlCameras();
         List<Element> enabledCams = new ArrayList<>(cams.size());
@@ -307,10 +302,10 @@ public final class MetashapeChunk
         return enabledCams;
     }
 
-    public Map<Integer, String> buildCameraPathsMap(boolean useRelativePaths, Collection<File> disabledImageFiles)
+    public @NotNull Map<Integer, String> buildCameraPathsMap(boolean useRelativePaths, @NotNull Collection<File> disabledImageFiles)
         throws FileNotFoundException, MissingImagesException
     {
-        File rootDirectory = new File(getParentDocument().getPsxFilePath()).getParentFile();
+        File rootDirectory = new File(metashapeDocument.getPsxFilePath()).getParentFile();
         if (!rootDirectory.exists())
         {
             throw new FileNotFoundException(MessageFormat.format("Root directory does not exist: {0}", rootDirectory));
@@ -329,12 +324,12 @@ public final class MetashapeChunk
             .getElementsByTagName("camera");
 
         List<File> missingFiles = new ArrayList<>(8);
-        File fullResOverride = this.getSelectedModel().getLoadPreferences().getFullResOverride();
-        File fullResSearchDirectory = fullResOverride == null ?
-            //full res image paths in frame.xml are relative to the frame document itself
-            new File(getFramePath()).getParentFile() :
-            fullResOverride;
 
+        // full res image paths in frame.xml are relative to the frame document itself
+        File defaultFullResSearchDirectory = new File(getFramePath()).getParentFile();
+
+        // Override is used in place of defaultFullResSearchDirectory, if present.
+        File fullResOverride = currentModel.getLoadPreferences().getFullResOverride();
 
         File exceptionFolder = null;
 
@@ -358,8 +353,8 @@ public final class MetashapeChunk
             if (fullResOverride != null)
             {
                 String pathAttributeName = new File(pathAttribute).getName();
-                imageFile = new File(fullResSearchDirectory, pathAttributeName);
-                File foundImageFile = ImageFinder.getInstance().tryFindImageFile(imageFile);
+                imageFile = new File(fullResOverride, pathAttributeName);
+                File foundImageFile = ImageFinder.tryFindImageFile(imageFile);
                 if (foundImageFile != null)
                 {
                     path = foundImageFile.getName();
@@ -367,8 +362,8 @@ public final class MetashapeChunk
             }
             else
             {
-                imageFile = new File(fullResSearchDirectory, pathAttribute);
-                File foundImageFile = ImageFinder.getInstance().tryFindImageFile(imageFile);
+                imageFile = new File(defaultFullResSearchDirectory, pathAttribute);
+                File foundImageFile = ImageFinder.tryFindImageFile(imageFile);
                 if (foundImageFile != null)
                 {
                     path = rootDirectory.toPath().toAbsolutePath().relativize(foundImageFile.toPath().toAbsolutePath()).toString();
@@ -402,48 +397,75 @@ public final class MetashapeChunk
 
     public String getCurrentModelPath()
     {
-        return currModel.getPath();
+        return currentModel.getPath();
     }
 
-    public List<MetashapeModel> getModels()
+    public @NotNull List<MetashapeModel> getModels()
     {
         return Collections.unmodifiableList(models);
     }
 
-    public String getLabel()
+    public @Nullable String getLabel()
     {
-        return this.label;
+        return label;
     }
 
-    public Optional<Integer> getDefaultModelID()
+    /**
+     * May be null.
+     * @return
+     */
+    public @Nullable Integer getDefaultModelID()
     {
         return defaultModelID;
     }
 
-    public int getCurrModelID()
+    public int getCurrentModelID()
     {
-        return currModel.getId().orElse(-1);
+        return Objects.requireNonNullElse(currentModel.getId(), -1);
     }
 
-    public File getPsxFile()
+    public @NotNull File getPsxFile()
     {
         return metashapeDocument.getPsxFile();
     }
 
     public MetashapeDocument getParentDocument()
     {
-        return this.metashapeDocument;
+        return metashapeDocument;
     }
 
-    public File getMasksDirectory()
+    public boolean hasImportedMasks()
     {
-        return this.masksDirOverride == null ? this.masksDir : this.masksDirOverride;
+        return masksDir != null;
     }
 
-    public void setMasksDirectoryOverride(File dir)
+    public @Nullable File getMasksDirectory()
     {
-        this.masksDirOverride = dir;
+        if (masksEnabled)
+        {
+            return masksDirOverride == null ? masksDir : masksDirOverride;
+        }
+        else
+        {
+            return null;
+        }
     }
+
+    public void setMasksDirectoryOverride(@Nullable File dir)
+    {
+        masksDirOverride = dir;
+    }
+
+    public boolean areMasksEnabled()
+    {
+        return masksEnabled;
+    }
+
+    public void setMasksEnabled(boolean masksEnabled)
+    {
+        this.masksEnabled = masksEnabled;
+    }
+
 
     @Override
     public boolean equals(Object obj)
@@ -459,8 +481,8 @@ public final class MetashapeChunk
         //psx path is the same
         //selected models are equal
 
-        return this.label.equals(other.label) &&
-            this.metashapeDocument.getPsxFilePath().equals(other.metashapeDocument.getPsxFilePath());
+        return Objects.equals(label, other.label) &&
+            metashapeDocument.getPsxFilePath().equals(other.metashapeDocument.getPsxFilePath());
     }
 
     @Override

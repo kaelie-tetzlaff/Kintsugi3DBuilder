@@ -1,21 +1,24 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.app;
 
-import javafx.stage.Stage;
 import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.SynchronizedWindow;
 import kintsugi3d.builder.core.WindowSynchronization;
-import kintsugi3d.builder.io.IOModel;
+import kintsugi3d.builder.io.IO;
 import kintsugi3d.builder.rendering.*;
 import kintsugi3d.builder.state.SelectableViewListModel;
 import kintsugi3d.builder.state.scene.ManipulableLightingEnvironmentModel;
@@ -28,16 +31,18 @@ import kintsugi3d.gl.builders.framebuffer.DoubleFramebufferFactory;
 import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.core.DoubleFramebufferObject;
 import kintsugi3d.gl.glfw.CanvasWindow;
-import kintsugi3d.gl.interactive.EventPollable;
 import kintsugi3d.gl.interactive.InitializationException;
 import kintsugi3d.gl.interactive.InteractiveApplication;
 import kintsugi3d.gl.interactive.InteractiveGraphics;
+import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.gl.opengl.OpenGLContext;
 import kintsugi3d.gl.opengl.OpenGLContextFactory;
+import kintsugi3d.gl.util.CanvasListener;
 import kintsugi3d.gl.window.*;
-import kintsugi3d.util.CanvasListener;
 import kintsugi3d.util.KeyPress;
 import kintsugi3d.util.MouseMode;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -47,15 +52,14 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 public final class RenderingBootstrap
 {
     private static final Logger LOG = LoggerFactory.getLogger(RenderingBootstrap.class);
-    private static final int ICONIFIED_TIMEOUT_MILLIS = 5000;
-    private static final int UNFOCUSED_TIMEOUT_MILLIS = 1000;
 
-    // Allows us to pass the scene viewport to JavaFX before it is ready, using a temporary sentinel.
+    // Allows us to pass the scene viewport to the UI (i.e. JavaFX) before it is ready, using a temporary sentinel.
     private static final SceneViewportSafeWrapper SCENE_VIEWPORT_WRAPPER = new SceneViewportSafeWrapper();
 
     private static boolean started = false;
@@ -69,24 +73,24 @@ public final class RenderingBootstrap
         return started;
     }
 
-    static SceneViewport getSceneViewport()
+    static @NotNull SceneViewport getSceneViewport()
     {
         return SCENE_VIEWPORT_WRAPPER;
     }
 
-    public static void startRenderThread(Stage stage, String... args)
+    public static void startRenderThread(RenderingUI renderingUI, String... args)
     {
-        startRenderThread(stage, false, args);
+        startRenderThread(renderingUI, false, args);
     }
 
-    public static void startRenderThread(Stage stage, boolean standaloneWindow, String... args)
+    public static void startRenderThread(@Nullable RenderingUI renderingUI, boolean standaloneWindow, String... args)
     {
         LOG.info("Starting Render Thread");
         new Thread(() ->
         {
             try
             {
-                runProgram(stage, standaloneWindow, args);
+                runProgram(renderingUI, standaloneWindow, args);
             }
             catch (InitializationException e)
             {
@@ -102,12 +106,12 @@ public final class RenderingBootstrap
         runProgram(null, true, args);
     }
 
-    public static void runProgram(Stage stage, String... args) throws InitializationException
+    public static void runProgram(RenderingUI renderingUI, String... args) throws InitializationException
     {
-        runProgram(stage, false, args);
+        runProgram(renderingUI, false, args);
     }
 
-    public static void runProgram(Stage stage, boolean standaloneWindow, String... args) throws InitializationException
+    public static void runProgram(@Nullable RenderingUI renderingUI, boolean standaloneWindow, String... args) throws InitializationException
     {
         started = true;
 
@@ -127,29 +131,30 @@ public final class RenderingBootstrap
                     .setMultisamples(4)
                     .create();
                 setup3DWindow(window);
-                runProgram(stage, window.getCanvas(), args);
+                runProgram(renderingUI, window.getCanvas(), args);
             }
             else
             {
-                var framebufferCapture = new Object()
-                {
-                    DoubleFramebufferObject<OpenGLContext> fbo;
-                };
+                var framebufferCapture = new AtomicReference<DoubleFramebufferObject<OpenGLContext>>();
 
                 // Need to still specify a native window to create the context, even though we won't use it.
                 window = OpenGLContextFactory.getInstance().buildWindow("<ignore>", 1, 1)
                     .setDefaultFramebufferCreator(
-                        c -> framebufferCapture.fbo = DoubleFramebufferFactory.create(c, 800, 800))
+                        c ->
+                        {
+                            framebufferCapture.set(DoubleFramebufferFactory.create(c, 800, 800));
+                            return framebufferCapture.get();
+                        })
                     .create();
 
-                FramebufferCanvas<OpenGLContext> canvas = FramebufferCanvas.createUsingExistingFramebuffer(framebufferCapture.fbo);
+                FramebufferCanvas<OpenGLContext> canvas = FramebufferCanvas.createUsingExistingFramebuffer(framebufferCapture.get());
 
-                if (stage != null)
+                if (renderingUI != null)
                 {
-                    JavaFXApplication.setCanvas(canvas);
+                    renderingUI.setCanvas(canvas);
                 }
 
-                runProgram(stage, canvas, args);
+                runProgram(renderingUI, canvas, args);
             }
         }
         finally
@@ -162,7 +167,7 @@ public final class RenderingBootstrap
         }
     }
 
-    private static void setup3DWindow(Window window)
+    private static void setup3DWindow(@NotNull Window window)
     {
         SynchronizedWindow glfwSynchronization = new SynchronizedWindow()
         {
@@ -201,7 +206,7 @@ public final class RenderingBootstrap
         window.show();
     }
 
-    private static void runProgram(Stage stage, PollableCanvas3D<OpenGLContext> canvas, String... args) throws InitializationException
+    private static void runProgram(@Nullable RenderingUI renderingUI, @NotNull PollableCanvas3D<OpenGLContext> canvas, String... args) throws InitializationException
     {
         OpenGLContext context = canvas.getContext();
         context.getState().enableDepthTest();
@@ -225,14 +230,14 @@ public final class RenderingBootstrap
             renderableManager.setSettingsModel(settingsModel);
             ToolBindingModel toolBindingModel = createToolBinding();
 
-            CanvasListener canvasListener = ToolBox.Builder.create()
-            .setCameraModel(cameraModel)
-            .setLightingModel(lightingModel)
-            .setObjectModel(objectModel)
-            .setSettingsModel(settingsModel)
-            .setToolBindingModel(toolBindingModel)
-            .setSceneViewport(renderableManager.getSceneViewport())
-            .build();
+            CanvasListener canvasListener = ToolBox.getBuilder()
+                .setCameraModel(cameraModel)
+                .setLightingModel(lightingModel)
+                .setObjectModel(objectModel)
+                .setSettingsModel(settingsModel)
+                .setToolBindingModel(toolBindingModel)
+                .setSceneViewport(renderableManager.getSceneViewport())
+                .create();
 
             canvasListener.addToCanvas(canvas);
         }
@@ -245,7 +250,7 @@ public final class RenderingBootstrap
             renderableManager.setObjectModel(Global.state().getObjectModel());
         }
 
-        IOModel ioModel = Global.io();
+        IO io = Global.io();
 
         // Replace the temporary sentinel with the actual scene viewport from the instance manager.
         SCENE_VIEWPORT_WRAPPER.setSceneViewport(renderableManager.getSceneViewport());
@@ -259,24 +264,25 @@ public final class RenderingBootstrap
 
         // Pass reference to instance manager to other components as needed.
         Rendering.initialize(context, renderableManager);
-        ioModel.setLoadingHandler(renderableManager);
-
-        // Allow frontend to react to IO events
-        if (MultithreadState.isInitialized())
-        {
-            JavaFXApplication.getState().getProjectModel().registerIOListeners();
-        }
+        io.initialize(renderableManager);
 
         canvas.addKeyPressListener((win, key, modifierKeys) ->
         {
             if (key == Key.F11)
             {
-                LOG.info("Reloading program...");
-
                 try
                 {
-                    // reload program
-                    renderableManager.getMainRenderable().reloadShaders();
+                    // reload shader programs
+                    ImageBasedRenderable<OpenGLContext> mainRenderable = renderableManager.getMainRenderable();
+                    if (mainRenderable != null)
+                    {
+                        LOG.info("Reloading shaders...");
+                        mainRenderable.reloadShaders();
+                    }
+                    else
+                    {
+                        LOG.info("Shader reload key pressed but no shaders to reload.");
+                    }
                 }
                 catch (RuntimeException e)
                 {
@@ -291,94 +297,9 @@ public final class RenderingBootstrap
             }
         });
 
-        GraphicsRequestQueue requestQueue = Rendering.getRequestQueue();
-
-        // Used for wait / notify on rendering thread.
-        Object waitForRenderingWork = new Object();
-
-        // Keep the graphics thread paused while the window is minimized.
-        if (MultithreadState.isInitialized() && stage != null)
+        if (renderingUI != null)
         {
-            app.addPollable(new EventPollable()
-            {
-                @Override
-                public void pollEvents()
-                {
-                    synchronized (waitForRenderingWork)
-                    {
-                        while ((stage.isIconified() ||
-                            javafx.stage.Window.getWindows().filtered(javafx.stage.Window::isFocused).isEmpty()) &&
-                            requestQueue.isEmpty())
-                        {
-                            try
-                            {
-                                if (stage.isIconified())
-                                {
-                                    // Longer timeout (5 seconds) while minimized
-                                    // Just wake it up periodically just in case we missed a condition for notifying the thread.
-                                    waitForRenderingWork.wait(ICONIFIED_TIMEOUT_MILLIS);
-                                }
-                                else
-                                {
-                                    // Shorter timeout (1 second) while unfocused
-                                    // This still reduces GPU load while still rendering regularly as a safeguard for edge cases
-                                    // (such as refocusing using a window other than the main window).
-                                    waitForRenderingWork.wait(UNFOCUSED_TIMEOUT_MILLIS);
-                                }
-                            }
-                            catch (InterruptedException e)
-                            {
-                                LOG.warn("Wait interrupted", e);
-                            }
-                        }
-                    }
-                }
-
-                @Override
-                public boolean shouldTerminate()
-                {
-                    return false;
-                }
-            });
-        }
-
-        if (MultithreadState.isInitialized() && stage != null)
-        {
-            // Wake the graphics thread up when the window is un-minimized.
-            stage.iconifiedProperty().addListener((observable, wasIconified, isIconified) ->
-            {
-                if (wasIconified && !isIconified && requestQueue.isEmpty())
-                {
-                    synchronized (waitForRenderingWork)
-                    {
-                        waitForRenderingWork.notifyAll();
-                    }
-                }
-            });
-
-            // Wake the graphics thread up when the window is refocused.
-            stage.focusedProperty().addListener((observable, wasFocused, isFocused) ->
-            {
-                var focusedWindows = javafx.stage.Window.getWindows().filtered(javafx.stage.Window::isFocused);
-
-                if (!wasFocused && isFocused && focusedWindows.size() == 1 && focusedWindows.get(0).equals(stage)
-                    && requestQueue.isEmpty())
-                {
-                    synchronized (waitForRenderingWork)
-                    {
-                        waitForRenderingWork.notifyAll();
-                    }
-                }
-            });
-
-            // Wake the graphics thread up when work is added to the request queue.
-            requestQueue.addRequestAddedListener(() ->
-            {
-                synchronized (waitForRenderingWork)
-                {
-                    waitForRenderingWork.notifyAll();
-                }
-            });
+            renderingUI.initialize(app);
         }
 
         // Process CLI args after the main window has loaded.
@@ -390,12 +311,12 @@ public final class RenderingBootstrap
         }
         catch(RuntimeException|InitializationException|Error e)
         {
-            Optional.ofNullable(ioModel.getProgressMonitor()).ifPresent(monitor -> monitor.fail(e));
+            io.getAggregateProgressMonitor().fail(e);
             throw e;
         }
     }
 
-    private static ToolBindingModel createToolBinding()
+    private static @NotNull ToolBindingModel createToolBinding()
     {
         // Bind tools
         ToolBindingModel toolBindingModel = new ToolBindingModelImpl();
@@ -429,13 +350,13 @@ public final class RenderingBootstrap
         return toolBindingModel;
     }
 
-    private static void processArgs(String... args)
+    private static void processArgs(String @NotNull ... args)
     {
         // Load project if requested
         if (args.length >= 1)
         {
              LOG.debug("Args: {}", Arrays.toString(args));
-             Global.io().loadExistingProject(new File(args[0])); // Should initialize requestQueue
+             Global.io().requestLoadExistingProject(new File(args[0])); // Should initialize requestQueue
         }
 
         // Execute command if requested, using reflection
@@ -454,12 +375,13 @@ public final class RenderingBootstrap
                     requestQueue.addGraphicsRequest((ProgressMonitoredGraphicsRequest) createMethod.invoke(null, (Object[]) args));
 
                     // Quit after the request finishes
-                    // Use ProjectGraphicsRequest (rather than GraphicsRequest) so that it gets queued up after the actual request,
+                    // Use ImageBasedGraphicsRequest (rather than GraphicsRequest) so that it gets queued up after the actual request,
                     // once the project has finished loading
-                    requestQueue.addBackgroundGraphicsRequest(new ImageBasedGraphicsRequest()
+                    requestQueue.addBackgroundImageBasedGraphicsRequest(new ImageBasedGraphicsRequest()
                     {
                         @Override
-                        public <ContextType extends Context<ContextType>> void executeRequest(ImageBasedRenderable<ContextType> instance)
+                        public <ContextType extends Context<ContextType>>
+                        void executeRequest(@NotNull ReadonlyImageBasedRenderable<ContextType> instance, @NotNull ProgressMonitor monitor)
                         {
                             WindowSynchronization.getInstance().quitWithoutConfirmation();
                         }

@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.optimization;
@@ -14,6 +18,7 @@ package kintsugi3d.optimization;
 import org.ejml.data.FMatrix;
 import org.ejml.data.FMatrixRMaj;
 import org.ejml.simple.SimpleMatrix;
+import org.jetbrains.annotations.NotNull;
 
 import java.security.SecureRandom;
 import java.util.Arrays;
@@ -25,44 +30,45 @@ import static org.ejml.dense.row.CommonOps_FDRM.*;
  * Fast SVD using power iterations for when only a few singular values are needed.
  * Fairly standard algorithm; implemented using the appendix of Chen et al., "Light Field Mapping" for reference.
  */
+@SuppressWarnings("unused")
 public final class FastPartialSVD
 {
-    private final SimpleMatrix matrix;
+    private final @NotNull SimpleMatrix matrix;
     private int singularValueCount;
     private final float tolerance;
     private final int maxIterations;
     private final int maxAttempts;
 
     private final boolean transpose;
-    private final SimpleMatrix u;
-    private final SimpleMatrix v;
-    private final float[] singularValues;
+    private final @NotNull SimpleMatrix u;
+    private final @NotNull SimpleMatrix v;
+    private final float @NotNull [] singularValues;
 
-    public static FastPartialSVD compute(SimpleMatrix matrix, int singularValueCount)
+    public static @NotNull FastPartialSVD compute(@NotNull SimpleMatrix matrix, int singularValueCount)
     {
         return compute(matrix, singularValueCount, Math.ulp(1.0f), 1000, 3);
     }
 
-    public static FastPartialSVD compute(SimpleMatrix matrix, int singularValueCount, float tolerance, int maxIterations, int maxAttempts)
+    public static @NotNull FastPartialSVD compute(@NotNull SimpleMatrix matrix, int singularValueCount, float tolerance, int maxIterations, int maxAttempts)
     {
         FastPartialSVD svd = new FastPartialSVD(matrix, singularValueCount, tolerance, maxIterations, maxAttempts);
         svd.compute();
         return svd;
     }
 
-    public SimpleMatrix getU()
+    public @NotNull SimpleMatrix getU()
     {
         return transpose ? v : u;
     }
 
-    public SimpleMatrix getV()
+    public @NotNull SimpleMatrix getV()
     {
         return transpose ? u : v;
     }
 
-    public SimpleMatrix getError()
+    public @NotNull SimpleMatrix getError()
     {
-        return this.matrix;
+        return matrix;
     }
 
     public float[] getSingularValues()
@@ -70,9 +76,9 @@ public final class FastPartialSVD
         return Arrays.copyOf(singularValues, singularValueCount);
     }
 
-    private FastPartialSVD(SimpleMatrix matrix, int singularValueCount, float tolerance, int maxIterations, int maxAttempts)
+    private FastPartialSVD(@NotNull SimpleMatrix matrix, int singularValueCount, float tolerance, int maxIterations, int maxAttempts)
     {
-        this.transpose = matrix.numCols() > matrix.numRows();
+        transpose = matrix.numCols() > matrix.numRows();
 
         this.matrix = matrix;
 
@@ -81,133 +87,131 @@ public final class FastPartialSVD
         this.maxIterations = maxIterations;
         this.maxAttempts = maxAttempts;
 
-        this.u = new SimpleMatrix(this.transpose ? this.matrix.numCols() : this.matrix.numRows(), singularValueCount, FMatrixRMaj.class);
-        this.v = new SimpleMatrix(this.transpose ? this.matrix.numRows() : this.matrix.numCols(), singularValueCount, FMatrixRMaj.class);
-        this.singularValues = new float[singularValueCount];
+        u = new SimpleMatrix(transpose ? this.matrix.numCols() : this.matrix.numRows(), singularValueCount, FMatrixRMaj.class);
+        v = new SimpleMatrix(transpose ? this.matrix.numRows() : this.matrix.numCols(), singularValueCount, FMatrixRMaj.class);
+        singularValues = new float[singularValueCount];
     }
 
     private void compute()
     {
-        if (this.matrix != null)
-        {
-            Random random = new SecureRandom();
-            //SimpleMatrix a = new SimpleMatrix(this.matrix.numCols(), this.matrix.numCols(), FMatrixRMaj.class);
-            double toleranceSq = tolerance * tolerance;
+        Random random = new SecureRandom();
+        //SimpleMatrix a = new SimpleMatrix(this.matrix.numCols(), this.matrix.numCols(), FMatrixRMaj.class);
+        double toleranceSq = tolerance * tolerance;
 
-            // Use procedural framework to save memory for this step.
+        // Use procedural framework to save memory for this step.
 //            multInner(this.matrix.getMatrix(), a.getMatrix());
 
-            for (int k = 0; k < singularValueCount; k++)
+        for (int k = 0; k < singularValueCount; k++)
+        {
+            SimpleMatrix vk = SimpleMatrix.random32(v.numRows(), 1, -1, 1, random);
+            divide(vk.getMatrix(), (float)vk.normF());
+
+            double ev;
+            double sqError;
+            int numIterations;
+            int numAttempts = 0;
+
+            SimpleMatrix vkLast = new SimpleMatrix(v.numRows(), 1, FMatrixRMaj.class);
+            SimpleMatrix diff = new SimpleMatrix(v.numRows(), 1, FMatrixRMaj.class);
+            SimpleMatrix intermediateProduct = new SimpleMatrix(u.numRows(), 1, FMatrix.class);
+
+            do
             {
-                SimpleMatrix vk = SimpleMatrix.random32(this.v.numRows(), 1, -1, 1, random);
-                divide(vk.getMatrix(), (float)vk.normF());
-
-                double ev;
-                double sqError;
-                int numIterations;
-                int numAttempts = 0;
-
-                SimpleMatrix vkLast = new SimpleMatrix(this.v.numRows(), 1, FMatrixRMaj.class);
-                SimpleMatrix diff = new SimpleMatrix(this.v.numRows(), 1, FMatrixRMaj.class);
-                SimpleMatrix intermediateProduct = new SimpleMatrix(u.numRows(), 1, FMatrix.class);
+                numIterations = 0;
 
                 do
                 {
-                    numIterations = 0;
+                    SimpleMatrix tmp = vkLast;
+                    vkLast = vk;
+                    vk = tmp;
 
-                    do
+                    if (transpose)
                     {
-                        SimpleMatrix tmp = vkLast;
-                        vkLast = vk;
-                        vk = tmp;
-
-                        if (transpose)
-                        {
-                            multTransA(this.matrix.getMatrix(), vkLast.getMatrix(), intermediateProduct.getMatrix());
-                            mult(this.matrix.getMatrix(), intermediateProduct.getMatrix(), vk.getMatrix());
-                        }
-                        else
-                        {
-                            mult(this.matrix.getMatrix(), vkLast.getMatrix(), intermediateProduct.getMatrix());
-                            multTransA(this.matrix.getMatrix(), intermediateProduct.getMatrix(), vk.getMatrix());
-                        }
-
-                        //vk = a.mult(vkLast);
-
-                        ev = vk.normF();
-                        divide(vk.getMatrix(), (float)ev); // Procedural framework: in place divide for efficiency
-                        subtract(vk.getMatrix(), vkLast.getMatrix(), diff.getMatrix());
-                        numIterations++;
-
-                        sqError = dot(diff.getMatrix(), diff.getMatrix());
+                        multTransA(matrix.getMatrix(), vkLast.getMatrix(), intermediateProduct.getMatrix());
+                        mult(matrix.getMatrix(), intermediateProduct.getMatrix(), vk.getMatrix());
                     }
-                    while (ev > 0.0 && sqError > toleranceSq && numIterations < maxIterations);
+                    else
+                    {
+                        mult(matrix.getMatrix(), vkLast.getMatrix(), intermediateProduct.getMatrix());
+                        multTransA(matrix.getMatrix(), intermediateProduct.getMatrix(), vk.getMatrix());
+                    }
 
-                    numAttempts++;
-                }
-                while(numIterations == maxIterations && numAttempts < maxAttempts);
+                    //vk = a.mult(vkLast);
 
-                if (ev == 0.0)
-                {
-                    singularValueCount = k;
+                    ev = vk.normF();
+                    divide(vk.getMatrix(), (float)ev); // Procedural framework: in place divide for efficiency
+                    subtract(vk.getMatrix(), vkLast.getMatrix(), diff.getMatrix());
+                    numIterations++;
+
+                    sqError = dot(diff.getMatrix(), diff.getMatrix());
                 }
-                else if (sqError > toleranceSq)
+                while (ev > 0.0 && sqError > toleranceSq && numIterations < maxIterations);
+
+                numAttempts++;
+            }
+            while(numIterations == maxIterations && numAttempts < maxAttempts);
+
+            if (ev == 0.0)
+            {
+                singularValueCount = k;
+            }
+            else if (sqError > toleranceSq)
+            {
+                throw new DecompositionFailureException
+                    (String.format("Max iterations exceeded. (Squared error: %s)", sqError));
+            }
+            else
+            {
+                float sv = (float)Math.sqrt(ev);
+                singularValues[k] = sv;
+
+                SimpleMatrix uk = new SimpleMatrix(u.numRows(), 1, FMatrixRMaj.class);
+
+                if (transpose)
                 {
-                    throw new RuntimeException("Max iterations exceeded. (Squared error: " + sqError + ')');
+                    multTransA(matrix.getMatrix(), vk.getMatrix(), uk.getMatrix());
                 }
                 else
                 {
-                    float sv = (float)Math.sqrt(ev);
-                    singularValues[k] = sv;
+                    mult(matrix.getMatrix(), vk.getMatrix(), uk.getMatrix());
+                }
 
-                    SimpleMatrix uk = new SimpleMatrix(this.u.numRows(), 1, FMatrixRMaj.class);
+                divide(uk.getMatrix(), (float)uk.normF()); // Procedural framework: in place divide for efficiency
 
-                    if (transpose)
-                    {
-                        multTransA(matrix.getMatrix(), vk.getMatrix(), uk.getMatrix());
-                    }
-                    else
-                    {
-                        mult(matrix.getMatrix(), vk.getMatrix(), uk.getMatrix());
-                    }
+                for (int i = 0; i < u.numRows(); i++)
+                {
+                    u.set(i, k, uk.get(i));
+                }
 
-                    divide(uk.getMatrix(), (float)uk.normF()); // Procedural framework: in place divide for efficiency
+                for (int i = 0; i < v.numRows(); i++)
+                {
+                    v.set(i, k, vk.get(i));
+                }
 
-                    for (int i = 0; i < u.numRows(); i++)
-                    {
-                        u.set(i, k, uk.get(i));
-                    }
+                FMatrixRMaj matrixTransposeTimesUk = new FMatrixRMaj(v.numRows(), 1);
 
-                    for (int i = 0; i < v.numRows(); i++)
-                    {
-                        v.set(i, k, vk.get(i));
-                    }
-
-                    FMatrixRMaj matrixTransposeTimesUk = new FMatrixRMaj(this.v.numRows(), 1);
-
-                    if (transpose)
-                    {
-                        mult(matrix.getMatrix(), uk.getMatrix(), matrixTransposeTimesUk);
-                    }
-                    else
-                    {
-                        multTransA(matrix.getMatrix(), uk.getMatrix(), matrixTransposeTimesUk);
-                    }
+                if (transpose)
+                {
+                    mult(matrix.getMatrix(), uk.getMatrix(), matrixTransposeTimesUk);
+                }
+                else
+                {
+                    multTransA(matrix.getMatrix(), uk.getMatrix(), matrixTransposeTimesUk);
+                }
 
 //                    // Update matrix A = M'M (using procedural framework for efficiency)
 //                    multAddTransB(-sv, matrixTransposeTimesUk, vk.getMatrix(), a.getMatrix());
 //                    multAddTransB(-sv, vk.getMatrix(), matrixTransposeTimesUk, a.getMatrix());
 //                    multAddTransB(ev, vk.getMatrix(), vk.getMatrix(), a.getMatrix());
 
-                    // Update original matrix M (using procedural framework for efficiency)
-                    if (transpose)
-                    {
-                        multAddTransB(-sv, vk.getMatrix(), uk.getMatrix(), matrix.getMatrix());
-                    }
-                    else
-                    {
-                        multAddTransB(-sv, uk.getMatrix(), vk.getMatrix(), matrix.getMatrix());
-                    }
+                // Update original matrix M (using procedural framework for efficiency)
+                if (transpose)
+                {
+                    multAddTransB(-sv, vk.getMatrix(), uk.getMatrix(), matrix.getMatrix());
+                }
+                else
+                {
+                    multAddTransB(-sv, uk.getMatrix(), vk.getMatrix(), matrix.getMatrix());
                 }
             }
         }

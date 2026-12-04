@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.optimization;
@@ -14,6 +18,7 @@ package kintsugi3d.optimization;
 import org.ejml.data.SingularMatrixException;
 import org.ejml.dense.row.CommonOps_DDRM;
 import org.ejml.simple.SimpleMatrix;
+import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -27,8 +32,12 @@ public final class NonNegativeLeastSquares
 {
     private static final Logger LOG = LoggerFactory.getLogger(NonNegativeLeastSquares.class);
 
-    private static SimpleMatrix solvePartial(
-        SimpleMatrix mATA, SimpleMatrix vATb, boolean[] p, List<Integer> mapping, SimpleMatrix sOut, int constraintCount)
+    private NonNegativeLeastSquares()
+    {
+    }
+
+    private static @NotNull SimpleMatrix solvePartial(
+        @NotNull SimpleMatrix mATA, @NotNull SimpleMatrix vATb, boolean @NotNull [] p, @NotNull List<Integer> mapping, @NotNull SimpleMatrix sOut, int constraintCount)
     {
         for (int index = 0; index < p.length; index++)
         {
@@ -46,33 +55,33 @@ public final class NonNegativeLeastSquares
 
         // Create versions of A'A and A'b containing only the rows and columns
         // corresponding to the free variables.
-        SimpleMatrix mATA_P = new SimpleMatrix(mapping.size(), mapping.size());
-        SimpleMatrix vATb_P = new SimpleMatrix(mapping.size(), 1);
+        SimpleMatrix mATAForP = new SimpleMatrix(mapping.size(), mapping.size());
+        SimpleMatrix vATbForP = new SimpleMatrix(mapping.size(), 1);
 
-        for (int i = 0; i < mATA_P.numRows(); i++)
+        for (int i = 0; i < mATAForP.numRows(); i++)
         {
-            vATb_P.set(i, vATb.get(mapping.get(i)));
+            vATbForP.set(i, vATb.get(mapping.get(i)));
 
-            for (int j = 0; j < mATA_P.numCols(); j++)
+            for (int j = 0; j < mATAForP.numCols(); j++)
             {
-                mATA_P.set(i, j, mATA.get(mapping.get(i), mapping.get(j)));
+                mATAForP.set(i, j, mATA.get(mapping.get(i), mapping.get(j)));
             }
         }
 
         // Solve the system.
-        SimpleMatrix s_P = mATA_P.solve(vATb_P);
+        SimpleMatrix sForP = mATAForP.solve(vATbForP);
 
         // Copy the solution for the free variables into a vector containing the full solution,
         // including the variables fixed at zero.
-        for (int i = 0; i < s_P.numRows(); i++)
+        for (int i = 0; i < sForP.numRows(); i++)
         {
-            sOut.set(mapping.get(i), s_P.get(i));
+            sOut.set(mapping.get(i), sForP.get(i));
         }
 
-        return s_P;
+        return sForP;
     }
 
-    private static double minNonConstraint(SimpleMatrix s, int constraintCount)
+    private static double minNonConstraint(@NotNull SimpleMatrix s, int constraintCount)
     {
         return IntStream.range(0, s.numRows() - constraintCount)
             .mapToDouble(s::get)
@@ -87,7 +96,7 @@ public final class NonNegativeLeastSquares
      * @param epsilon The allowed tolerance at which the algorithm will terminate.
      * @return The non-negative least squares solution.
      */
-    public static SimpleMatrix solve(SimpleMatrix mA, SimpleMatrix b, double epsilon)
+    public static @NotNull SimpleMatrix solve(@NotNull SimpleMatrix mA, @NotNull SimpleMatrix b, double epsilon)
     {
         if (b.numCols() != 1 || b.numRows() != mA.numRows())
         {
@@ -112,7 +121,7 @@ public final class NonNegativeLeastSquares
      * @param epsilon The allowed tolerance at which the algorithm will terminate.
      * @return The non-negative least squares solution.
      */
-    public static SimpleMatrix solvePremultiplied(SimpleMatrix mATA, SimpleMatrix vATb, double epsilon)
+    public static @NotNull SimpleMatrix solvePremultiplied(@NotNull SimpleMatrix mATA, @NotNull SimpleMatrix vATb, double epsilon)
     {
         return solvePremultipliedWithEqualityConstraints(mATA, vATb, epsilon, 0);
     }
@@ -121,7 +130,7 @@ public final class NonNegativeLeastSquares
      * Solves a non-negative least squares problem that minimizes ||Ax - b||^2, using the premultiplied form A'Ax - A'b.
      * This overload also supports additional equality constraints that must be satisfied in addition to non-negativity.
      * This constraints should be appended to the premultiplied form A'Ax - A'b to form an augmented linear system.
-     * https://en.wikipedia.org/wiki/Quadratic_programming#Equality_constraints
+     * See <a href="https://en.wikipedia.org/wiki/Quadratic_programming#Equality_constraints">Quadratic_programming#Equality_constraints</a>
      * @param augmentedATA The upper left partition of this matrix is the matrix product A' (A transpose) times A.
      *                     The bottom left partition of this matrix stores the LHS of the equality constraints.
      *                     The top right partition should have be the same as the bottom left, but transposed.
@@ -136,8 +145,8 @@ public final class NonNegativeLeastSquares
      *                        and the final k rows and columns are where the constraints are provided.
      * @return The non-negative least squares solution, augmented with the Lagrange multipliers for the equality constraints.
      */
-    public static SimpleMatrix solvePremultipliedWithEqualityConstraints(
-        SimpleMatrix augmentedATA, SimpleMatrix augmentedATb, double epsilon, int constraintCount)
+    public static @NotNull SimpleMatrix solvePremultipliedWithEqualityConstraints(
+        @NotNull SimpleMatrix augmentedATA, @NotNull SimpleMatrix augmentedATb, double epsilon, int constraintCount)
     {
         if (augmentedATA.numCols() != augmentedATA.numRows())
         {
@@ -200,19 +209,19 @@ public final class NonNegativeLeastSquares
                 try
                 {
                     // Populates the mapping, solves the system and copies it into s, and returns a vector containing only the free variables.
-                    SimpleMatrix s_P = solvePartial(augmentedATA, augmentedATb, p, mapping, s, constraintCount);
+                    SimpleMatrix sForP = solvePartial(augmentedATA, augmentedATb, p, mapping, s, constraintCount);
 
                     // Update size of P based on the number of mappings, accounting for the space used for equality constraints at the end of the mappings.
                     sizeP = mapping.size() - constraintCount;
 
                     // Make sure that none of the free variables went negative.
-                    while (minNonConstraint(s_P, constraintCount) < 0.0)
+                    while (minNonConstraint(sForP, constraintCount) < 0.0)
                     {
                         double alpha = 1.0;
                         int j = -1;
                         for (int i = 0; i < sizeP; i++)
                         {
-                            double sVal = s_P.get(i);
+                            double sVal = sForP.get(i);
 
                             if (sVal <= 0.0)
                             {
@@ -255,7 +264,7 @@ public final class NonNegativeLeastSquares
                         s.set(0.0); // Set all elements to zero.
 
                         // Populates the mapping, solves the system and copies it into s, and returns a vector containing only the free variables.
-                        s_P = solvePartial(augmentedATA, augmentedATb, p, mapping, s, constraintCount);
+                        sForP = solvePartial(augmentedATA, augmentedATb, p, mapping, s, constraintCount);
 
                         // Update size of P based on the number of mappings.
                         sizeP = mapping.size() - constraintCount;
@@ -294,7 +303,7 @@ public final class NonNegativeLeastSquares
         if (sizeP < p.length && maxW > epsilon)
         {
             // Loop timed out.
-            System.err.println("Not technically a singular matrix, but NNLS failed to converge.");
+            LOG.error("Not technically a singular matrix, but NNLS failed to converge.");
         }
 
         return x;

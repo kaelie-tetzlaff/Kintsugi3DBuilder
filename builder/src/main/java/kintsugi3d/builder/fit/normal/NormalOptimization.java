@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.fit.normal;
@@ -14,13 +18,14 @@ package kintsugi3d.builder.fit.normal;
 import kintsugi3d.builder.core.texture.StandardTexture;
 import kintsugi3d.builder.core.texture.TextureResolution;
 import kintsugi3d.builder.fit.settings.ReadonlyNormalOptimizationSettings;
-import kintsugi3d.builder.resources.project.ShaderProgramFactory;
+import kintsugi3d.gl.interactive.ShaderProgramFactory;
 import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.gl.builders.ProgramBuilder;
 import kintsugi3d.gl.builders.framebuffer.ColorAttachmentSpec;
 import kintsugi3d.gl.core.*;
 import kintsugi3d.optimization.ReadonlyErrorReport;
 import kintsugi3d.optimization.ShaderBasedOptimization;
+import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,16 +36,16 @@ import java.util.function.Function;
 public class NormalOptimization<ContextType extends Context<ContextType>> implements ManagedResource
 {
     private static final Logger LOG = LoggerFactory.getLogger(NormalOptimization.class);
-    private final ShaderBasedOptimization<ContextType> estimateNormals;
-    private final ShaderBasedOptimization<ContextType> smoothNormals;
+    private final @NotNull ShaderBasedOptimization<ContextType> estimateNormals;
+    private final @NotNull ShaderBasedOptimization<ContextType> smoothNormals;
     private final ReadonlyNormalOptimizationSettings normalOptimizationSettings;
 
     private boolean firstSmooth = true;
 
     public NormalOptimization(
-        ShaderProgramFactory<ContextType> programFactory,
-        Function<Program<ContextType>, Drawable<ContextType>> drawableFactory,
-        TextureResolution textureResolution, ReadonlyNormalOptimizationSettings normalOptimizationSettings)
+        @NotNull ShaderProgramFactory<ContextType> programFactory,
+        @NotNull Function<Program<ContextType>, DrawableResource<ContextType>> drawableFactory,
+        @NotNull TextureResolution textureResolution, ReadonlyNormalOptimizationSettings normalOptimizationSettings)
         throws IOException
     {
         this.normalOptimizationSettings = normalOptimizationSettings;
@@ -106,24 +111,24 @@ public class NormalOptimization<ContextType extends Context<ContextType>> implem
     }
 
     @Override
-    public void close()
+    public final void close()
     {
         estimateNormals.close();
         smoothNormals.close();
     }
 
-    public void finish()
+    public final void finish()
     {
         estimateNormals.close();
         smoothNormals.finish();
     }
 
-    public boolean isNormalRefinementEnabled()
+    public final boolean isNormalRefinementEnabled()
     {
         return normalOptimizationSettings.isNormalRefinementEnabled();
     }
 
-    public void execute(Function<Texture<ContextType>, ReadonlyErrorReport> errorCalculator, double convergenceTolerance)
+    public final void execute(@NotNull Function<Texture<ContextType>, ReadonlyErrorReport> errorCalculator, double convergenceTolerance)
     {
         if (normalOptimizationSettings.isLevenbergMarquardtEnabled())
         {
@@ -168,12 +173,12 @@ public class NormalOptimization<ContextType extends Context<ContextType>> implem
     }
 
 
-    public Texture2D<ContextType> getNormalMap()
+    public final Texture2D<ContextType> getNormalMap()
     {
         return getNormalMapFBO().getColorAttachmentTexture(0);
     }
 
-    public void saveNormalMapEstimate(File outputDirectory)
+    public final void saveNormalMapEstimate(File outputDirectory)
     {
         try
         {
@@ -187,7 +192,7 @@ public class NormalOptimization<ContextType extends Context<ContextType>> implem
         }
     }
 
-    private ProgramBuilder<ContextType> getNormalEstimationProgramBuilder(ShaderProgramFactory<ContextType> programFactory)
+    private ProgramBuilder<ContextType> getNormalEstimationProgramBuilder(@NotNull ShaderProgramFactory<ContextType> programFactory)
     {
         return programFactory.getShaderProgramBuilder()
             .addShader(ShaderType.VERTEX, new File("shaders/common/texspace_dynamic.vert"))
@@ -197,7 +202,7 @@ public class NormalOptimization<ContextType extends Context<ContextType>> implem
     }
 
     private static <ContextType extends Context<ContextType>>
-    ProgramBuilder<ContextType> getNormalSmoothProgramBuilder(ShaderProgramFactory<ContextType> programFactory)
+    ProgramBuilder<ContextType> getNormalSmoothProgramBuilder(@NotNull ShaderProgramFactory<ContextType> programFactory)
     {
         return programFactory.getShaderProgramBuilder()
             .addShader(ShaderType.VERTEX, new File("shaders/common/texspace_dynamic.vert"))
