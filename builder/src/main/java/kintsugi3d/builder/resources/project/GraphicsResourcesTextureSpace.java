@@ -101,8 +101,8 @@ public final class GraphicsResourcesTextureSpace<ContextType extends Context<Con
     }
 
     private GraphicsResourcesTextureSpace(@NotNull GraphicsResourcesCommon<ContextType> commonResources, boolean ownerOfCommonResources,
-                                  @NotNullSupplier<GeometryTextures<ContextType>> geometryTextureFactory, File textureDirectory,
-                                  @NotNull TextureLoadOptions loadOptions, int texWidth, int texHeight, @NotNullProgressMonitor progressMonitor)
+                                  @NotNull Supplier<GeometryTextures<ContextType>> geometryTextureFactory, File textureDirectory,
+                                  @NotNull TextureLoadOptions loadOptions, int texWidth, int texHeight, @NotNull ProgressMonitor progressMonitor)
         throws IOException, UserCancellationException
     {
         super(commonResources, ownerOfCommonResources);
@@ -170,7 +170,7 @@ public final class GraphicsResourcesTextureSpace<ContextType extends Context<Con
     }
 
     @Override
-    public final ProgramBuilder<ContextType> getShaderProgramBuilder()
+    public ProgramBuilder<ContextType> getShaderProgramBuilder()
     {
         // Determine shader defines here that do not typically change
         // and should apply globally as defaults, but only for texture-space source photos.
@@ -183,7 +183,7 @@ public final class GraphicsResourcesTextureSpace<ContextType extends Context<Con
     }
 
     @Override
-    public final void setupShaderProgram(@NotNull Program<ContextType> program)
+    public void setupShaderProgram(@NotNull Program<ContextType> program)
     {
         getCommonResources().setupShaderProgram(program);
         geometryTextures.setupShaderProgram(program);
@@ -191,7 +191,7 @@ public final class GraphicsResourcesTextureSpace<ContextType extends Context<Con
     }
 
     @Override
-    public final @NotNull DrawableResource<ContextType> createDrawable(Program<ContextType> program)
+    public @NotNull DrawableResource<ContextType> createDrawable(Program<ContextType> program)
     {
         DrawableResource<ContextType> drawable = getCommonResources().getContext().createDrawable(program);
         drawable.addVertexBuffer("position", rectangle);
@@ -199,13 +199,13 @@ public final class GraphicsResourcesTextureSpace<ContextType extends Context<Con
         return drawable;
     }
 
-    public final @NotNull TextureResolution getTextureResolution()
+    public @NotNull TextureResolution getTextureResolution()
     {
         return new TextureResolution(texWidth, texHeight);
     }
 
     @Override
-    public final void close()
+    public void close()
     {
         super.close();
 

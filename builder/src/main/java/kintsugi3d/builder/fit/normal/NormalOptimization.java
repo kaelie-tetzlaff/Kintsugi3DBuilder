@@ -18,13 +18,13 @@ package kintsugi3d.builder.fit.normal;
 import kintsugi3d.builder.core.texture.StandardTexture;
 import kintsugi3d.builder.core.texture.TextureResolution;
 import kintsugi3d.builder.fit.settings.ReadonlyNormalOptimizationSettings;
-import kintsugi3d.builder.resources.project.ReadonlyGraphicsResources;
-import kintsugi3d.gl.interactive.ShaderProgramFactory;
-import kintsugi3d.builder.resources.project.texture.ReadonlyTextureResources;
+import kintsugi3d.builder.resources.project.texture.ReadonlyTextureSet;
 import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.gl.builders.ProgramBuilder;
 import kintsugi3d.gl.builders.framebuffer.ColorAttachmentSpec;
 import kintsugi3d.gl.core.*;
+import kintsugi3d.gl.interactive.ShaderProgramFactory;
+import kintsugi3d.gl.interactive.ShaderResources;
 import kintsugi3d.optimization.ReadonlyErrorReport;
 import kintsugi3d.optimization.ShaderBasedOptimization;
 import org.jetbrains.annotations.NotNull;
@@ -45,8 +45,8 @@ public class NormalOptimization<ContextType extends Context<ContextType>> implem
     private boolean firstSmooth = true;
 
     public NormalOptimization(
-        ReadonlyGraphicsResources<ContextType> resources,
-        @NotNull ReadonlyTextureResources<ContextType> textures,
+        ShaderResources<ContextType> resources,
+        @NotNull ReadonlyTextureSet<ContextType> textures,
         @NotNull Function<Program<ContextType>, DrawableResource<ContextType>> drawableFactory,
         @NotNull TextureResolution textureResolution, ReadonlyNormalOptimizationSettings normalOptimizationSettings)
         throws IOException
@@ -140,7 +140,7 @@ public class NormalOptimization<ContextType extends Context<ContextType>> implem
         return normalOptimizationSettings.isNormalRefinementEnabled();
     }
 
-    public boolean isResetNormalMapEnabled()
+    public final boolean isResetNormalMapEnabled()
     {
         return normalOptimizationSettings.isResetNormalMapEnabled();
     }

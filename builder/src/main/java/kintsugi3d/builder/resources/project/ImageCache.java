@@ -532,10 +532,9 @@ public class ImageCache<ContextType extends Context<ContextType>>
 
     private void copySampled(Consumer<ReadonlyNativeVectorBuffer> destination, ColorTextureReader source)
     {
-        destination.accept(
-            sampleHighResBuffer(NativeVectorBufferFactory.getInstance()
-                .createFromFloatArray(4, settings.getTextureWidth() * settings.getTextureHeight(),
-                    source.readFloatingPointRGBA())));
+        destination.accept(sampleHighResBuffer(
+            NativeVectorBufferFactory.createFromFloatArray(4, settings.getTextureWidth() * settings.getTextureHeight(),
+                source.readFloatingPointRGBA())));
     }
 
     private @NotNull GeometryTextures<ContextType> createSampledGeometryTextures()

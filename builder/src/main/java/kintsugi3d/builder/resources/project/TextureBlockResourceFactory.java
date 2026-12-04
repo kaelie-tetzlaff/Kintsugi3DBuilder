@@ -27,8 +27,6 @@ import java.io.IOException;
 
 public class TextureBlockResourceFactory<ContextType extends Context<ContextType>> implements ManagedResource
 {
-    private static final Logger LOG = LoggerFactory.getLogger(TextureBlockResourceFactory.class);
-
     private final @NotNull ImageCache<ContextType> imageCache;
     private final @NotNull GraphicsResourcesCommon<ContextType> commonResources;
     private final @NotNull GeometryTextures<ContextType> fullGeometryTextures;

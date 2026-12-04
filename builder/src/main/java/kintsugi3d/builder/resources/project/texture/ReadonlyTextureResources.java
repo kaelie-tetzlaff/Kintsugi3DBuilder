@@ -18,10 +18,7 @@ package kintsugi3d.builder.resources.project.texture;
 import kintsugi3d.builder.core.texture.StandardTexture;
 import kintsugi3d.builder.fit.decomposition.ReadonlyBasisResources;
 import kintsugi3d.builder.fit.decomposition.ReadonlyBasisWeightResources;
-import kintsugi3d.gl.core.Context;
-import kintsugi3d.gl.core.ContextBound;
-import kintsugi3d.gl.core.Program;
-import kintsugi3d.gl.core.TwoDimensional;
+import kintsugi3d.gl.core.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
