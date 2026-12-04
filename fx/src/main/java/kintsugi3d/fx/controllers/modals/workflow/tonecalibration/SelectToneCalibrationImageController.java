@@ -81,7 +81,7 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
         @Override
         public @NotNull String getDetails()
         {
-            return getState().getProjectModel().getColorCheckerFile().getName();
+            return String.format("Selected: %s", getState().getProjectModel().getColorCheckerFile().getName());
         }
 
         @Override
@@ -104,7 +104,6 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
             return primaryView;
         }
     }
-
 
     @Override
     protected final @NotNull String getPrompt()
