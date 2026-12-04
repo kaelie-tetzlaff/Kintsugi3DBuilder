@@ -17,21 +17,17 @@ package kintsugi3d.fx.controllers.paged;
 
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
-import javafx.scene.control.Label;
-import javafx.scene.control.Toggle;
-import javafx.scene.control.ToggleButton;
-import javafx.scene.control.ToggleGroup;
+import javafx.scene.Node;
+import javafx.scene.control.*;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.Map.Entry;
-import java.util.Objects;
+import java.util.stream.Collectors;
 
 public abstract class SelectionPageController<T, PageType extends Page<?, ?>> extends PageControllerBase<T, PageType>
 {
@@ -72,23 +68,11 @@ public abstract class SelectionPageController<T, PageType extends Page<?, ?>> ex
             onSelectedToggleChanged(newValue, newValue == null ? null : toggleMapping.get(newValue)));
     }
 
-    @Override
-    public final void refresh()
+    private void initializeChoices(Collection<Entry<String, Selection>> choices)
     {
-        ToggleButton prevSelectedToggle = (ToggleButton) toggleGroup.getSelectedToggle();
-        String prevSelectedName = null;
-        if (prevSelectedToggle != null)
-        {
-            prevSelectedName = prevSelectedToggle.getText();
-        }
-
-        promptLabel.setText(getPrompt());
-
-        // Clear and repopulate
+        // Make sure page is empty before populating.
         toggleGroup.getToggles().clear();
         optionsRoot.getChildren().clear();
-
-        List<Entry<String, Selection>> choices = getChoices();
         toggleMapping = new HashMap<>(choices.size());
 
         for (var choice : choices)
@@ -116,25 +100,64 @@ public abstract class SelectionPageController<T, PageType extends Page<?, ?>> ex
 
             toggleMapping.put(button, choice.getValue());
 
-            if (prevSelectedName != null)
-            {
-                // Was previously selected last time the page was opened (within the window's lifetime).
-                if (choice.getKey().equals(prevSelectedName))
-                {
-                    toggleGroup.selectToggle(button);
-                }
-            }
-            else if (Objects.equals(getInitialSelection(), choice.getValue()))
+            if (Objects.equals(getInitialSelection(), choice.getValue()))
             {
                 // None previously selected, but a default is specified by the subclass.
                 toggleGroup.selectToggle(button);
             }
         }
+    }
 
-        // Apply subclass refresh behavior.
-        for (var choice : choices)
+    @Override
+    public final void refresh()
+    {
+        // Set prompt (title) text
+        promptLabel.setText(getPrompt());
+
+        List<Entry<String, Selection>> choices = getChoices();
+
+        // Make sure the choices are populated and haven't changed.
+        if (!toggleGroup.getToggles().isEmpty() &&
+            choices.stream().map(Entry::getKey)
+                .collect(Collectors.toSet())
+                .equals(
+                    toggleMapping.keySet().stream()
+                        .filter(Labeled.class::isInstance)
+                        .map(toggle -> ((Labeled) toggle).getText()).collect(Collectors.toSet())))
         {
-            choice.getValue().onRefresh();
+            // Just update disabled state if the choices are still the same.
+            for (var toggle : toggleGroup.getToggles())
+            {
+                Selection choice = toggleMapping.get(toggle);
+
+                if (!choice.isEnabled() && toggle.isSelected())
+                {
+                    // Deselect the toggle if it's now disabled.
+                    toggleGroup.selectToggle(null);
+                }
+
+                // Disable (grey-out) the button if disabled.
+                if (toggle instanceof Node)
+                {
+                    ((Node) toggle).setDisable(!choice.isEnabled());
+                }
+
+                // Apply implementation-specific refresh behavior.
+                choice.onRefresh();
+            }
+        }
+        else
+        {
+            // This needs to happen in refresh() since choices might not be ready in initPage(),
+            // but we don't want it to change all the buttons once it's been initialized once.
+            // It also may be needed if choices change within the flow of an experience.
+            initializeChoices(choices);
+
+            for (var choiceEntry : choices)
+            {
+                // Apply implementation-specific refresh behavior.
+                choiceEntry.getValue().onRefresh();
+            }
         }
     }
 
