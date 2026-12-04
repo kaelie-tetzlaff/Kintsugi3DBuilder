@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.fx.controllers.scene.camera;
@@ -24,6 +28,7 @@ import javafx.util.StringConverter;
 import kintsugi3d.fx.util.SafeLogScaleNumberStringConverter;
 import kintsugi3d.fx.util.SafeNumberStringConverter;
 import kintsugi3d.fx.util.StaticUtilities;
+import org.jetbrains.annotations.NotNull;
 
 import java.net.URL;
 import java.util.ResourceBundle;
@@ -63,7 +68,7 @@ public class SettingsCameraSceneController implements Initializable
     private final SafeLogScaleNumberStringConverter n10 = new SafeLogScaleNumberStringConverter(1);
 
     @Override
-    public void initialize(URL location, ResourceBundle resources)
+    public final void initialize(URL location, ResourceBundle resources)
     {
         StaticUtilities.makeWrapAroundNumeric(-180, 180, azimuthTextField);
         StaticUtilities.makeClampedNumeric(-90, 90, inclinationTextField);
@@ -76,13 +81,13 @@ public class SettingsCameraSceneController implements Initializable
         StaticUtilities.makeNumeric(fovTextField);
         StaticUtilities.makeNumeric(focalLengthTextField);
 
-        fov.addListener(change -> focalLength.setValue(18 / Math.tan(fov.getValue() * Math.PI / 360 /* convert and divide by 2 */)));
-        focalLength.addListener(change -> fov.setValue(360 / Math.PI /* convert and multiply by 2) */ * Math.atan(18 / focalLength.getValue())));
+        fov.addListener(change -> focalLength.setValue(18 / StrictMath.tan(fov.getValue() * Math.PI / 360 /* convert and divide by 2 */)));
+        focalLength.addListener(change -> fov.setValue(360 / Math.PI /* convert and multiply by 2) */ * StrictMath.atan(18 / focalLength.getValue())));
 
         distanceSlider.setLabelFormatter(new StringConverter<>()
         {
             @Override
-            public String toString(Double object)
+            public @NotNull String toString(@NotNull Double object)
             {
                 String out = n10.toString(object);
                 if (out.length() >= 4)
@@ -103,31 +108,36 @@ public class SettingsCameraSceneController implements Initializable
         });
     }
 
-    public final ChangeListener<ObservableCameraSettings> changeListener =
+    private final ChangeListener<ObservableCameraSettings> changeListener =
         (observable, oldValue, newValue) ->
+    {
+        if (oldValue != null)
         {
-            if (oldValue != null)
-            {
-                unbind(oldValue);
-            }
+            unbind(oldValue);
+        }
 
-            if (newValue != null)
-            {
-                bind(newValue);
-                setDisabled(newValue.isLocked());
-            }
-            if (newValue == null)
-            {
-                setDisabled(true);
-            }
-        };
+        if (newValue != null)
+        {
+            bind(newValue);
+            setDisabled(newValue.isLocked());
+        }
+        if (newValue == null)
+        {
+            setDisabled(true);
+        }
+    };
 
-    public void setDisabled(Boolean disabled)
+    public final @NotNull ChangeListener<ObservableCameraSettings> getChangeListener()
+    {
+        return changeListener;
+    }
+
+    public final void setDisabled(Boolean disabled)
     {
         root.setDisable(disabled);
     }
 
-    private void bind(ObservableCameraSettings camera)
+    private void bind(@NotNull ObservableCameraSettings camera)
     {
 
         xCenterTextField.textProperty().bindBidirectional(camera.xCenterProperty(), n);
@@ -156,7 +166,7 @@ public class SettingsCameraSceneController implements Initializable
         focalLength.bindBidirectional(camera.focalLengthProperty());
     }
 
-    private void unbind(ObservableCameraSettings camera)
+    private void unbind(@NotNull ObservableCameraSettings camera)
     {
 
         xCenterTextField.textProperty().unbindBidirectional(camera.xCenterProperty());

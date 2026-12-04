@@ -1,3 +1,19 @@
-version https://git-lfs.github.com/spec/v1
-oid sha256:0f98d4f8568063027810f368e35a32bfd27976c1a3d59701dc73f6d35d6bc102
-size 290
+newmtl Solid
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+d 1.0
+Ns 0.0
+illum 0
+
+newmtl Mia_001239_Rodin_64k
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+d 1.0
+Ns 0.0
+illum 0
+map_Kd Mia_001239_Rodin_64k.jpg
+map_Bump Mia_001239_Rodin_64k_normal.jpg
+map_ao Mia_001239_Rodin_64k_occlusion.jpg
+

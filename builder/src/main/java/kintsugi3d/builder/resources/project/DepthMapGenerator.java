@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.resources.project;
@@ -17,10 +21,12 @@ import kintsugi3d.gl.core.*;
 import kintsugi3d.gl.geometry.ReadonlyGeometryResources;
 import kintsugi3d.gl.vecmath.Matrix4;
 import kintsugi3d.gl.vecmath.Vector3;
+import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.util.Objects;
 
 /**
  * Encapsulates the process of generating a depth map for occlusion / shadow culling with image-based rendering
@@ -29,8 +35,8 @@ import java.io.IOException;
 public final class DepthMapGenerator<ContextType extends Context<ContextType>> implements ManagedResource
 {
     private final ProgramObject<ContextType> depthRenderingProgram;
-    private final Drawable<ContextType> depthDrawable;
-    private final ReadonlyGeometryResources<ContextType> geometryResources;
+    private final DrawableResource<ContextType> depthDrawable;
+    private final @NotNull ReadonlyGeometryResources<ContextType> geometryResources;
 
     /**
      *
@@ -38,28 +44,32 @@ public final class DepthMapGenerator<ContextType extends Context<ContextType>> i
      * @return
      * @throws FileNotFoundException Thrown if the depth map shader cannot be loaded
      */
-    public static <ContextType extends Context<ContextType>>DepthMapGenerator<ContextType> createFromGeometryResources(
-        ReadonlyGeometryResources<ContextType> geometryResources) throws IOException
+    public static <ContextType extends Context<ContextType>> @NotNull DepthMapGenerator<ContextType> createFromGeometryResources(
+        @NotNull ReadonlyGeometryResources<ContextType> geometryResources) throws IOException
     {
         return new DepthMapGenerator<>(geometryResources);
     }
 
-    private DepthMapGenerator(ReadonlyGeometryResources<ContextType> geometryResources) throws IOException
+    private DepthMapGenerator(@NotNull ReadonlyGeometryResources<ContextType> geometryResources) throws IOException
     {
         this.geometryResources = geometryResources;
+
+        ReadonlyVertexBuffer<ContextType> positionBuffer = geometryResources.getPositionBuffer();
+        Objects.requireNonNull(positionBuffer, "Geometry must have vertex positions.");
+
         depthRenderingProgram = getDepthMapProgramBuilder(geometryResources.getContext()).createProgram();
         depthDrawable = depthRenderingProgram.getContext().createDrawable(depthRenderingProgram);
-        depthDrawable.addVertexBuffer("position", geometryResources.getPositionBuffer());
+        depthDrawable.addVertexBuffer("position", positionBuffer);
     }
 
-    static <ContextType extends Context<ContextType>> ProgramBuilder<ContextType> getDepthMapProgramBuilder(ContextType context)
+    private static <ContextType extends Context<ContextType>> ProgramBuilder<ContextType> getDepthMapProgramBuilder(@NotNull ContextType context)
     {
         return context.getShaderProgramBuilder()
             .addShader(ShaderType.VERTEX, new File("shaders/common/depth.vert"))
             .addShader(ShaderType.FRAGMENT, new File("shaders/common/depth.frag"));
     }
 
-    public void generateDepthMap(View view, Framebuffer<ContextType> framebuffer)
+    public void generateDepthMap(@NotNull View view, @NotNull Framebuffer<ContextType> framebuffer)
     {
         framebuffer.clearDepthBuffer();
 
@@ -75,7 +85,7 @@ public final class DepthMapGenerator<ContextType extends Context<ContextType>> i
      * @param framebuffer
      * @return The shadow matrix
      */
-    public Matrix4 generateShadowMap(View view, Framebuffer<ContextType> framebuffer)
+    public @NotNull Matrix4 generateShadowMap(@NotNull View view, @NotNull Framebuffer<ContextType> framebuffer)
     {
         framebuffer.clearDepthBuffer();
 

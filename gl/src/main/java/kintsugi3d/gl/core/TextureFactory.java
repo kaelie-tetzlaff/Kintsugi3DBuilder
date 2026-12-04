@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.gl.core;
@@ -14,6 +18,8 @@ package kintsugi3d.gl.core;
 import kintsugi3d.gl.builders.*;
 import kintsugi3d.gl.nativebuffer.ReadonlyNativeVectorBuffer;
 import kintsugi3d.gl.types.AbstractDataType;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -31,7 +37,7 @@ public interface TextureFactory<ContextType extends Context<ContextType>>
      * @throws IOException Upon a File I/O problem when reading the images.
      */
     ColorTextureBuilder<ContextType, ? extends Texture2D<ContextType>>
-    build2DColorTextureFromStreamWithMask(InputStream imageStream, InputStream maskStream, boolean flipVertical) throws IOException;
+    build2DColorTextureFromStreamWithMask(InputStream imageStream, @Nullable InputStream maskStream, boolean flipVertical) throws IOException;
 
     /**
      * Gets a builder object for a 2D color texture to be loaded from an arbitrary input stream along with a separate stream containing an alpha mask.
@@ -47,7 +53,7 @@ public interface TextureFactory<ContextType extends Context<ContextType>>
      */
     <MappedType> ColorTextureBuilder<ContextType, ? extends Texture2D<ContextType>>
     build2DColorTextureFromStreamWithMask(
-        InputStream imageStream, InputStream maskStream, boolean flipVertical,
+        InputStream imageStream, @Nullable InputStream maskStream, boolean flipVertical,
         AbstractDataType<? super MappedType> mappedType, Function<Color, MappedType> mappingFunction) throws IOException;
 
     /**
@@ -59,7 +65,7 @@ public interface TextureFactory<ContextType extends Context<ContextType>>
      * @throws IOException Upon a File I/O problem when reading the images.
      */
     ColorTextureBuilder<ContextType, ? extends Texture2D<ContextType>>
-    build2DColorHDRTextureFromStreamWithMask(BufferedInputStream imageStream, InputStream maskStream, boolean flipVertical) throws IOException;
+    build2DColorHDRTextureFromStreamWithMask(BufferedInputStream imageStream, @Nullable InputStream maskStream, boolean flipVertical) throws IOException;
 
     /**
      * Gets a builder object for a 2D color texture to be loaded from an image along with a separate mask image.
@@ -69,7 +75,7 @@ public interface TextureFactory<ContextType extends Context<ContextType>>
      * @return The builder object for the texture.
      */
     ColorTextureBuilder<ContextType, ? extends Texture2D<ContextType>>
-    build2DColorTextureFromImageWithMask(BufferedImage colorImage, BufferedImage maskImage, boolean flipVertical);
+    build2DColorTextureFromImageWithMask(BufferedImage colorImage, @Nullable BufferedImage maskImage, boolean flipVertical);
 
     /**
      * Gets a builder object for a 2D color texture to be loaded from an image along with a separate mask image.
@@ -84,7 +90,7 @@ public interface TextureFactory<ContextType extends Context<ContextType>>
      */
     <MappedType> ColorTextureBuilder<ContextType, ? extends Texture2D<ContextType>>
     build2DColorTextureFromImageWithMask(
-        BufferedImage colorImage, BufferedImage maskImage, boolean flipVertical,
+        BufferedImage colorImage, @Nullable BufferedImage maskImage, boolean flipVertical,
         AbstractDataType<? super MappedType> mappedType, Function<Color, MappedType> mappingFunction);
 
     /**
@@ -128,7 +134,7 @@ public interface TextureFactory<ContextType extends Context<ContextType>>
      * @throws IOException Upon a File I/O problem when reading the images.
      */
     default ColorTextureBuilder<ContextType, ? extends Texture2D<ContextType>>
-    build2DColorTextureFromFileWithMask(File imageFile, File maskFile, boolean flipVertical) throws IOException
+    build2DColorTextureFromFileWithMask(@NotNull File imageFile, @NotNull File maskFile, boolean flipVertical) throws IOException
     {
         if (imageFile.getName().endsWith(".hdr"))
         {
@@ -154,7 +160,7 @@ public interface TextureFactory<ContextType extends Context<ContextType>>
      */
     default <MappedType> ColorTextureBuilder<ContextType, ? extends Texture2D<ContextType>>
     build2DColorTextureFromFileWithMask(
-        File imageFile, File maskFile, boolean flipVertical,
+        @NotNull File imageFile, @NotNull File maskFile, boolean flipVertical,
         AbstractDataType<? super MappedType> mappedType, Function<Color, MappedType> mappingFunction) throws IOException
     {
         return build2DColorTextureFromStreamWithMask(new FileInputStream(imageFile), new FileInputStream(maskFile), flipVertical,
@@ -182,7 +188,7 @@ public interface TextureFactory<ContextType extends Context<ContextType>>
      * @throws IOException Upon a File I/O problem when reading the images.
      */
     default ColorTextureBuilder<ContextType, ? extends Texture2D<ContextType>>
-    build2DColorTextureFromFile(File imageFile, boolean flipVertical) throws IOException
+    build2DColorTextureFromFile(@NotNull File imageFile, boolean flipVertical) throws IOException
     {
         if (imageFile.getName().endsWith(".hdr"))
         {
@@ -206,8 +212,8 @@ public interface TextureFactory<ContextType extends Context<ContextType>>
      * @throws IOException Upon a File I/O problem when reading the images.
      */
     default <MappedType> ColorTextureBuilder<ContextType, ? extends Texture2D<ContextType>>
-    build2DColorTextureFromFile(File imageFile, boolean flipVertical,
-        AbstractDataType<? super MappedType> mappedType, Function<Color, MappedType> mappingFunction) throws IOException
+    build2DColorTextureFromFile(@NotNull File imageFile, boolean flipVertical,
+                                AbstractDataType<? super MappedType> mappedType, Function<Color, MappedType> mappingFunction) throws IOException
     {
         return build2DColorTextureFromStream(new FileInputStream(imageFile), flipVertical, mappedType, mappingFunction);
     }

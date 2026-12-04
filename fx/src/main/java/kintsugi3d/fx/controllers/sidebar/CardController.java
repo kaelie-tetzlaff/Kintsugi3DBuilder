@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.fx.controllers.sidebar;
@@ -20,6 +24,7 @@ import javafx.beans.property.SimpleObjectProperty;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
+import javafx.scene.Node;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
@@ -31,6 +36,8 @@ import javafx.scene.shape.Rectangle;
 import kintsugi3d.builder.state.cards.ProjectDataCard;
 import kintsugi3d.builder.util.AppIcon;
 import kintsugi3d.fx.internal.ObservableCardsModel;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.util.Locale;
@@ -61,13 +68,16 @@ public class CardController
 
     private final ObjectProperty<Image> previewImage = new SimpleObjectProperty<>(AppIcon.getImage());
     private File currentPreviewImageFile;
-    private File loadedPreviewImageFile;
+    private @Nullable File loadedPreviewImageFile;
 
-    public void init(ObservableCardsModel<?> cardsModel, ProjectDataCard dataCard)
+    /** True while any ButtonBase child of the card (e.g. a dynamically added card-button) is pressed. */
+    private static final PseudoClass CHILD_PRESSED_PSEUDOCLASS = PseudoClass.getPseudoClass("child-pressed");
+
+    public final void init(@SuppressWarnings("ParameterHidesMemberVariable") ObservableCardsModel<?> cardsModel, @NotNull ProjectDataCard dataCard)
     {
         this.cardsModel = cardsModel;
 
-        this.setCardVisibility(false);
+        setCardVisibility(false);
 
         if (dataCard.getFullResImageFilePath() == null) //if file path is null it disables the checkboxes for the icons
         {
@@ -100,9 +110,9 @@ public class CardController
         }
     }
 
-    public void refresh(ProjectDataCard refreshedDataCard)
+    public final void refresh(@NotNull ProjectDataCard refreshedDataCard)
     {
-        this.cardId = refreshedDataCard.getCardId();
+        cardId = refreshedDataCard.getCardId();
 
         if (refreshedDataCard.isEnabled())
         {
@@ -132,7 +142,7 @@ public class CardController
 
         // Style when selected
         borderBox.styleProperty().bind(Bindings.when(selected)
-            .then("-fx-border-color: black; -fx-border-width: 2px;")
+            .then("-fx-border-color: #ADADAD; -fx-border-width: 2px;")
             .otherwise(""));
         dataCardPane.styleProperty().bind(Bindings.when(selected)
             .then("-fx-padding: 2px;")
@@ -160,8 +170,14 @@ public class CardController
             VBox.setMargin(caption, new Insets(0, 0, 8, 4));
         });
 
-        ActionButtonFactory.createActionButtons(refreshedDataCard.getActions(), buttonBox,
-            "card-button", "card-separator");
+        ActionButtonFactory.createActionButtons(refreshedDataCard.getActions(), buttonBox, "card-button", "card-separator");
+
+        // Pressing a button shouldn't give the "pressed" appearance to the containing card.
+        for (Node button : buttonBox.getChildren())
+        {
+            button.pressedProperty().addListener((observable, wasPressed, isPressed) ->
+                dataCardPane.pseudoClassStateChanged(CHILD_PRESSED_PSEUDOCLASS, isPressed));
+        }
 
         currentPreviewImageFile = new File(refreshedDataCard.getThumbnailPath());
 
@@ -179,18 +195,18 @@ public class CardController
         createBindings(cardIcon, hoverRectangle);//easy method to bind Rectangle to ImageView
     }
 
-    public void setCardVisibility(boolean visibility)
+    public final void setCardVisibility(boolean visibility)
     {
         dataCardPane.setVisible(visibility);
     }
 
-    public boolean doesTitleContainString(String str)
+    public final boolean doesTitleContainString(@NotNull String str)
     {
         return cardTitle.getText().toLowerCase(Locale.ROOT).contains(str.toLowerCase(Locale.ROOT));
     }
 
     @FXML
-    public void cardClicked()
+    public final void cardClicked()
     {
         if (cardsModel.isExpanded(cardId))
         {
@@ -203,13 +219,13 @@ public class CardController
     }
 
     @FXML
-    public void expansionToggleClicked(MouseEvent e)
+    public final void expansionToggleClicked(@NotNull MouseEvent e)
     {
         cardClicked();
         e.consume();
     }
 
-    public VBox getCard()
+    public final VBox getCard()
     {
         return dataCardPane;
     }
@@ -219,7 +235,7 @@ public class CardController
      * This method does addSelected to global tab models.
      */
     @FXML
-    public void select()
+    public final void select()
     {
         if (cardsModel.isSelected(cardId))
         {
@@ -238,7 +254,7 @@ public class CardController
      * @param iView
      * @param cBox
      */
-    private static void createBindings(ImageView iView, CheckBox cBox)
+    private static void createBindings(@NotNull ImageView iView, @NotNull CheckBox cBox)
     {
         //Gets double binding from createImageBinding methods
         DoubleBinding imageWidth = createImageBindingWidth(iView);
@@ -261,7 +277,7 @@ public class CardController
      * @param iView
      * @param rBox
      */
-    private static void createBindings(ImageView iView, Rectangle rBox)
+    private static void createBindings(@NotNull ImageView iView, @NotNull Rectangle rBox)
     {
         rBox.widthProperty().bind(createImageBindingWidth(iView));
         rBox.heightProperty().bind(createImageBindingHeight(iView));
@@ -272,7 +288,7 @@ public class CardController
      * @param iView
      * @return
      */
-    private static DoubleBinding createImageBindingWidth(ImageView iView)
+    private static @NotNull DoubleBinding createImageBindingWidth(@NotNull ImageView iView)
     {
         return Bindings.createDoubleBinding(() -> iView.getLayoutBounds().getWidth(), iView.layoutBoundsProperty());
     }
@@ -282,7 +298,7 @@ public class CardController
      * @param iView
      * @return
      */
-    private static DoubleBinding createImageBindingHeight(ImageView iView)
+    private static @NotNull DoubleBinding createImageBindingHeight(@NotNull ImageView iView)
     {
         return Bindings.createDoubleBinding(() -> iView.getLayoutBounds().getHeight(), iView.layoutBoundsProperty());
     }
@@ -293,7 +309,7 @@ public class CardController
      * These methods don't activate if selectionBox is hidden/disbled (filePath == null)
      */
     @FXML
-    public void hoverStart()
+    public final void hoverStart()
     {
         hoverRectangle.setVisible(true);
     }
@@ -303,7 +319,7 @@ public class CardController
      * of hoverRectangle to false (which makes the icon go back to normal)
      */
     @FXML
-    public void hoverEnd()
+    public final void hoverEnd()
     {
         hoverRectangle.setVisible(false);
     }
@@ -311,7 +327,7 @@ public class CardController
     /**
      * Sets the selectionBox state to false
      */
-    public void updateCheckBox()
+    public final void updateCheckBox()
     {
         selectionBox.setSelected(false);
     }

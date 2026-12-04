@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.app.test;
@@ -35,7 +39,10 @@ import kintsugi3d.builder.state.settings.GeneralSettingsModel;
 import kintsugi3d.builder.util.ApplicationFolders;
 import kintsugi3d.builder.util.logging.LogMessage;
 import kintsugi3d.builder.util.logging.LogMessageListener;
+import kintsugi3d.gl.interactive.ProgressMonitor;
+import kintsugi3d.gl.interactive.UserCancellationException;
 import kintsugi3d.gl.vecmath.Vector3;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.*;
 import org.lwjgl.system.Configuration;
 import org.slf4j.Logger;
@@ -81,6 +88,8 @@ public class SmokeTest
     private static final AtomicBoolean EXPORT_FINISHED = new AtomicBoolean(false);
     private static final AtomicInteger PROCESSED_COUNTER = new AtomicInteger(0);
     private static final AtomicInteger SAVE_COUNTER = new AtomicInteger(0);
+    private static final AtomicBoolean BLOCKED = new AtomicBoolean(false);
+
     private static final long TIMEOUT = TimeUnit.SECONDS.toNanos(600);
     
     private static final ClassLoader CLASS_LOADER = SmokeTest.class.getClassLoader();
@@ -95,7 +104,7 @@ public class SmokeTest
     private static class TestLogListener implements LogMessageListener
     {
         @Override
-        public void newLogMessage(LogMessage logMessage)
+        public final void newLogMessage(@NotNull LogMessage logMessage)
         {
             // Only record errors, and only note the first error in a run.
             if (logMessage.getLogLevel() == Level.ERROR && LOG_ERROR.get() == null)
@@ -131,7 +140,7 @@ public class SmokeTest
 
         LOG.debug("Waiting for rendering thread.");
 
-        while (!Global.io().hasValidHandler())
+        while (!Global.io().isInitialized())
         {
             Thread.onSpinWait();
         }
@@ -153,6 +162,8 @@ public class SmokeTest
         // Set system properties, etc. that need to be set before anything touches LWJGL
         // (which could happen indirectly i.e. by loading Kintsugi's matrix math classes)
         Configuration.DEBUG.set(true);
+
+        //noinspection UseOfSystemOutOrSystemErr
         Configuration.DEBUG_STREAM.set(System.out);
 
         // Attach log listener
@@ -167,16 +178,17 @@ public class SmokeTest
     }
 
     @BeforeEach
-    void setup()
+    final void setup()
     {
         LOG.debug("Entering test setup.");
 
         // Clear errors and warnings for next test.
         TESTING_STATE.clearErrorsAndWarnings();
         LOG_ERROR.set(null);
+        BLOCKED.set(false);
 
         // Make sure there is no project open.
-        if (Global.io().getLoadedViewSet() != null)
+        if (Global.io().getLoadedViewSetOrNull() != null)
         {
             closeAndWait();
         }
@@ -193,7 +205,7 @@ public class SmokeTest
     }
 
     @AfterEach
-    void tearDown()
+    final void tearDown()
     {
         LOG.debug("Cleaning up after test...");
 
@@ -227,22 +239,86 @@ public class SmokeTest
             LOG.info("Project Saved");
             SAVE_COUNTER.incrementAndGet();
         });
+
+        Global.io().addProgressMonitor(new ProgressMonitor()
+        {
+            @Override
+            public void allowUserCancellation()
+            {
+            }
+
+            @Override
+            public void cancelComplete(UserCancellationException e)
+            {
+            }
+
+            @Override
+            public void start()
+            {
+            }
+
+            @Override
+            public void setProcessName(String processName)
+            {
+            }
+
+            @Override
+            public void setStageCount(int count)
+            {
+            }
+
+            @Override
+            public void setStage(int stage, String message)
+            {
+            }
+
+            @Override
+            public void advanceStage(String message)
+            {
+            }
+
+            @Override
+            public void setMaxProgress(double maxProgress)
+            {
+            }
+
+            @Override
+            public void setProgress(double progress, String message)
+            {
+            }
+
+            @Override
+            public void complete()
+            {
+            }
+
+            @Override
+            public void fail(Throwable e)
+            {
+            }
+
+            @Override
+            public void blocked()
+            {
+                BLOCKED.set(true);
+            }
+        });
     }
 
-    private static void waitFor(BooleanSupplier finished, String operation)
+    private static void waitFor(@NotNull BooleanSupplier finished, String operation)
     {
-        List<ErrorMessage> errorsLive = TESTING_STATE.getErrors();
-        int startingErrorCount = errorsLive.size();
+        int startingErrorCount = TESTING_STATE.getErrors().size();
         long start = System.nanoTime();
         while (!finished.getAsBoolean())
         {
-            int currentErrorCount = errorsLive.size();
+            List<ErrorMessage> errors = TESTING_STATE.getErrors();
+            int currentErrorCount = errors.size();
             if (currentErrorCount > startingErrorCount)
             {
-                ErrorMessage firstError = errorsLive.get(startingErrorCount);
+                ErrorMessage firstError = errors.get(startingErrorCount);
                 throw new ReportedErrorException(
-                    String.format("Error occurred during project %s: %s", operation, firstError.message),
-                    firstError.throwable);
+                    String.format("Error occurred during project %s: %s", operation, firstError.getMessage()),
+                    firstError.getThrowable());
             }
 
             if (System.nanoTime() - start > TIMEOUT)
@@ -250,11 +326,16 @@ public class SmokeTest
                 fail(String.format("Timed out waiting for project %s", operation));
             }
 
+            if (BLOCKED.get())
+            {
+                fail("Process blocked.");
+            }
+
             Thread.onSpinWait();
         }
     }
 
-    private static void waitFor(AtomicBoolean finished, String operation)
+    private static void waitFor(@NotNull AtomicBoolean finished, String operation)
     {
         waitFor(finished::get, operation);
     }
@@ -320,7 +401,7 @@ public class SmokeTest
             projectSettings.set("textureSampledSize", TEXTURE_SAMPLED_SIZE);
             projectSettings.set("textureSubdivSize", TEXTURE_SUBDIV_SIZE);
             SpecularFitRequest request = SpecularFitRequest.createBasisAndTexturesOptimizationRequest();
-            Rendering.getRequestQueue().addGraphicsRequest(request);
+            Rendering.getRequestQueue().addTextureReplacementGraphicsRequest(request);
         });
 
         LOG.debug("Waiting for processing to complete...");
@@ -350,7 +431,7 @@ public class SmokeTest
         assertNotNull(Global.io().getLoadedGeometry());
         assertNotNull(Global.io().getViewSetFile());
         assertNotNull(Global.io().getLoadOptionsModel());
-        assertTrue(Global.io().hasLoadedRenderable());
+        assertNotNull(Global.io().getMainRenderable());
     }
 
     private static void assertCameras(int expected)
@@ -390,7 +471,7 @@ public class SmokeTest
 
     @Test
     @DisplayName("Rodin fit, from Metashape export")
-    void testFit_rodinMetashape() throws URISyntaxException
+    final void testFit_rodinMetashape() throws URISyntaxException
     {
         testFitLooseFiles(
             "Rodin/Mia_001239_Rodin_90cameras.xml",
@@ -402,10 +483,9 @@ public class SmokeTest
 
     @Test
     @DisplayName("Rodin fit, from Psx import")
-    void testFit_rodinPsx() throws URISyntaxException
+    final void testFit_rodinPsx() throws URISyntaxException
     {
-        File psxFile = new File(
-            Objects.requireNonNull(CLASS_LOADER.getResource("Rodin/Mia_001239_Rodin_301.psx")).toURI());
+        File psxFile = getTestResource("Rodin/Mia_001239_Rodin_301.psx");
 
         testFitPsx(
             psxFile,
@@ -414,12 +494,18 @@ public class SmokeTest
         verifyProject(90);
     }
 
+    private static @NotNull File getTestResource(String resourceName) throws URISyntaxException
+    {
+        return new File(Objects.requireNonNull(CLASS_LOADER.getResource(resourceName),
+                String.format("Could not find testing resource: %s", resourceName))
+            .toURI());
+    }
+
     @Test
     @DisplayName("Rodin fit, Reload_Both Test")
-    void testFit_rodinReload() throws URISyntaxException
+    final void testFit_rodinReload() throws URISyntaxException
     {
-        File projectFile = new File(
-            Objects.requireNonNull(CLASS_LOADER.getResource("Rodin/Rodin_psx.k3d")).toURI());
+        File projectFile = getTestResource("Rodin/Rodin_psx.k3d");
 
         testFitReload(
             projectFile,
@@ -431,7 +517,7 @@ public class SmokeTest
 
     @Test
     @DisplayName("Rodin fit, Wrong Directory")
-    void testFit_rodin_wrongDirectory()
+    final void testFit_rodin_wrongDirectory()
     {
         assertThrows(
             NullPointerException.class,
@@ -445,7 +531,7 @@ public class SmokeTest
 
     @Test
     @DisplayName("Rodin fit, Wrong Camera File")
-    void testFit_rodinMetashape_expectedFailure()
+    final void testFit_rodinMetashape_expectedFailure()
     {
         assertThrows(
             ReportedErrorException.class,
@@ -459,10 +545,9 @@ public class SmokeTest
 
     @Test
     @DisplayName("Rodin fit, Reload_First Test")
-    void testFit_rodinReloadFirst() throws URISyntaxException
+    final void testFit_rodinReloadFirst() throws URISyntaxException
     {
-        File projectFile = new File(
-            Objects.requireNonNull(CLASS_LOADER.getResource("Rodin/Rodin_psx.k3d")).toURI());
+        File projectFile = getTestResource("Rodin/Rodin_psx.k3d");
 
         testFitReload(
             projectFile,
@@ -474,10 +559,9 @@ public class SmokeTest
 
     @Test
     @DisplayName("Rodin fit, Reload_Second Test")
-    void testFit_rodinReloadSecond() throws URISyntaxException
+    final void testFit_rodinReloadSecond() throws URISyntaxException
     {
-        File projectFile = new File(
-            Objects.requireNonNull(CLASS_LOADER.getResource("Rodin/Rodin_psx.k3d")).toURI());
+        File projectFile = getTestResource("Rodin/Rodin_psx.k3d");
 
         testFitReload(
             projectFile,
@@ -489,10 +573,9 @@ public class SmokeTest
 
     @Test
     @DisplayName("Rodin fit, Export Test")
-    void testFit_rodinExport() throws URISyntaxException
+    final void testFit_rodinExport() throws URISyntaxException
     {
-        File projectFile = new File(
-            Objects.requireNonNull(CLASS_LOADER.getResource("Rodin/Rodin_psx.k3d")).toURI());
+        File projectFile = getTestResource("Rodin/Rodin_psx.k3d");
         MaterialExporterFactory exporterFactory = Kintsugi3DViewerExporterFactory.getInstance();
         testFitExport(
             projectFile,
@@ -505,10 +588,9 @@ public class SmokeTest
 
     @Test
     @DisplayName("Rodin fit, Specular Export Test")
-    void testFit_rodinSpecExport() throws URISyntaxException
+    final void testFit_rodinSpecExport() throws URISyntaxException
     {
-        File projectFile = new File(
-            Objects.requireNonNull(CLASS_LOADER.getResource("Rodin/Rodin_psx.k3d")).toURI());
+        File projectFile = getTestResource("Rodin/Rodin_psx.k3d");
         MaterialExporterFactory exporterFactory = USDZSpecularExporterFactory.getInstance();
         testFitExport(
             projectFile,
@@ -521,10 +603,9 @@ public class SmokeTest
 
     @Test
     @DisplayName("Rodin fit, Metallic Export Test")
-    void testFit_rodinMetallicExport() throws URISyntaxException
+    final void testFit_rodinMetallicExport() throws URISyntaxException
     {
-        File projectFile = new File(
-            Objects.requireNonNull(CLASS_LOADER.getResource("Rodin/Rodin_psx.k3d")).toURI());
+        File projectFile = getTestResource("Rodin/Rodin_psx.k3d");
         MaterialExporterFactory exporterFactory = USDZMetallicExporterFactory.getInstance();
         testFitExport(
             projectFile,
@@ -537,10 +618,9 @@ public class SmokeTest
 
     @Test
     @DisplayName("Rodin fit, Reload_Both Test")
-    void testFit_rodinReloadfromVset() throws URISyntaxException
+    final void testFit_rodinReloadfromVset() throws URISyntaxException
     {
-        File projectFile = new File(Objects.requireNonNull(CLASS_LOADER.getResource(
-            "Rodin/Rodin_psx.k3d.files/Rodin_psx.k3d.vset")).toURI());
+        File projectFile = getTestResource("Rodin/Rodin_psx.k3d.files/Rodin_psx.k3d.vset");
 
         testFitReload(
             projectFile,
@@ -552,10 +632,9 @@ public class SmokeTest
 
     @Test
     @DisplayName("Rodin fit, Light Calibration Test")
-    void testFit_rodinLightCalibration() throws URISyntaxException, IOException
+    final void testFit_rodinLightCalibration() throws URISyntaxException, IOException
     {
-        File projectFile = new File(Objects.requireNonNull(CLASS_LOADER.getResource(
-            "Rodin/Rodin_psx.k3d.files/Rodin_psx.k3d.vset")).toURI());
+        File projectFile = getTestResource("Rodin/Rodin_psx.k3d.files/Rodin_psx.k3d.vset");
 
         testFitLightCalibration(
             projectFile,
@@ -570,7 +649,7 @@ public class SmokeTest
 
     @Test
     @DisplayName("Katrina Fuller fit, from Metashape export")
-    void testFit_katrinaFullerMetashape() throws URISyntaxException
+    final void testFit_katrinaFullerMetashape() throws URISyntaxException
     {
         testFitLooseFiles(
             "KatrinaFuller/Mia_124131_KratinaFuller_168cameras.files.xml",
@@ -585,7 +664,7 @@ public class SmokeTest
 
     @Test
     @DisplayName("Katrina Fuller fit, from Reality Capture export")
-    void testFit_katrinaFullerRealityCapture() throws URISyntaxException
+    final void testFit_katrinaFullerRealityCapture() throws URISyntaxException
     {
         testFitLooseFiles(
             "KatrinaFuller/katrinafuller-realitycapture.csv",
@@ -598,10 +677,9 @@ public class SmokeTest
 
     @Test
     @DisplayName("Katrina Fuller fit, Reload_Both Test")
-    void testFit_katrinaFullerReload() throws URISyntaxException
+    final void testFit_katrinaFullerReload() throws URISyntaxException
     {
-        File projectFile = new File(Objects.requireNonNull(CLASS_LOADER.getResource(
-            "KatrinaFuller/KatrinaFuller_realitycapture.k3d")).toURI());
+        File projectFile = getTestResource("KatrinaFuller/KatrinaFuller_realitycapture.k3d");
 
         testFitReload(
             projectFile,
@@ -613,10 +691,9 @@ public class SmokeTest
 
     @Test
     @DisplayName("Katrina Fuller fit, Reload_First Test")
-    void testFit_katrinaFullerReloadFirst() throws URISyntaxException
+    final void testFit_katrinaFullerReloadFirst() throws URISyntaxException
     {
-        File projectFile = new File(Objects.requireNonNull(CLASS_LOADER.getResource(
-            "KatrinaFuller/KatrinaFuller_realitycapture.k3d")).toURI());
+        File projectFile = getTestResource("KatrinaFuller/KatrinaFuller_realitycapture.k3d");
 
         testFitReload(
             projectFile,
@@ -628,10 +705,9 @@ public class SmokeTest
 
     @Test
     @DisplayName("Katrina Fuller fit, Reload_Second Test")
-    void testFit_katrinaFullerReloadSecond() throws URISyntaxException
+    final void testFit_katrinaFullerReloadSecond() throws URISyntaxException
     {
-        File projectFile = new File(Objects.requireNonNull(CLASS_LOADER.getResource(
-            "KatrinaFuller/KatrinaFuller_realitycapture.k3d")).toURI());
+        File projectFile = getTestResource("KatrinaFuller/KatrinaFuller_realitycapture.k3d");
 
         testFitReload(
             projectFile,
@@ -643,10 +719,9 @@ public class SmokeTest
 
     @Test
     @DisplayName("Katrina Fuller fit, Export Test")
-    void testFit_katrinaFullerExport() throws URISyntaxException
+    final void testFit_katrinaFullerExport() throws URISyntaxException
     {
-        File projectFile = new File(Objects.requireNonNull(CLASS_LOADER.getResource(
-            "KatrinaFuller/KatrinaFuller_realitycapture.k3d")).toURI());
+        File projectFile = getTestResource("KatrinaFuller/KatrinaFuller_realitycapture.k3d");
         MaterialExporterFactory exporterFactory = USDZSpecularExporterFactory.getInstance();
         testFitExport(
             projectFile,
@@ -660,10 +735,9 @@ public class SmokeTest
 
     @Test
     @DisplayName("Katrina Fuller fit, Specular Export Test")
-    void testFit_katrinaFullerSpecExport() throws URISyntaxException
+    final void testFit_katrinaFullerSpecExport() throws URISyntaxException
     {
-        File projectFile = new File(Objects.requireNonNull(CLASS_LOADER.getResource(
-            "KatrinaFuller/KatrinaFuller_realitycapture.k3d")).toURI());
+        File projectFile = getTestResource("KatrinaFuller/KatrinaFuller_realitycapture.k3d");
         MaterialExporterFactory exporterFactory = USDZSpecularExporterFactory.getInstance();
         testFitExport(
             projectFile,
@@ -676,10 +750,9 @@ public class SmokeTest
 
     @Test
     @DisplayName("Katrina Fuller fit, Metallic Export Test")
-    void testFit_katrinaFullerMetallicExport() throws URISyntaxException
+    final void testFit_katrinaFullerMetallicExport() throws URISyntaxException
     {
-        File projectFile = new File(Objects.requireNonNull(CLASS_LOADER.getResource(
-            "KatrinaFuller/KatrinaFuller_realitycapture.k3d")).toURI());
+        File projectFile = getTestResource("KatrinaFuller/KatrinaFuller_realitycapture.k3d");
         MaterialExporterFactory exporterFactory = USDZSpecularExporterFactory.getInstance();
         testFitExport(
             projectFile,
@@ -692,10 +765,9 @@ public class SmokeTest
 
     @Test
     @DisplayName("Katrina Fuller fit, Reload_Vset Test")
-    void testFit_katrinaFullerReloadfromVset() throws URISyntaxException
+    final void testFit_katrinaFullerReloadfromVset() throws URISyntaxException
     {
-        File projectFile = new File(Objects.requireNonNull(CLASS_LOADER.getResource(
-            "KatrinaFuller/KatrinaFuller_realitycapture.k3d.files/KatrinaFuller_realitycapture.k3d.vset")).toURI());
+        File projectFile = getTestResource("KatrinaFuller/KatrinaFuller_realitycapture.k3d.files/KatrinaFuller_realitycapture.k3d.vset");
 
         testFitReload(
             projectFile,
@@ -707,10 +779,9 @@ public class SmokeTest
 
     @Test
     @DisplayName("Katrina Fuller fit, Light Calibration Test")
-    void testFit_katrinaFullerLightCalibration() throws URISyntaxException, IOException
+    final void testFit_katrinaFullerLightCalibration() throws URISyntaxException, IOException
     {
-        File projectFile = new File(Objects.requireNonNull(CLASS_LOADER.getResource(
-            "KatrinaFuller/KatrinaFuller_realitycapture.k3d.files/KatrinaFuller_realitycapture.k3d.vset")).toURI());
+        File projectFile = getTestResource("KatrinaFuller/KatrinaFuller_realitycapture.k3d.files/KatrinaFuller_realitycapture.k3d.vset");
 
         testFitLightCalibration(
             projectFile,
@@ -727,35 +798,35 @@ public class SmokeTest
         throws URISyntaxException
     {
         ViewSetLoadOptions viewSetLoadOptions = new ViewSetLoadOptions();
-        viewSetLoadOptions.geometryFile = new File(Objects.requireNonNull(CLASS_LOADER.getResource(geometry)).toURI());
-        viewSetLoadOptions.mainDirectories.fullResImageDirectory =
-            new File(Objects.requireNonNull(CLASS_LOADER.getResource(imageDirectory)).toURI());
-        viewSetLoadOptions.mainDirectories.fullResImagesNeedUndistort = true;
+        viewSetLoadOptions.setGeometryFile(getTestResource(geometry));
+        viewSetLoadOptions.getMainDirectories().setFullResImageDirectory(getTestResource(imageDirectory));
+        viewSetLoadOptions.getMainDirectories().setFullResImagesNeedUndistort(true);
 
         LOAD_FINISHED.set(false);
         File newFile = new File(TEST_OUTPUT_DIR,String.format("%s.k3d", testName));
 
-        Global.io().loadFromLooseFiles(newFile, testName,
-            new File(Objects.requireNonNull(CLASS_LOADER.getResource(cameras)).toURI()), viewSetLoadOptions);
+        Global.io().requestLoadFromLooseFiles(newFile, testName,
+            getTestResource(cameras), viewSetLoadOptions);
         waitForLoad();
 
         runSpecularFit();
     }
     
-    private static void testFitPsx(File psxFile, String imageDirectory, String testName)
+    private static void testFitPsx(@NotNull File psxFile, String imageDirectory, String testName)
         throws URISyntaxException
     {
         MetashapeDocument doc = new MetashapeDocument(psxFile.getAbsolutePath());
         MetashapeChunk chunk = doc.getSelectedChunk();
+        assertNotNull(chunk);
         MetashapeModel model = chunk.getSelectedModel();
 
         // setting the image directory
-        File imgDir = new File(Objects.requireNonNull(CLASS_LOADER.getResource(imageDirectory)).toURI());
+        File imgDir = getTestResource(imageDirectory);
         model.getLoadPreferences().setFullResOverride(imgDir);
 
         LOAD_FINISHED.set(false);
         File newFile = new File(TEST_OUTPUT_DIR,String.format("%s.k3d", testName));
-        Global.io().loadFromMetashapeModel(newFile, model);
+        Global.io().requestLoadFromMetashapeModel(newFile, model);
         waitForLoad();
 
         runSpecularFit();
@@ -766,10 +837,10 @@ public class SmokeTest
     {
         // --- FIRST LOAD ---
         LOAD_FINISHED.set(false);
-        Global.io().loadExistingProject(projectFile);
+        Global.io().requestLoadExistingProject(projectFile);
         waitForLoad();
 
-        File imgDir = new File(Objects.requireNonNull(CLASS_LOADER.getResource(imageDirectory)).toURI());
+        File imgDir = getTestResource(imageDirectory);
         Global.io().getLoadedViewSet().setFullResImageDirectory(imgDir);
 
         // --- FIRST PROCESS ---
@@ -783,7 +854,7 @@ public class SmokeTest
 
         // --- SECOND LOAD ---
         LOAD_FINISHED.set(false);
-        Global.io().loadExistingProject(projectFile);
+        Global.io().requestLoadExistingProject(projectFile);
         waitForLoad();
 
         // --- SECOND PROCESS ---
@@ -803,10 +874,10 @@ public class SmokeTest
 
         // --- LOAD ---
         LOAD_FINISHED.set(false);
-        Global.io().loadExistingProject(projectFile);
+        Global.io().requestLoadExistingProject(projectFile);
         waitForLoad();
 
-        File imgDir =  new File(Objects.requireNonNull(CLASS_LOADER.getResource(imageDirectory)).toURI());
+        File imgDir = getTestResource(imageDirectory);
         Global.io().getLoadedViewSet().setFullResImageDirectory(imgDir);
 
         // --- PROCESS ---
@@ -814,7 +885,7 @@ public class SmokeTest
 
         EXPORT_FINISHED.set(false);
         File newFile = new File("test-output/export-output",String.format("%s.k3d",testName));
-        Rendering.getRequestQueue().addGraphicsRequest(new ExportTexturesRequest(newFile, settings, () ->
+        Rendering.getRequestQueue().addImageBasedGraphicsRequest(new ExportTexturesRequest(newFile, settings, () ->
         {
             LOG.info("Project Exported");
             EXPORT_FINISHED.set(true);
@@ -828,20 +899,19 @@ public class SmokeTest
     {
         // --- LOAD ---
         LOAD_FINISHED.set(false);
-        Global.io().loadExistingProject(projectFile);
+        Global.io().requestLoadExistingProject(projectFile);
         waitForLoad();
 
-        File imgDir =  new File(Objects.requireNonNull(CLASS_LOADER.getResource(imageDirectory)).toURI());
-        Global.io().getLoadedViewSet().setFullResImageDirectory(imgDir);
+        ViewSet viewSet = Global.io().getLoadedViewSetOrNull();
+        assertNotNull(viewSet);
+
+        File imgDir = getTestResource(imageDirectory);
+        viewSet.setFullResImageDirectory(imgDir);
 
         // Run with default project lights
         runSpecularFit();
 
-        ViewSet viewSet = Global.io().getLoadedViewSet();
-
-        assertNotNull(viewSet);
         assertTrue(viewSet.getLightCount() > 0);
-
         LOG.info("Light count: {}", viewSet.getLightCount());
 
         ArrayList<Vector3> origLightPositions = new ArrayList<>(1);
@@ -863,29 +933,31 @@ public class SmokeTest
             origLightIntensities.add(viewSet.getLightIntensity(i));
         }
 
-        boolean hadCustomEncoding =
-            viewSet.hasCustomLuminanceEncoding();
+        boolean hadCustomEncoding = viewSet.hasCustomLuminanceEncoding();
 
         double[] origLinear = null;
         byte[] origEncoded = null;
 
         if(hadCustomEncoding)
         {
-            origLinear =
-                viewSet.getLinearLuminanceValues();
+            origLinear = viewSet.getLinearLuminanceValues();
 
-            origEncoded =
-                viewSet.getEncodedLuminanceValues();
+            origEncoded = viewSet.getEncodedLuminanceValues();
 
-            double[] modLinear =
-                origLinear.clone();
-
-            for (int i = 0; i < modLinear.length; i++)
+            if (origLinear != null)
             {
-                modLinear[i] *= 1.05;
-            }
+                double[] modLinear = origLinear.clone();
 
-            viewSet.setLuminanceEncoding(modLinear, origEncoded);
+                for (int i = 0; i < modLinear.length; i++)
+                {
+                    modLinear[i] *= 1.05;
+                }
+
+                if (origEncoded != null)
+                {
+                    viewSet.setLuminanceEncoding(modLinear, origEncoded);
+                }
+            }
         }
         else
         {
@@ -940,11 +1012,12 @@ public class SmokeTest
 
             if (hadCustomEncoding)
             {
-                viewSet.setLuminanceEncoding(
-                    origLinear,
-                    origEncoded);
+                assertNotNull(origLinear);
+                assertNotNull(origEncoded);
+                viewSet.setLuminanceEncoding(origLinear, origEncoded);
             }
-            else {
+            else
+            {
                 viewSet.clearLuminanceEncoding();
             }
         }

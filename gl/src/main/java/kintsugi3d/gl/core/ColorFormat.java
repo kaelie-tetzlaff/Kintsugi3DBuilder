@@ -1,15 +1,21 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.gl.core;
+
+import org.jetbrains.annotations.NotNull;
 
 /**
  * Represents an internal color format to be used by a framebuffer or texture.
@@ -100,6 +106,11 @@ public final class ColorFormat
         this.dataType = dataType;
     }
 
+    public boolean isInteger()
+    {
+        return dataType == DataType.UNSIGNED_INTEGER || dataType == DataType.SIGNED_INTEGER;
+    }
+
     /**
      * Creates a custom color format by specifying the target precision (in bits) for each color component
      * @param redBits The desired number of bits to be allocated for the red component.
@@ -109,7 +120,7 @@ public final class ColorFormat
      * @param dataType The data type of each component in the color.
      * @return An object representing the requested color format.
      */
-    public static ColorFormat createCustom(int redBits, int greenBits, int blueBits, int alphaBits, DataType dataType)
+    public static @NotNull ColorFormat createCustom(int redBits, int greenBits, int blueBits, int alphaBits, DataType dataType)
     {
         return new ColorFormat(redBits, greenBits, blueBits, alphaBits, dataType);
     }

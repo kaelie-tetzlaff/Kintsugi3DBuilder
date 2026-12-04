@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.optimization;
@@ -14,6 +18,7 @@ package kintsugi3d.optimization;
 import kintsugi3d.gl.builders.ProgramBuilder;
 import kintsugi3d.gl.builders.framebuffer.FramebufferObjectBuilder;
 import kintsugi3d.gl.core.*;
+import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.util.Collection;
@@ -34,7 +39,7 @@ public class ShaderBasedOptimization<ContextType extends Context<ContextType>> i
     private final FramebufferObject<ContextType> framebuffer1;
     private final FramebufferObject<ContextType> framebuffer2;
 
-    private final Drawable<ContextType> estimationDrawable;
+    private final DrawableResource<ContextType> estimationDrawable;
 
     // References to the two framebuffers that can swap (double-buffering)
     private FramebufferObject<ContextType> frontFramebuffer;
@@ -47,9 +52,9 @@ public class ShaderBasedOptimization<ContextType extends Context<ContextType>> i
     private final Collection<Consumer<FramebufferObject<ContextType>>> postUpdateCallbacks = new LinkedList<>();
 
     public ShaderBasedOptimization(
-        ProgramBuilder<ContextType> estimationProgramBuilder,
-        FramebufferObjectBuilder<ContextType> framebufferObjectBuilder,
-        Function<Program<ContextType>, Drawable<ContextType>> drawableFactory)
+        @NotNull ProgramBuilder<ContextType> estimationProgramBuilder,
+        @NotNull FramebufferObjectBuilder<ContextType> framebufferObjectBuilder,
+        @NotNull Function<Program<ContextType>, DrawableResource<ContextType>> drawableFactory)
         throws IOException
     {
         // Normal estimation program
@@ -69,7 +74,7 @@ public class ShaderBasedOptimization<ContextType extends Context<ContextType>> i
     /**
      * Indicate that optimization is complete; this allows some GPU resources (the back framebuffer & shader program) to be de-allocated.
      */
-    public void finish()
+    public final void finish()
     {
         if (!finished)
         {
@@ -83,7 +88,7 @@ public class ShaderBasedOptimization<ContextType extends Context<ContextType>> i
     }
 
     @Override
-    public void close()
+    public final void close()
     {
         if (!finished) // program will be already closed if finished
         {
@@ -103,22 +108,22 @@ public class ShaderBasedOptimization<ContextType extends Context<ContextType>> i
         }
     }
 
-    public void addSetupCallback(BiConsumer<Program<ContextType>, FramebufferObject<ContextType>> callback)
+    public final void addSetupCallback(BiConsumer<Program<ContextType>, FramebufferObject<ContextType>> callback)
     {
         setupCallbacks.add(callback);
     }
 
-    public void addPostUpdateCallback(Consumer<FramebufferObject<ContextType>> callback)
+    public final void addPostUpdateCallback(Consumer<FramebufferObject<ContextType>> callback)
     {
         postUpdateCallbacks.add(callback);
     }
 
-    public FramebufferObject<ContextType> getFrontFramebuffer()
+    public final FramebufferObject<ContextType> getFrontFramebuffer()
     {
         return frontFramebuffer;
     }
 
-    public FramebufferObject<ContextType> getBackFramebuffer()
+    public final FramebufferObject<ContextType> getBackFramebuffer()
     {
         return backFramebuffer;
     }
@@ -126,7 +131,7 @@ public class ShaderBasedOptimization<ContextType extends Context<ContextType>> i
     /**
      * Runs once and swap framebuffers
      */
-    public void runOnce()
+    public final void runOnce()
     {
         if (finished)
         {
@@ -159,7 +164,7 @@ public class ShaderBasedOptimization<ContextType extends Context<ContextType>> i
      * @param errorCalculator
      * @return
      */
-    public ReadonlyErrorReport runOnce(Function<FramebufferObject<ContextType>, ReadonlyErrorReport> errorCalculator)
+    public final @NotNull ReadonlyErrorReport runOnce(@NotNull Function<FramebufferObject<ContextType>, ReadonlyErrorReport> errorCalculator)
     {
         runOnce();
 
@@ -176,8 +181,8 @@ public class ShaderBasedOptimization<ContextType extends Context<ContextType>> i
         return report;
     }
 
-    public void runUntilConvergence(Function<FramebufferObject<ContextType>, ReadonlyErrorReport> errorCalculator,
-        double convergenceTolerance, int unsuccessfulIterationsAllowed)
+    public final void runUntilConvergence(@NotNull Function<FramebufferObject<ContextType>, ReadonlyErrorReport> errorCalculator,
+                                          double convergenceTolerance, int unsuccessfulIterationsAllowed)
     {
         int unsuccessfulIterations = 0;
 

@@ -1,15 +1,21 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.gl.core;
+
+import org.jetbrains.annotations.NotNull;
 
 public interface ReadonlyTexture3D<ContextType extends Context<ContextType>>
     extends Texture<ContextType>, Croppable<Texture3D<ContextType>>, ThreeDimensional
@@ -57,7 +63,7 @@ public interface ReadonlyTexture3D<ContextType extends Context<ContextType>>
      * @param cropDepth The depth of the cropped region
      * @return The new cropped texture.
      */
-    default Texture3D<ContextType> crop(int x, int y, int z, int cropWidth, int cropHeight, int cropDepth)
+    default @NotNull Texture3D<ContextType> crop(int x, int y, int z, int cropWidth, int cropHeight, int cropDepth)
     {
         Texture3D<ContextType> cropTexture = createTextureWithMatchingFormat(cropWidth, cropHeight, cropDepth);
         cropTexture.blitCropped(this, x, y, z, cropWidth, cropHeight, cropDepth);
@@ -74,18 +80,18 @@ public interface ReadonlyTexture3D<ContextType extends Context<ContextType>>
      * @return The new cropped texture.
      */
     @Override
-    default Texture3D<ContextType> crop(int x, int y, int cropWidth, int cropHeight)
+    default @NotNull Texture3D<ContextType> crop(int x, int y, int cropWidth, int cropHeight)
     {
-        return this.crop(x, y, 0, cropWidth, cropHeight, this.getDepth());
+        return crop(x, y, 0, cropWidth, cropHeight, getDepth());
     }
 
     /**
      * Copies this texture, creating a new resource with identical contents.
      * @return The new resource containing a copy of the texture
      */
-    default Texture3D<ContextType> copy()
+    default @NotNull Texture3D<ContextType> copy()
     {
-        return this.crop(0, 0, this.getWidth(), this.getHeight());
+        return crop(0, 0, getWidth(), getHeight());
     }
 
     /**

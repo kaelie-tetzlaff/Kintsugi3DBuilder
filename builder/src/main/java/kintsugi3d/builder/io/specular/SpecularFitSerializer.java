@@ -1,18 +1,24 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.io.specular;
 
 import kintsugi3d.builder.fit.decomposition.*;
 import kintsugi3d.gl.vecmath.DoubleVector3;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,7 +43,7 @@ public final class SpecularFitSerializer
     {
     }
 
-    public static void saveWeightImages(MaterialBasis basis, int width, int height, SpecularBasisWeights basisWeights, File outputDirectory)
+    public static void saveWeightImages(@NotNull MaterialBasis basis, int width, int height, @NotNull SpecularBasisWeights basisWeights, File outputDirectory)
     {
         for (BasisMaterialInfo material : basis.getMaterials())
         {
@@ -68,7 +74,7 @@ public final class SpecularFitSerializer
     }
 
     public static void serializeBasisFunctions(
-        int microfacetDistributionResolution, MaterialBasis basis, File outputDirectory, String filenameOverride)
+        int microfacetDistributionResolution, @NotNull MaterialBasis basis, File outputDirectory, @Nullable String filenameOverride)
     {
         // Text file format
         try (PrintStream out = new PrintStream(new File(outputDirectory,
@@ -167,30 +173,14 @@ public final class SpecularFitSerializer
      * @param priorSolutionDirectory
      * @return An object containing the red, green, and blue basis functions.
      */
-    public static MutableMaterialBasis deserializeBasisFunctions(File priorSolutionDirectory) throws IOException
+    public static @Nullable MutableMaterialBasis deserializeBasisFunctions(File priorSolutionDirectory) throws IOException
     {
         File basisFile = new File(priorSolutionDirectory, BasisResources.getBasisFunctionsFilename());
 
         if (basisFile.exists())
         {
             // Test to figure out the resolution
-            int numElements; // Technically this is "microfacetDistributionResolution + 1" the way it's defined elsewhere
-            try (Scanner in = new Scanner(basisFile, StandardCharsets.UTF_8))
-            {
-                in.useLocale(Locale.ROOT);
-                String testLine = in.nextLine();
-                String[] elements = CSV_PATTERN.split(testLine);
-                if (elements[elements.length - 1].isBlank()) // detect trailing comma
-                {
-                    // Don't count the blank element after the trailing comma, or the leading identifier on each line.
-                    numElements = elements.length - 2;
-                }
-                else
-                {
-                    // Don't count the leading identifier on each line.
-                    numElements = elements.length - 1;
-                }
-            }
+            int numElements = getNumElements(basisFile);
 
             // Now actually parse the file
             try (Scanner in = new Scanner(basisFile, StandardCharsets.UTF_8))
@@ -337,14 +327,36 @@ public final class SpecularFitSerializer
         }
     }
 
-    private static double[] readBasisLine(Scanner in, int numElements)
+    private static int getNumElements(@NotNull File basisFile) throws IOException
+    {
+        int numElements; // Technically this is "microfacetDistributionResolution + 1" the way it's defined elsewhere
+        try (Scanner in = new Scanner(basisFile, StandardCharsets.UTF_8))
+        {
+            in.useLocale(Locale.ROOT);
+            String testLine = in.nextLine();
+            String[] elements = CSV_PATTERN.split(testLine);
+            if (elements[elements.length - 1].isBlank()) // detect trailing comma
+            {
+                // Don't count the blank element after the trailing comma, or the leading identifier on each line.
+                numElements = elements.length - 2;
+            }
+            else
+            {
+                // Don't count the leading identifier on each line.
+                numElements = elements.length - 1;
+            }
+        }
+        return numElements;
+    }
+
+    private static double[] readBasisLine(@NotNull Scanner in, int numElements)
     {
         double[] newBasis = new double[numElements];
         Arrays.setAll(newBasis, m -> in.nextDouble());
         return newBasis;
     }
 
-    private static Map<String, String> nameSetToMap(Collection<String> set)
+    private static @NotNull Map<String, String> nameSetToMap(@NotNull Collection<String> set)
     {
         Map<String, String> map = new HashMap<>(set.size());
         for (String name : set)

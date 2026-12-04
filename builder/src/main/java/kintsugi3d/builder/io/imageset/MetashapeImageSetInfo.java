@@ -1,21 +1,28 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.io.imageset;
 
 import javafx.scene.image.Image;
+import kintsugi3d.builder.io.XMLHelper;
 import kintsugi3d.builder.io.metashape.MetashapeChunk;
 import kintsugi3d.builder.io.metashape.MetashapeModel;
 import kintsugi3d.builder.resources.project.MissingImagesException;
 import kintsugi3d.util.ImageFinder;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.w3c.dom.Document;
@@ -24,8 +31,6 @@ import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.xml.sax.SAXException;
 
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -38,24 +43,21 @@ import java.util.stream.Stream;
 public final class MetashapeImageSetInfo implements ImageSetInfo
 {
     private static final Logger LOG = LoggerFactory.getLogger(MetashapeImageSetInfo.class);
-    private final String chunkName;
-    private final List<ImageIdentifier> primaryViewCandidates;
-    private final List<Element> cameras;
+    private final @Nullable String chunkName;
+    private final @NotNull List<ImageIdentifier> primaryViewCandidates;
+    private final @NotNull List<Element> cameras;
     private File fullResSearchDir;
 
-    private final Map<Integer, String> cameraIdToFullRes;
-    private final Map<Integer, Image> thumbnailMap;
+    private final @NotNull Map<Integer, String> cameraIdToFullRes;
+    private final @NotNull Map<Integer, Image> thumbnailMap;
 
     //custom import path
-    public MetashapeImageSetInfo(File cameraFile, File fullResSearchDir, Collection<File> disabledImageFiles)
+    public MetashapeImageSetInfo(File cameraFile, File fullResSearchDir, @NotNull Collection<File> disabledImageFiles)
             throws ParserConfigurationException, IOException, SAXException, MissingImagesException
     {
         this.fullResSearchDir = fullResSearchDir;
-        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-        DocumentBuilder builder;
-        builder = factory.newDocumentBuilder();
 
-        Document cameraDocument = builder.parse(cameraFile);
+        Document cameraDocument = XMLHelper.getDocumentBuilder().parse(cameraFile);
 
         //get chunk name
         Element chunkElem = (Element) cameraDocument.getElementsByTagName("chunk").item(0);
@@ -86,7 +88,7 @@ public final class MetashapeImageSetInfo implements ImageSetInfo
         {
             if (!disabledImageFiles.contains(new File(primaryViewCandidate.name)))
             {
-                File imgFile = ImageFinder.getInstance().tryFindImageFile(new File(fullResSearchDir, primaryViewCandidate.name));
+                File imgFile = ImageFinder.tryFindImageFile(new File(fullResSearchDir, primaryViewCandidate.name));
                 if (imgFile != null && primaryViewCandidate.id != -1)
                 {
                     cameraIdToFullRes.put(primaryViewCandidate.id, imgFile.getPath());
@@ -107,44 +109,44 @@ public final class MetashapeImageSetInfo implements ImageSetInfo
     }
 
     //metashape import path
-    public MetashapeImageSetInfo(MetashapeModel model, Collection<File> disabledImageFiles)
+    public MetashapeImageSetInfo(@NotNull MetashapeModel model, @NotNull Collection<File> disabledImageFiles)
             throws MissingImagesException, FileNotFoundException
     {
         MetashapeChunk parentChunk = model.getChunk();
-        this.chunkName = parentChunk.getLabel();
-        this.cameras = parentChunk.findEnabledCameras();
-        this.primaryViewCandidates = getViews(cameras.stream());
-        this.thumbnailMap = parentChunk.loadThumbnailImageList();
-        this.cameraIdToFullRes = parentChunk.buildCameraPathsMap(false, disabledImageFiles);
+        chunkName = parentChunk.getLabel();
+        cameras = parentChunk.findEnabledCameras();
+        primaryViewCandidates = getViews(cameras.stream());
+        thumbnailMap = parentChunk.loadThumbnailImageList();
+        cameraIdToFullRes = parentChunk.buildCameraPathsMap(false, disabledImageFiles);
     }
 
     @Override
-    public String getName()
+    public @Nullable String getName()
     {
         return chunkName;
     }
 
     @Override
-    public List<ImageIdentifier> getViews()
+    public @NotNull List<ImageIdentifier> getViews()
     {
         return Collections.unmodifiableList(primaryViewCandidates);
     }
 
     @Override
-    public Map<Integer, Image> getThumbnailMap()
+    public @NotNull Map<Integer, Image> getThumbnailMap()
     {
         return Collections.unmodifiableMap(thumbnailMap);
     }
 
     @Override
-    public Optional<String> findFullResImagePath(String imageName)
+    public @Nullable String findFullResImagePath(String imageName)
     {
         //find the camera (in chunk.xml) which holds the desired image
         //may have slightly different label from imageName --> "Processed\img123.jpg" vs. "img123.jpg"
         Element selectedItemCam = findTargetCamera(imageName);
         if (selectedItemCam == null)
         {
-            return Optional.empty();
+            return null;
         }
 
         //hopefully the camera is in the camera paths map and we don't really have to do much work
@@ -157,7 +159,7 @@ public final class MetashapeImageSetInfo implements ImageSetInfo
                 String path = cameraIdToFullRes.get(id);
                 if (path != null)
                 {
-                    return Optional.of(path);
+                    return path;
                 }
             }
             catch (NumberFormatException nfe)
@@ -174,19 +176,19 @@ public final class MetashapeImageSetInfo implements ImageSetInfo
         File finalImgFile;
 
         //return original file
-        finalImgFile = ImageFinder.getInstance().tryFindImageFile(imageFile);
+        finalImgFile = ImageFinder.tryFindImageFile(imageFile);
         if (finalImgFile != null)
         {
-            return Optional.of(finalImgFile.getPath());
+            return finalImgFile.getPath();
         }
 
         //return file by searching canonical path
         try
         {
-            finalImgFile = ImageFinder.getInstance().tryFindImageFile(new File(imageFile.getCanonicalPath()));
+            finalImgFile = ImageFinder.tryFindImageFile(new File(imageFile.getCanonicalPath()));
             if (finalImgFile != null)
             {
-                return Optional.of(finalImgFile.getPath());
+                return finalImgFile.getPath();
             }
         }
         catch (IOException e)
@@ -195,19 +197,19 @@ public final class MetashapeImageSetInfo implements ImageSetInfo
         }
 
         //throw a hail mary and see if it sticks
-        finalImgFile = ImageFinder.getInstance().tryFindImageFile(new File(imageFile.getAbsolutePath()
+        finalImgFile = ImageFinder.tryFindImageFile(new File(imageFile.getAbsolutePath()
             .replace("..\\", "")
             .replace("../", "")));
         if (finalImgFile != null)
         {
-            return Optional.of(finalImgFile.getPath());
+            return finalImgFile.getPath();
         }
 
         //give up
-        return Optional.empty();
+        return null;
     }
 
-    private static List<ImageIdentifier> getViews(Stream<Element> cameras)
+    private static @NotNull List<ImageIdentifier> getViews(@NotNull Stream<Element> cameras)
     {
         return cameras
             .filter(camera ->
@@ -236,16 +238,10 @@ public final class MetashapeImageSetInfo implements ImageSetInfo
             .collect(Collectors.toUnmodifiableList());
     }
 
-    private Element findTargetCamera(String imageName)
+    private @Nullable Element findTargetCamera(String imageName)
     {
-        for (Element camera : cameras)
-        {
-            if (camera.getAttribute("label").matches(".*" + imageName + ".*"))
-            {
-                return camera;
-            }
-        }
-
-        return null;
+        return cameras.stream()
+            .filter(camera -> camera.getAttribute("label").matches(".*" + imageName + ".*"))
+            .findFirst().orElse(null);
     }
 }

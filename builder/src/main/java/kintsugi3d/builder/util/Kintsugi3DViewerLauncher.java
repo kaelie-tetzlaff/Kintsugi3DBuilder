@@ -1,29 +1,42 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.util;
 
 import kintsugi3d.builder.core.Global;
-import kintsugi3d.builder.core.viewset.ViewSet;
+import kintsugi3d.builder.core.viewset.ReadonlyViewSet;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Objects;
 import java.util.Optional;
-import java.util.stream.Stream;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
+@SuppressWarnings("UseOfProcessBuilder")
 public final class Kintsugi3DViewerLauncher
 {
+    private static final Pattern REGISTRY_PATTERN = Pattern.compile("^\\s*Install_Dir\\s+REG_SZ\\s+(.*)$");
+    private static final Pattern KINTSUGI_3D_VIEWER = Pattern.compile("^Kintsugi\\s?3D\\s?Viewer((.exe)|(.app))?$");
+
     private Kintsugi3DViewerLauncher()
     {
     }
@@ -33,11 +46,11 @@ public final class Kintsugi3DViewerLauncher
      * Searches first in the PATH env variable, then the registry (Windows only), then by relative path
      * @return File to the viewer executable, if found
      */
-    public static Optional<File> getViewerExecutableLocation()
+    private static @Nullable File getViewerExecutableLocation()
     {
-        Optional<File> executable = getFromPath();
+        File executable = getFromPath();
 
-        if (executable.isEmpty())
+        if (executable == null)
         {
             try
             {
@@ -48,18 +61,18 @@ public final class Kintsugi3DViewerLauncher
             }
         }
 
-        if (executable.isEmpty())
+        if (executable == null)
         {
             executable = getExecFromDirectory(new File("."));
         }
 
-        if (executable.isEmpty())
+        if (executable == null)
         {
             // Try Applications directory on MacOS.
             executable = getExecFromDirectory(new File("/Applications"));
         }
 
-        if (executable.isEmpty())
+        if (executable == null)
         {
             // Try the same folder as Builder on MacOS.
             executable = getExecFromDirectory(new File("../../.."));
@@ -68,64 +81,70 @@ public final class Kintsugi3DViewerLauncher
         return executable;
     }
 
-    private static Optional<File> getFromPath()
+    private static @Nullable File getFromPath()
     {
-        String path = System.getenv("PATH");
+        @SuppressWarnings("CallToSystemGetenv") String path = System.getenv("PATH");
 
-        for (String dirStr : path.split("[;:](?!\\\\)"))
+        if (path != null)
         {
-            File dir = new File(dirStr);
-            Optional<File> exec = getExecFromDirectory(dir);
-            if (exec.isPresent())
-            {
-                return exec;
-            }
+            return Arrays.stream(path.split(Pattern.quote(File.pathSeparator)))
+                .map(File::new)
+                .map(Kintsugi3DViewerLauncher::getExecFromDirectory)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
         }
 
-        return Optional.empty();
+        return null;
     }
 
-    private static Optional<File> getFromRegistry() throws IOException, InterruptedException
+    private static @Nullable File getFromRegistry() throws IOException, InterruptedException
     {
         if (OperatingSystem.getCurrentOS() != OperatingSystem.WINDOWS)
         {
-            return Optional.empty();
+            return null;
         }
 
         ProcessBuilder builder = new ProcessBuilder("reg", "query",
                 "HKEY_LOCAL_MACHINE\\SOFTWARE\\Kintsugi3DViewer");
         Process reg = builder.start();
-        Optional<String> key;
-        try (BufferedReader output = new BufferedReader(
-                new InputStreamReader(reg.getInputStream(), StandardCharsets.UTF_8))) {
 
-            Stream<String> keys = output.lines().filter(l -> !l.isEmpty());
-            Stream<String> matches = keys.filter(l -> l.contains("Install_Dir"));
-            key = matches.findFirst();
+        Optional<@NotNull String> viewerLocation;
+        try (BufferedReader output =
+                 new BufferedReader(new InputStreamReader(reg.getInputStream(), StandardCharsets.UTF_8)))
+        {
+            viewerLocation = output.lines()
+                .map(REGISTRY_PATTERN::matcher)
+                .filter(Matcher::matches)
+                .map(match -> match.group(1))
+                .findFirst();
         }
+
         reg.waitFor();
 
-        if (key.isPresent())
+        if (viewerLocation.isPresent())
         {
-            String[] keyStrArr = key.get().split("    ");
-            String keyStr = keyStrArr[keyStrArr.length - 1];
-            File directory = new File(keyStr);
-            return getExecFromDirectory(directory);
+            File directory = new File(viewerLocation.get().trim());
+
+            if (directory.exists() && directory.isDirectory())
+            {
+                return getExecFromDirectory(directory);
+            }
         }
 
-        return Optional.empty();
+        return null;
     }
 
-    private static Optional<File> getExecFromDirectory(File dir)
+    private static @Nullable File getExecFromDirectory(@NotNull File dir)
     {
         // Match "Kintsugi3DViewer", "Kintsugi3DViewer.exe" and "Kintsugi3DViewer.app"
-        File[] foundFiles = dir.listFiles((dir1, name) -> name.matches("^Kintsugi\\s?3D\\s?Viewer((.exe)|(.app))?$"));
+        File[] foundFiles = dir.listFiles((dir1, name) -> KINTSUGI_3D_VIEWER.matcher(name).matches());
         if (foundFiles != null && foundFiles.length > 0)
         {
-            return Optional.of(foundFiles[0]);
+            return foundFiles[0];
         }
 
-        return Optional.empty();
+        return null;
     }
 
     /**
@@ -135,7 +154,7 @@ public final class Kintsugi3DViewerLauncher
      */
     public static void launchViewer() throws IOException
     {
-        ViewSet viewSet = Global.io().getLoadedViewSet();
+        ReadonlyViewSet viewSet = Global.io().getLoadedViewSetOrNull();
         launchViewer(viewSet == null ? null : new File(viewSet.getSupportingFilesDirectory(), "model.glb"));
     }
 
@@ -145,14 +164,13 @@ public final class Kintsugi3DViewerLauncher
      * @throws IOException Unknown error
      * @throws IllegalStateException Kintsugi 3D Viewer is not installed or not found
      */
-    public static void launchViewer(File modelFile) throws IOException
+    public static void launchViewer(@Nullable File modelFile) throws IOException
     {
-        Optional<File> execOpt = getViewerExecutableLocation();
-        if (execOpt.isEmpty())
+        File executable = getViewerExecutableLocation();
+        if (executable == null)
         {
             throw new IllegalStateException("Kintsugi 3D Viewer is not installed, or the executable could not be found");
         }
-        File executable = execOpt.get();
 
         String parameter = "";
         if (modelFile != null)

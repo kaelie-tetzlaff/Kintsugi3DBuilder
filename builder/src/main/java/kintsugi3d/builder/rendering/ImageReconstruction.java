@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.rendering;
@@ -15,15 +19,16 @@ import kintsugi3d.builder.core.metrics.ColorAppearanceRMSE;
 import kintsugi3d.builder.core.metrics.ReadonlyColorAppearanceRMSE;
 import kintsugi3d.builder.core.viewset.ReadonlyViewSet;
 import kintsugi3d.builder.core.viewset.View;
-import kintsugi3d.builder.resources.project.ReadonlyGraphicsResources;
+import kintsugi3d.gl.interactive.ShaderResources;
 import kintsugi3d.gl.builders.ProgramBuilder;
 import kintsugi3d.gl.builders.framebuffer.FramebufferObjectBuilder;
 import kintsugi3d.gl.core.*;
+import kintsugi3d.gl.util.BufferedImageColorList;
+import kintsugi3d.gl.util.ColorImage;
 import kintsugi3d.gl.util.ImageHelper;
 import kintsugi3d.gl.vecmath.DoubleVector3;
-import kintsugi3d.util.BufferedImageColorList;
-import kintsugi3d.util.ColorImage;
 import kintsugi3d.util.SRGB;
+import org.jetbrains.annotations.NotNull;
 import org.lwjgl.BufferUtils;
 
 import java.awt.image.BufferedImage;
@@ -40,7 +45,7 @@ public class ImageReconstruction<ContextType extends Context<ContextType>> imple
     private final ReadonlyViewSet viewSet;
     private final Function<View, ColorImage> groundTruthLoader;
     private final ProgramObject<ContextType> incidentRadianceProgram;
-    private final Drawable<ContextType> incidentRadianceDrawable;
+    private final DrawableResource<ContextType> incidentRadianceDrawable;
 
     private final Consumer<FramebufferObjectBuilder<ContextType>> buildFramebufferAttachments;
     private final Consumer<FramebufferObjectBuilder<ContextType>> buildIncidentRadianceFramebufferAttachments;
@@ -55,8 +60,8 @@ public class ImageReconstruction<ContextType extends Context<ContextType>> imple
         ReadonlyViewSet viewSet,
         Consumer<FramebufferObjectBuilder<ContextType>> buildFramebufferAttachments,
         Consumer<FramebufferObjectBuilder<ContextType>> buildIncidentRadianceFramebufferAttachments,
-        ProgramBuilder<ContextType> incidentRadianceProgramBuilder,
-        ReadonlyGraphicsResources<ContextType> resources)
+        @NotNull ProgramBuilder<ContextType> incidentRadianceProgramBuilder,
+        @NotNull ShaderResources<ContextType> resources)
         throws IOException
     {
         this(viewSet, buildFramebufferAttachments, buildIncidentRadianceFramebufferAttachments, incidentRadianceProgramBuilder, resources,
@@ -78,17 +83,17 @@ public class ImageReconstruction<ContextType extends Context<ContextType>> imple
     }
 
     public ImageReconstruction(
-            ReadonlyViewSet viewSet,
-            Consumer<FramebufferObjectBuilder<ContextType>> buildFramebufferAttachments,
-            Consumer<FramebufferObjectBuilder<ContextType>> buildIncidentRadianceFramebufferAttachments,
-            ProgramBuilder<ContextType> incidentRadianceProgramBuilder,
-            ReadonlyGraphicsResources<ContextType> resources,
-            Function<View, ColorImage> groundTruthLoader)
+        ReadonlyViewSet viewSet,
+        Consumer<FramebufferObjectBuilder<ContextType>> buildFramebufferAttachments,
+        Consumer<FramebufferObjectBuilder<ContextType>> buildIncidentRadianceFramebufferAttachments,
+        @NotNull ProgramBuilder<ContextType> incidentRadianceProgramBuilder,
+        @NotNull ShaderResources<ContextType> resources,
+        Function<View, ColorImage> groundTruthLoader)
         throws IOException
     {
         this.viewSet = viewSet;
-        this.incidentRadianceProgram = incidentRadianceProgramBuilder.createProgram();
-        this.incidentRadianceDrawable = resources.createDrawable(incidentRadianceProgram);
+        incidentRadianceProgram = incidentRadianceProgramBuilder.createProgram();
+        incidentRadianceDrawable = resources.createDrawable(incidentRadianceProgram);
         this.groundTruthLoader = groundTruthLoader;
 
         this.buildFramebufferAttachments = buildFramebufferAttachments;
@@ -102,7 +107,7 @@ public class ImageReconstruction<ContextType extends Context<ContextType>> imple
     }
 
     private static <ContextType extends Context<ContextType>> void render(
-        View view, Drawable<ContextType> drawable, Framebuffer<ContextType> framebuffer)
+        @NotNull View view, @NotNull DrawableResource<ContextType> drawable, @NotNull Framebuffer<ContextType> framebuffer)
     {
         // Reconstruct the view
         drawable.program().setUniform("model_view", view.getCameraPose());
@@ -170,11 +175,11 @@ public class ImageReconstruction<ContextType extends Context<ContextType>> imple
             incidentRadianceFramebuffer.getTextureReaderForColorAttachment(0).readFloatingPointRGBA(incidentRadianceBuffer);
         }
 
-        private ReconstructionView<ContextType> makeReconstructionView()
+        private @NotNull ReconstructionView<ContextType> makeReconstructionView()
         {
             return new ReconstructionView<>()
             {
-                private final View view = ReconstructionIterator.this.currentView;
+                private final View view = currentView;
 
                 @Override
                 public View getView()
@@ -183,7 +188,7 @@ public class ImageReconstruction<ContextType extends Context<ContextType>> imple
                 }
 
                 @Override
-                public DoubleVector3 getIncidentRadiance(int pixelIndex)
+                public @NotNull DoubleVector3 getIncidentRadiance(int pixelIndex)
                 {
                     return new DoubleVector3(
                         incidentRadianceBuffer.get(4 * pixelIndex),
@@ -202,7 +207,7 @@ public class ImageReconstruction<ContextType extends Context<ContextType>> imple
                  * @return x-component stores rmse, y-component stores pixel count after masking
                  */
                 @Override
-                public ReadonlyColorAppearanceRMSE reconstruct(Drawable<ContextType> drawable)
+                public @NotNull ReadonlyColorAppearanceRMSE reconstruct(@NotNull DrawableResource<ContextType> drawable)
                 {
                     // Create new framebuffer if necessary.
                     if (reconstructionFramebuffer == null
@@ -288,7 +293,7 @@ public class ImageReconstruction<ContextType extends Context<ContextType>> imple
         }
 
         @Override
-        public ReconstructionView<ContextType> next()
+        public @NotNull ReconstructionView<ContextType> next()
         {
             if (hasNext())
             {
@@ -304,14 +309,14 @@ public class ImageReconstruction<ContextType extends Context<ContextType>> imple
     }
 
     @Override
-    public ReconstructionIterator iterator()
+    public final @NotNull ReconstructionIterator iterator()
     {
         //noinspection ReturnOfInnerClass
         return new ReconstructionIterator(viewSet.getEnabledViews().iterator());
     }
 
     @Override
-    public void close()
+    public final void close()
     {
         incidentRadianceProgram.close();
         incidentRadianceDrawable.close();

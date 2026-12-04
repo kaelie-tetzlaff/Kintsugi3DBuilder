@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.fit.finalize;
@@ -14,18 +18,22 @@ package kintsugi3d.builder.fit.finalize;
 import kintsugi3d.builder.core.texture.StandardTexture;
 import kintsugi3d.builder.core.texture.TextureInfo;
 import kintsugi3d.builder.core.texture.TextureResolution;
-import kintsugi3d.builder.resources.project.texture.ReadonlyTextureResources;
+import kintsugi3d.builder.resources.project.texture.ReadonlyTextureSet;
 import kintsugi3d.builder.resources.project.texture.TextureResources;
+import kintsugi3d.builder.resources.project.texture.TextureSet;
 import kintsugi3d.gl.builders.framebuffer.ColorAttachmentSpec;
 import kintsugi3d.gl.core.*;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.Objects;
 
-public final class AlbedoORMOptimization<ContextType extends Context<ContextType>> implements AutoCloseable
+public final class AlbedoORMOptimization<ContextType extends Context<ContextType>> implements AutoCloseable, TextureSet<ContextType>
 {
     // Estimation program
     private ProgramObject<ContextType> estimationProgram;
@@ -34,27 +42,27 @@ public final class AlbedoORMOptimization<ContextType extends Context<ContextType
     private FramebufferObject<ContextType> framebuffer;
 
     private VertexBuffer<ContextType> rect;
-    private final Drawable<ContextType> drawable;
-    private final Texture2D<ContextType> occlusionMap;
+    private final @Nullable DrawableResource<ContextType> drawable;
+    private final @Nullable Texture2D<ContextType> occlusionMap;
 
     private boolean optimizedAlbedo;
     private boolean optimizedMetallicRoughness;
 
-    public static <ContextType extends Context<ContextType>> AlbedoORMOptimization<ContextType> createWithOcclusion(
-        Texture2D<ContextType> occlusionMap, TextureResolution settings)
+    public static <ContextType extends Context<ContextType>> @NotNull AlbedoORMOptimization<ContextType> createWithOcclusion(
+        @NotNull Texture2D<ContextType> occlusionMap, @NotNull TextureResolution settings)
         throws IOException
     {
         return new AlbedoORMOptimization<>(occlusionMap.getContext(), occlusionMap, settings);
     }
 
-    public static <ContextType extends Context<ContextType>> AlbedoORMOptimization<ContextType> createWithoutOcclusion(
-        ContextType context, TextureResolution resolution)
+    public static <ContextType extends Context<ContextType>> @NotNull AlbedoORMOptimization<ContextType> createWithoutOcclusion(
+        @NotNull ContextType context, @NotNull TextureResolution resolution)
         throws IOException
     {
         return new AlbedoORMOptimization<>(context, null, resolution);
     }
 
-    private AlbedoORMOptimization(ContextType context, Texture2D<ContextType> occlusionMap, TextureResolution settings)
+    private AlbedoORMOptimization(@NotNull ContextType context, @Nullable Texture2D<ContextType> occlusionMap, @NotNull TextureResolution settings)
         throws IOException
     {
         this.occlusionMap = occlusionMap;
@@ -75,13 +83,13 @@ public final class AlbedoORMOptimization<ContextType extends Context<ContextType
         drawable.addVertexBuffer("position", rect);
     }
 
-    public static <ContextType extends Context<ContextType>> AlbedoORMOptimization<ContextType> loadFromPriorSolution(
-        ContextType context, File priorSolutionDirectory) throws IOException
+    public static <ContextType extends Context<ContextType>> @NotNull AlbedoORMOptimization<ContextType> loadFromPriorSolution(
+        @NotNull ContextType context, File priorSolutionDirectory) throws IOException
     {
         return new AlbedoORMOptimization<>(context, priorSolutionDirectory);
     }
 
-    private AlbedoORMOptimization(ContextType context, File priorSolutionDirectory)
+    private AlbedoORMOptimization(@NotNull ContextType context, File priorSolutionDirectory)
         throws IOException
     {
         // Load albedo and ORM maps
@@ -92,11 +100,11 @@ public final class AlbedoORMOptimization<ContextType extends Context<ContextType
         if (TextureResources.getTextureFile(StandardTexture.OCCLUSION, priorSolutionDirectory).exists())
         {
             // Load occlusion map if it exists (to pack it into the red channel of ORM if reoptimizing)
-            this.occlusionMap = TextureResources.loadTexture(StandardTexture.OCCLUSION, priorSolutionDirectory, context);
+            occlusionMap = TextureResources.loadTexture(StandardTexture.OCCLUSION, priorSolutionDirectory, context);
         }
         else
         {
-            this.occlusionMap = null;
+            occlusionMap = null;
         }
 
         if (albedoMap != null)
@@ -144,7 +152,7 @@ public final class AlbedoORMOptimization<ContextType extends Context<ContextType
         }
     }
 
-    public void execute(ReadonlyTextureResources<ContextType> specularFit)
+    public void execute(@NotNull ReadonlyTextureSet<ContextType> specularFit)
     {
         // Set up shader program
         estimationProgram.setTexture("diffuseEstimate", specularFit.getTexture(StandardTexture.DIFFUSE_COLOR));
@@ -165,7 +173,7 @@ public final class AlbedoORMOptimization<ContextType extends Context<ContextType
         framebuffer.clearColorBuffer(0, 0.0f, 0.0f, 0.0f, 0.0f);
         framebuffer.clearColorBuffer(1, 0.0f, 0.0f, 0.0f, 0.0f);
         framebuffer.clearColorBuffer(2, 0.0f, 0.0f, 0.0f, 0.0f);
-        drawable.draw(framebuffer);
+        Objects.requireNonNull(drawable, "Drawable was not initialized.").draw(framebuffer);
 
         optimizedAlbedo = true;
         optimizedMetallicRoughness = true;
@@ -200,12 +208,12 @@ public final class AlbedoORMOptimization<ContextType extends Context<ContextType
         }
     }
 
-    public Texture2D<ContextType> getAlbedoMap()
+    public @Nullable Texture2D<ContextType> getAlbedoMap()
     {
         return framebuffer == null ? null : framebuffer.getColorAttachmentTexture(0);
     }
 
-    public Texture2D<ContextType> getORMMap()
+    public @Nullable Texture2D<ContextType> getORMMap()
     {
         return framebuffer == null ? null : framebuffer.getColorAttachmentTexture(1);
     }
@@ -215,7 +223,8 @@ public final class AlbedoORMOptimization<ContextType extends Context<ContextType
         return getStandardTextures().size();
     }
 
-    public Map<StandardTexture, Texture2D<ContextType>> getStandardTextures()
+    @Override
+    public @NotNull Map<StandardTexture, Texture2D<ContextType>> getStandardTextures()
     {
         Map<StandardTexture, Texture2D<ContextType>> textures = new EnumMap<>(StandardTexture.class);
 
@@ -241,12 +250,13 @@ public final class AlbedoORMOptimization<ContextType extends Context<ContextType
         return Collections.unmodifiableMap(textures);
     }
 
-    public Map<TextureInfo, Texture2D<ContextType>> getTextures()
+    @Override
+    public @NotNull Map<TextureInfo, Texture2D<ContextType>> getTextures()
     {
         return StandardTexture.convertEnumMapToObjectMap(getStandardTextures());
     }
 
-    private Texture2D<ContextType> extractMetallicFromOrm(ContextType context, ReadonlyTexture2D<ContextType> orm) throws IOException
+    private Texture2D<ContextType> extractMetallicFromOrm(@NotNull ContextType context, @NotNull ReadonlyTexture2D<ContextType> orm) throws IOException
     {
         ProgramObject<ContextType> program = context.getShaderProgramBuilder()
             .addShader(ShaderType.VERTEX, new File("shaders/common/texture.vert"))
@@ -256,7 +266,7 @@ public final class AlbedoORMOptimization<ContextType extends Context<ContextType
         program.setTexture("orm", orm);
 
         VertexBuffer<ContextType> metallicRect = context.createRectangle();
-        Drawable<ContextType> metallicDrawable = context.createDrawable(program);
+        DrawableResource<ContextType> metallicDrawable = context.createDrawable(program);
         metallicDrawable.setDefaultPrimitiveMode(PrimitiveMode.TRIANGLE_FAN);
         metallicDrawable.addVertexBuffer("position", metallicRect);
         framebuffer.clearColorBuffer(2, 0.0f, 0.0f, 0.0f, 0.0f);
@@ -266,7 +276,7 @@ public final class AlbedoORMOptimization<ContextType extends Context<ContextType
     }
 
     private static <ContextType extends Context<ContextType>>
-    ProgramObject<ContextType> createProgram(ContextType context, boolean occlusionTextureEnabled) throws IOException
+    ProgramObject<ContextType> createProgram(@NotNull ContextType context, boolean occlusionTextureEnabled) throws IOException
     {
         return context.getShaderProgramBuilder()
             .addShader(ShaderType.VERTEX, new File("shaders/common/texture.vert"))
