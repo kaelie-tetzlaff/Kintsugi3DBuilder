@@ -1,15 +1,21 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.gl.core;
+
+import org.jetbrains.annotations.Nullable;
 
 /**
  * An interface for an object that can serve as a texture, an image stored in graphics memory.
@@ -31,13 +37,13 @@ public interface Texture<ContextType extends Context<ContextType>> extends Conte
      * Gets the texture's color format, if it is uncompressed.
      * @return The uncompressed color format, or null if the color format is compressed.
      */
-    ColorFormat getInternalUncompressedColorFormat();
+    @Nullable ColorFormat getInternalUncompressedColorFormat();
 
     /**
      * Gets the texture's compression format, if it is compressed.
      * @return The compression format, or null if the color format is uncompressed.
      */
-    CompressionFormat getInternalCompressedColorFormat();
+    @Nullable CompressionFormat getInternalCompressedColorFormat();
 
     /**
      * Gets whether the internal format is compressed.

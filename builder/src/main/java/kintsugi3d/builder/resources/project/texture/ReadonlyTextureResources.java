@@ -1,59 +1,41 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.resources.project.texture;
 
-import kintsugi3d.builder.core.texture.NamedTextureInfo;
 import kintsugi3d.builder.core.texture.StandardTexture;
-import kintsugi3d.builder.core.texture.TextureInfo;
 import kintsugi3d.builder.fit.decomposition.ReadonlyBasisResources;
 import kintsugi3d.builder.fit.decomposition.ReadonlyBasisWeightResources;
-import kintsugi3d.gl.core.*;
+import kintsugi3d.gl.core.Context;
+import kintsugi3d.gl.core.ContextBound;
+import kintsugi3d.gl.core.Program;
+import kintsugi3d.gl.core.TwoDimensional;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 public interface ReadonlyTextureResources<ContextType extends Context<ContextType>>
-    extends Croppable<TextureResources<ContextType>>, ContextBound<ContextType>, TwoDimensional
+    extends Croppable<TextureResources<ContextType>>, ContextBound<ContextType>, TwoDimensional, ReadonlyTextureSet<ContextType>
 {
-    Map<TextureInfo, ? extends ReadonlyTexture2D<ContextType>> getTextures();
+    @Nullable ReadonlyBasisResources<ContextType> getBasisResources();
 
-    /**
-     * Returns a map containing only the standard textures
-     * @return
-     */
-    default Map<StandardTexture, ? extends ReadonlyTexture2D<ContextType>> getStandardTextures()
-    {
-        return StandardTexture.convertObjectMapToEnumMap(getTextures());
-    }
+    @Nullable ReadonlyBasisWeightResources<ContextType> getBasisWeightResources();
 
-    default ReadonlyTexture2D<ContextType> getTexture(String texName)
-    {
-        return getTextures().get(new NamedTextureInfo(texName));
-    }
-
-    default ReadonlyTexture2D<ContextType> getTexture(TextureInfo tex)
-    {
-        return getTextures().get(tex);
-    }
-
-    default ReadonlyTexture2D<ContextType> getTexture(StandardTexture tex)
-    {
-        return getTextures().get(tex.details);
-    }
-
-    ReadonlyBasisResources<ContextType> getBasisResources();
-
-    ReadonlyBasisWeightResources<ContextType> getBasisWeightResources();
+    String sanitizeTextureName(CharSequence name);
 
     void setupShaderProgram(Program<ContextType> program);
 
@@ -75,9 +57,9 @@ public interface ReadonlyTextureResources<ContextType extends Context<ContextTyp
      * @param outputDirectory  The directory in which to save the texture.
      * @param filenameOverride The filename to use.  If set to null, a default filename will be provided.
      */
-    default void saveTexture(StandardTexture tex, String format, File outputDirectory, String filenameOverride)
+    default void saveTexture(@NotNull StandardTexture tex, String format, File outputDirectory, String filenameOverride)
     {
-        saveTexture(tex.details.name, format, outputDirectory, filenameOverride);
+        saveTexture(tex.getDetails().name, format, outputDirectory, filenameOverride);
     }
 
     /**
@@ -125,7 +107,7 @@ public interface ReadonlyTextureResources<ContextType extends Context<ContextTyp
      * @param outputDirectory  The directory in which to save the basis functions.
      * @param filenameOverride The filename to use.  If set to null, a default filename will be provided.
      */
-    void saveBasisFunctions(File outputDirectory, String filenameOverride);
+    void saveBasisFunctions(File outputDirectory, @Nullable String filenameOverride);
 
     /**
      * Saves basis function textures to the filesystem with a default filename.
@@ -145,7 +127,7 @@ public interface ReadonlyTextureResources<ContextType extends Context<ContextTyp
      * @param filenamePrefix  A prefix to attach to each file (i.e. the name of the project).
      *                        This can be set to the empty string "" to use just the base / default names.
      */
-    default void saveNamedTextures(Iterable<String> texNames, String format, File outputDirectory, String filenamePrefix)
+    default void saveNamedTextures(@NotNull Iterable<String> texNames, @NotNull String format, File outputDirectory, String filenamePrefix)
     {
         for (String name : texNames)
         {
@@ -160,7 +142,7 @@ public interface ReadonlyTextureResources<ContextType extends Context<ContextTyp
      * @param filenamePrefix  A prefix to attach to each file (i.e. the name of the project).
      *                        This can be set to the empty string "" to use just the base / default names.
      */
-    default void saveAllNamedTextures(String format, File outputDirectory, String filenamePrefix)
+    default void saveAllNamedTextures(@NotNull String format, File outputDirectory, String filenamePrefix)
     {
         saveNamedTextures(getTextures().keySet().stream().map(t -> t.name).collect(Collectors.toList()),
             format, outputDirectory, filenamePrefix);
@@ -173,7 +155,7 @@ public interface ReadonlyTextureResources<ContextType extends Context<ContextTyp
      * @param format          The image format to use.  PNG, JPEG, and TIFF are supported.
      * @param outputDirectory
      */
-    default void saveAll(String format, File outputDirectory)
+    default void saveAll(@NotNull String format, File outputDirectory)
     {
         saveAllNamedTextures(format, outputDirectory, "");
         saveBasisFunctions(outputDirectory, null);

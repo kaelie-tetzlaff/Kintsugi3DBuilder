@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.io;
@@ -14,24 +18,31 @@ package kintsugi3d.builder.io;
 import kintsugi3d.builder.core.viewset.ViewSet;
 import kintsugi3d.builder.io.events.*;
 import kintsugi3d.builder.io.metashape.MetashapeModel;
-import kintsugi3d.builder.rendering.ImageBasedRenderable;
+import kintsugi3d.builder.rendering.ReadonlyImageBasedRenderable;
 import kintsugi3d.builder.state.shader.ShaderInfo;
 import kintsugi3d.builder.util.events.EventListeners;
 import kintsugi3d.gl.geometry.ReadonlyVertexGeometry;
 import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.util.EncodableColorImage;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
-import java.util.Optional;
-import java.util.function.DoubleUnaryOperator;
+import java.util.Objects;
 
 public interface IO
 {
+    void initialize(IOHandler handler);
+
+    boolean isInitialized();
+    boolean hasLoadedRenderable();
+
     ReadonlyLoadOptionsModel getLoadOptionsModel();
 
-    void addProgressMonitor(ProgressMonitor monitor);
+    @NotNull ProgressMonitor getAggregateProgressMonitor();
+    void addProgressMonitor(@NotNull ProgressMonitor monitor);
 
     EventListeners<ProjectOpenedListener> projectOpenedListeners();
     EventListeners<ProjectSavedListener> projectSavedListeners();
@@ -40,19 +51,41 @@ public interface IO
     EventListeners<ProjectClosedListener> projectClosedListeners();
 
     boolean isProjectOpen();
-    File getViewSetFile();
-    File getProjectFile();
-    ViewSet getLoadedViewSet();
-    ReadonlyVertexGeometry getLoadedGeometry();
+    @Nullable File getViewSetFile();
+    @Nullable File getProjectFile();
 
-    ImageBasedRenderable<?> getMainRenderable();
-    ImageBasedRenderable<?> getRenderableForShader(ShaderInfo shader);
+    private @NotNull File validateProjectFile()
+    {
+        return Objects.requireNonNull(getProjectFile(), "No project is open.");
+    }
 
+    default boolean isProjectProcessed()
+    {
+        if (hasLoadedRenderable())
+        {
+            ReadonlyImageBasedRenderable<?> mainRenderable = getMainRenderable();
+            return mainRenderable != null && mainRenderable.getResources().hasProcessedWeightMaps();
+        }
+        else
+        {
+            return false;
+        }
+    }
 
-    void loadFromLooseFiles(File newProjectFile, String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions);
-    void hotSwapLooseFiles(String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions);
-    void loadFromMetashapeModel(File newProjectFile, MetashapeModel model);
-    void loadExistingProject(File projectFile);
+    @Nullable ViewSet getLoadedViewSetOrNull();
+
+    default @NotNull ViewSet getLoadedViewSet()
+    {
+        return Objects.requireNonNull(getLoadedViewSetOrNull(), "No project loaded.");
+    }
+
+    @Nullable ReadonlyVertexGeometry getLoadedGeometry();
+    @Nullable ReadonlyImageBasedRenderable<?> getMainRenderable();
+    ReadonlyImageBasedRenderable<?> getRenderableForShader(ShaderInfo shader);
+    void requestLoadFromLooseFiles(File newProjectFile, String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions);
+    void requestHotSwapLooseFiles(String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions);
+    void requestLoadFromMetashapeModel(File newProjectFile, MetashapeModel model);
+    void requestLoadExistingProject(File projectFile);
     File getViewSetFileForProject(File projectFile) throws IOException;
 
     /**
@@ -67,7 +100,7 @@ public interface IO
      *
      * @throws IOException
      */
-    void saveProject(File projectFile, Runnable finishedCallback) throws IOException;
+    void saveProject(@NotNull File projectFile, @Nullable Runnable finishedCallback) throws IOException;
 
     /**
      * Saves the project, including textures and glTF model.  If the project file is not a .vset, the .vset will be created in a supporting files directory.
@@ -78,7 +111,7 @@ public interface IO
      *
      * @throws IOException
      */
-    default void saveProject(File projectFile) throws IOException
+    default void saveProject(@NotNull File projectFile) throws IOException
     {
         saveProject(projectFile, null);
     }
@@ -96,7 +129,7 @@ public interface IO
      */
     default void saveProject(Runnable finishedCallback) throws IOException
     {
-        saveProject(getProjectFile(), finishedCallback);
+        saveProject(validateProjectFile(), finishedCallback);
     }
 
     /**
@@ -109,28 +142,12 @@ public interface IO
      */
     default void saveProject() throws IOException
     {
-        saveProject(getProjectFile(), null);
+        saveProject(validateProjectFile(), null);
     }
 
-    Optional<EncodableColorImage> loadEnvironmentMap(File environmentMapFile) throws FileNotFoundException;
+    @Nullable EncodableColorImage loadEnvironmentMap(File environmentMapFile) throws FileNotFoundException;
     void loadBackplate(File backplateFile) throws FileNotFoundException;
-
-    DoubleUnaryOperator getLuminanceEncodingFunction();
-    void setTonemapping(double[] linearLuminanceValues, byte[] encodedLuminanceValues);
-    void clearTonemapping();
-
-    void requestLightIntensityCalibration();
-    void applyLightOffsetCalibration();
 
     void closeProject();
     void closeProject(Runnable onCloseComplete);
-
-    boolean hasLoadedRenderable();
-    boolean hasValidHandler();
-
-    /**
-     * Checks if this has a valid project instance loaded.  Otherwise, throws an IllegalStateException.
-     * @return This model if it has a valid project instance.
-     */
-    IOModel validateRenderable();
 }

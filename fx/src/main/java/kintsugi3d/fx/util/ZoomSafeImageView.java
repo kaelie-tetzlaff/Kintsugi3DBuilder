@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.fx.util;
@@ -21,6 +25,8 @@ import javafx.scene.Node;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.image.WritableImage;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -30,14 +36,14 @@ public class ZoomSafeImageView
 
     private static final int MAX_CROP_SCREEN_PIXELS = Short.MAX_VALUE;
 
-    private final ImageView imageView;
+    private final @NotNull ImageView imageView;
 
     private final ObjectProperty<Image> fullImage = new SimpleObjectProperty<>();
     private final ObjectProperty<Rectangle2D> logicalViewport = new SimpleObjectProperty<>();
 
-    private Rectangle2D cropBounds;
+    private @Nullable Rectangle2D cropBounds;
 
-    public ZoomSafeImageView(ImageView imageView)
+    public ZoomSafeImageView(@NotNull ImageView imageView)
     {
         this.imageView = imageView;
 
@@ -47,7 +53,7 @@ public class ZoomSafeImageView
         logicalViewport.addListener(
             (observable, oldValue, newValue) ->
         {
-            if (!cropBounds.contains(newValue)
+            if (cropBounds == null || !cropBounds.contains(newValue)
                 || getEffectiveRenderWidth() > MAX_CROP_SCREEN_PIXELS
                 || getEffectiveRenderHeight() > MAX_CROP_SCREEN_PIXELS)
             {
@@ -175,127 +181,127 @@ public class ZoomSafeImageView
         }
     }
 
-    public Node getImageViewNode()
+    public final @NotNull Node getImageViewNode()
     {
         return imageView;
     }
 
-    public Image getFullImage()
+    public final Image getFullImage()
     {
         return fullImage.get();
     }
 
-    public ObjectProperty<Image> fullImageProperty()
+    public final @NotNull ObjectProperty<Image> fullImageProperty()
     {
         return fullImage;
     }
 
-    public void setFullImage(Image fullImage)
+    public final void setFullImage(@Nullable Image fullImage)
     {
         this.fullImage.set(fullImage);
     }
 
-    public Rectangle2D getLogicalViewport()
+    public final Rectangle2D getLogicalViewport()
     {
         return logicalViewport.get();
     }
 
-    public ObjectProperty<Rectangle2D> logicalViewportProperty()
+    public final @NotNull ObjectProperty<Rectangle2D> logicalViewportProperty()
     {
         return logicalViewport;
     }
 
-    public void setLogicalViewport(Rectangle2D logicalViewport)
+    public final void setLogicalViewport(@Nullable Rectangle2D logicalViewport)
     {
         this.logicalViewport.set(logicalViewport);
     }
 
-    public void setX(double value)
+    public final void setX(double value)
     {
         imageView.setX(value);
     }
 
-    public double getX()
+    public final double getX()
     {
         return imageView.getX();
     }
 
-    public DoubleProperty xProperty()
+    public final DoubleProperty xProperty()
     {
         return imageView.xProperty();
     }
 
-    public void setY(double value)
+    public final void setY(double value)
     {
         imageView.setY(value);
     }
 
-    public double getY()
+    public final double getY()
     {
         return imageView.getY();
     }
 
-    public DoubleProperty yProperty()
+    public final DoubleProperty yProperty()
     {
         return imageView.yProperty();
     }
 
-    public void setFitWidth(double value)
+    public final void setFitWidth(double value)
     {
         imageView.setFitWidth(value);
     }
 
-    public double getFitWidth()
+    public final double getFitWidth()
     {
         return imageView.getFitWidth();
     }
 
-    public DoubleProperty fitWidthProperty()
+    public final DoubleProperty fitWidthProperty()
     {
         return imageView.fitWidthProperty();
     }
 
-    public void setFitHeight(double value)
+    public final void setFitHeight(double value)
     {
         imageView.setFitHeight(value);
     }
 
-    public double getFitHeight()
+    public final double getFitHeight()
     {
         return imageView.getFitHeight();
     }
 
-    public DoubleProperty fitHeightProperty()
+    public final DoubleProperty fitHeightProperty()
     {
         return imageView.fitHeightProperty();
     }
 
-    public void setPreserveRatio(boolean value)
+    public final void setPreserveRatio(boolean value)
     {
         imageView.setPreserveRatio(value);
     }
 
-    public boolean isPreserveRatio()
+    public final boolean isPreserveRatio()
     {
         return imageView.isPreserveRatio();
     }
 
-    public BooleanProperty preserveRatioProperty()
+    public final BooleanProperty preserveRatioProperty()
     {
         return imageView.preserveRatioProperty();
     }
 
-    public void setSmooth(boolean value)
+    public final void setSmooth(boolean value)
     {
         imageView.setSmooth(value);
     }
 
-    public boolean isSmooth()
+    public final boolean isSmooth()
     {
         return imageView.isSmooth();
     }
 
-    public BooleanProperty smoothProperty()
+    public final BooleanProperty smoothProperty()
     {
         return imageView.smoothProperty();
     }

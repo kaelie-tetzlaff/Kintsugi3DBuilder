@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.util;
@@ -15,6 +19,7 @@ import kintsugi3d.gl.vecmath.DoubleVector3;
 import kintsugi3d.gl.vecmath.DoubleVector4;
 import kintsugi3d.gl.vecmath.Vector3;
 import kintsugi3d.gl.vecmath.Vector4;
+import org.jetbrains.annotations.NotNull;
 
 public final class SRGB
 {
@@ -35,7 +40,7 @@ public final class SRGB
         }
         else
         {
-            return Math.pow((encoded + 0.055) / 1.055, 2.4);
+            return StrictMath.pow((encoded + 0.055) / 1.055, 2.4);
         }
     }
 
@@ -44,7 +49,7 @@ public final class SRGB
      * @param sRGBColor
      * @return
      */
-    public static DoubleVector3 toLinear(DoubleVector3 sRGBColor)
+    public static @NotNull DoubleVector3 toLinear(@NotNull DoubleVector3 sRGBColor)
     {
         return sRGBColor.applyOperator(SRGB::toLinear);
     }
@@ -54,7 +59,7 @@ public final class SRGB
      * @param sRGBColor
      * @return
      */
-    public static Vector3 toLinear(Vector3 sRGBColor)
+    public static @NotNull Vector3 toLinear(@NotNull Vector3 sRGBColor)
     {
         return sRGBColor.applyOperator(SRGB::toLinear);
     }
@@ -72,7 +77,7 @@ public final class SRGB
         }
         else
         {
-            return 1.055 * Math.pow(linear, 1.0/2.4) - 0.055;
+            return 1.055 * StrictMath.pow(linear, 1.0/2.4) - 0.055;
         }
     }
 
@@ -81,7 +86,7 @@ public final class SRGB
      * @param linearColor
      * @return
      */
-    public static DoubleVector3 fromLinear(DoubleVector3 linearColor)
+    public static @NotNull DoubleVector3 fromLinear(@NotNull DoubleVector3 linearColor)
     {
         return linearColor.applyOperator(SRGB::fromLinear);
     }
@@ -91,7 +96,7 @@ public final class SRGB
      * @param linearColor
      * @return
      */
-    public static Vector3 fromLinear(Vector3 linearColor)
+    public static @NotNull Vector3 fromLinear(@NotNull Vector3 linearColor)
     {
         return linearColor.applyOperator(SRGB::fromLinear);
     }
@@ -101,7 +106,7 @@ public final class SRGB
      * @param linearColor
      * @return
      */
-    public static DoubleVector4 fromLinear(DoubleVector4 linearColor)
+    public static @NotNull DoubleVector4 fromLinear(@NotNull DoubleVector4 linearColor)
     {
         return linearColor.getXYZ().applyOperator(SRGB::fromLinear).asVector4(linearColor.w);
     }
@@ -111,27 +116,27 @@ public final class SRGB
      * @param linearColor
      * @return
      */
-    public static Vector4 fromLinear(Vector4 linearColor)
+    public static @NotNull Vector4 fromLinear(@NotNull Vector4 linearColor)
     {
         return linearColor.getXYZ().applyOperator(SRGB::fromLinear).asVector4(linearColor.w);
     }
 
-    public static double luminanceFromLinear(DoubleVector3 linearColor)
+    public static double luminanceFromLinear(@NotNull DoubleVector3 linearColor)
     {
         return linearColor.dot(new DoubleVector3(0.2126729, 0.7151522, 0.0721750));
     }
 
-    public static float luminanceFromLinear(Vector3 linearColor)
+    public static float luminanceFromLinear(@NotNull Vector3 linearColor)
     {
         return (float)luminanceFromLinear(linearColor.asDoublePrecision());
     }
 
-    public static double luminanceFromSRGB(DoubleVector3 sRGBColor)
+    public static double luminanceFromSRGB(@NotNull DoubleVector3 sRGBColor)
     {
         return luminanceFromLinear(toLinear(sRGBColor));
     }
 
-    public static float luminanceFromSRGB(Vector3 sRGBColor)
+    public static float luminanceFromSRGB(@NotNull Vector3 sRGBColor)
     {
         return luminanceFromLinear(toLinear(sRGBColor));
     }

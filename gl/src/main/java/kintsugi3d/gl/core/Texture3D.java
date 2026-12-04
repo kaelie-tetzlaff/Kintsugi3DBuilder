@@ -1,27 +1,28 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.gl.core;
 
 import kintsugi3d.gl.nativebuffer.ReadonlyNativeVectorBuffer;
 import kintsugi3d.gl.types.AbstractDataType;
+import org.jetbrains.annotations.NotNull;
 
 import java.awt.*;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.ByteBuffer;
-import java.nio.FloatBuffer;
-import java.nio.IntBuffer;
-import java.nio.ShortBuffer;
 import java.util.function.Function;
 
 /**
@@ -193,7 +194,7 @@ public interface Texture3D<ContextType extends Context<ContextType>>
      */
     @Override
     default void blitCroppedAndScaled(int destX, int destY, int destWidth, int destHeight,
-        ReadonlyTexture3D<ContextType> readSource, int srcX, int srcY, int srcWidth, int srcHeight, boolean linearFiltering)
+                                      @NotNull ReadonlyTexture3D<ContextType> readSource, int srcX, int srcY, int srcWidth, int srcHeight, boolean linearFiltering)
     {
         blitCroppedAndScaled(destX, destY, 0, destWidth, destHeight,
             readSource, srcX, srcY, 0, srcWidth, srcHeight, readSource.getDepth(), linearFiltering);
@@ -243,61 +244,9 @@ public interface Texture3D<ContextType extends Context<ContextType>>
      * @return the texture reader
      */
     @Override
-    default ColorTextureReader getColorTextureReader(int layerIndex)
+    default @NotNull ColorTextureReader getColorTextureReader(int layerIndex)
     {
-        return new ColorTextureReaderBase()
-        {
-            @Override
-            public int getWidth()
-            {
-                return Texture3D.this.getWidth();
-            }
-
-            @Override
-            public int getHeight()
-            {
-                return Texture3D.this.getHeight();
-            }
-
-            @Override
-            public void readARGB(ByteBuffer destination, int x, int y, int width, int height)
-            {
-                try(FramebufferObject<ContextType> fbo = getContext()
-                    .buildFramebufferObject(this.getWidth(), this.getHeight())
-                    .addEmptyColorAttachment()
-                    .createFramebufferObject())
-                {
-                    fbo.setColorAttachment(0, Texture3D.this.getLayerAsFramebufferAttachment(layerIndex));
-                    fbo.getTextureReaderForColorAttachment(0).readARGB(destination, x, y, width, height);
-                }
-            }
-
-            @Override
-            public void readFloatingPointRGBA(FloatBuffer destination, int x, int y, int width, int height)
-            {
-                try(FramebufferObject<ContextType> fbo = getContext()
-                    .buildFramebufferObject(this.getWidth(), this.getHeight())
-                    .addEmptyColorAttachment()
-                    .createFramebufferObject())
-                {
-                    fbo.setColorAttachment(0, Texture3D.this.getLayerAsFramebufferAttachment(layerIndex));
-                    fbo.getTextureReaderForColorAttachment(0).readFloatingPointRGBA(destination, x, y, width, height);
-                }
-            }
-
-            @Override
-            public void readIntegerRGBA(IntBuffer destination, int x, int y, int width, int height)
-            {
-                try(FramebufferObject<ContextType> fbo = getContext()
-                    .buildFramebufferObject(this.getWidth(), this.getHeight())
-                    .addEmptyColorAttachment()
-                    .createFramebufferObject())
-                {
-                    fbo.setColorAttachment(0, Texture3D.this.getLayerAsFramebufferAttachment(layerIndex));
-                    fbo.getTextureReaderForColorAttachment(0).readIntegerRGBA(destination, x, y, width, height);
-                }
-            }
-        };
+        return new ColorTextureReader3D<>(this, layerIndex);
     }
 
     /**
@@ -306,32 +255,9 @@ public interface Texture3D<ContextType extends Context<ContextType>>
      * @return the texture reader
      */
     @Override
-    default DepthTextureReader getDepthTextureReader(int layerIndex)
+    default @NotNull DepthTextureReader getDepthTextureReader(int layerIndex)
     {
-        return new DepthTextureReaderBase()
-        {
-            @Override
-            public int getWidth()
-            {
-                return Texture3D.this.getWidth();
-            }
-
-            @Override
-            public int getHeight()
-            {
-                return Texture3D.this.getHeight();
-            }
-
-            @Override
-            public void read(ShortBuffer destination, int x, int y, int width, int height)
-            {
-                try(FramebufferObject<ContextType> fbo = getContext()
-                    .buildFramebufferObject(this.getWidth(), this.getHeight()).createFramebufferObject())
-                {
-                    fbo.setDepthAttachment(Texture3D.this.getLayerAsFramebufferAttachment(layerIndex));
-                    fbo.getTextureReaderForDepthAttachment().read(destination, x, y, width, height);
-                }
-            }
-        };
+        return new DepthTextureReader3D<>(this, layerIndex);
     }
+
 }

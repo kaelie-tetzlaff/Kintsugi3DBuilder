@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.rendering.components.scene.light;
@@ -17,9 +21,7 @@ import kintsugi3d.builder.rendering.SceneModel;
 import kintsugi3d.builder.rendering.SceneViewportModel;
 import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.core.FramebufferObject;
-import kintsugi3d.util.RadialTextureGenerator;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * Class for drawing the 3D light representations and manipulation widgets.
@@ -27,60 +29,54 @@ import org.slf4j.LoggerFactory;
  */
 public class LightVisualsGroup<ContextType extends Context<ContextType>> implements RenderedComponent<ContextType>
 {
-    private static final Logger LOG = LoggerFactory.getLogger(LightVisualsGroup.class);
-    private final ContextType context;
-    private final SceneModel sceneModel;
-    private final SceneViewportModel sceneViewportModel;
+    private final @NotNull SceneModel sceneModel;
+    private final @NotNull SceneViewportModel sceneViewportModel;
 
-    private final Lights<ContextType> lights;
-    private final LightCenters<ContextType> lightCenters;
-    private final LightWidgets<ContextType> lightWidgets;
-    private final LightWidgetCircles<ContextType> lightWidgetCircle;
-    private final LightWidgetLines<ContextType> lightWidgetLines;
+    private final @NotNull Lights<ContextType> lights;
+    private final @NotNull LightCenters<ContextType> lightCenters;
+    private final @NotNull LightWidgets<ContextType> lightWidgets;
+    private final @NotNull LightWidgetCircles<ContextType> lightWidgetCircle;
+    private final @NotNull LightWidgetLines<ContextType> lightWidgetLines;
 
-    public LightVisualsGroup(ContextType context, SceneModel sceneModel, SceneViewportModel sceneViewportModel)
+    public LightVisualsGroup(ContextType context, @NotNull SceneModel sceneModel, @NotNull SceneViewportModel sceneViewportModel)
     {
-        this.context = context;
         this.sceneModel = sceneModel;
         this.sceneViewportModel = sceneViewportModel;
 
-        this.lights = new Lights<>(context, sceneViewportModel, sceneModel);
-        this.lightCenters = new LightCenters<>(context, sceneViewportModel, sceneModel);
-        this.lightWidgets = new LightWidgets<>(context, sceneViewportModel, sceneModel);
-        this.lightWidgetCircle = new LightWidgetCircles<>(context, sceneViewportModel, sceneModel);
-        this.lightWidgetLines = new LightWidgetLines<>(context, sceneViewportModel, sceneModel);
+        lights = new Lights<>(context, sceneViewportModel, sceneModel);
+        lightCenters = new LightCenters<>(context, sceneViewportModel, sceneModel);
+        lightWidgets = new LightWidgets<>(context, sceneViewportModel, sceneModel);
+        lightWidgetCircle = new LightWidgetCircles<>(context, sceneViewportModel, sceneModel);
+        lightWidgetLines = new LightWidgetLines<>(context, sceneViewportModel, sceneModel);
     }
 
     @Override
-    public void initialize()
+    public final void initialize()
     {
-        this.lights.initialize();
-        this.lightCenters.initialize();
-        this.lightWidgets.initialize();
-        this.lightWidgetCircle.initialize();
-        this.lightWidgetLines.setSolidProgram(this.lightWidgets.getDrawable().program());
-
-        RadialTextureGenerator<ContextType> radialTextureGenerator = new RadialTextureGenerator<>(context);
-
+        lights.initialize();
+        lightCenters.initialize();
+        lightWidgets.initialize();
+        lightWidgetCircle.initialize();
+        lightWidgetLines.setSolidProgram(lightWidgets.getDrawable().program());
     }
 
     @Override
-    public void reloadShaders()
+    public final void reloadShaders()
     {
         lights.reloadShaders();
         lightCenters.reloadShaders();
         lightWidgets.reloadShaders();
         lightWidgetCircle.reloadShaders();
-        lightWidgetLines.setSolidProgram(this.lightWidgets.getDrawable().program());
+        lightWidgetLines.setSolidProgram(lightWidgets.getDrawable().program());
     }
 
     @Override
-    public void draw(FramebufferObject<ContextType> framebuffer, CameraViewport cameraViewport)
+    public final void draw(@NotNull FramebufferObject<ContextType> framebuffer, @NotNull CameraViewport cameraViewport)
     {
         LightWidgetInfo[] widgetInfo = LightWidgetInfo.calculate(sceneViewportModel, sceneModel, cameraViewport, framebuffer.getSize());
         lightWidgets.refreshWidgetInfo(widgetInfo);
         lightWidgetCircle.refreshWidgetInfo(widgetInfo);
-        lightWidgetLines.refreshWidgetInfo(widgetInfo);
+        lightWidgetLines.setWidgetInfo(widgetInfo);
 
         lightCenters.draw(framebuffer, cameraViewport);
         lights.draw(framebuffer, cameraViewport);
@@ -90,7 +86,7 @@ public class LightVisualsGroup<ContextType extends Context<ContextType>> impleme
     }
 
     @Override
-    public void close()
+    public final void close()
     {
         lights.close();
         lightCenters.close();

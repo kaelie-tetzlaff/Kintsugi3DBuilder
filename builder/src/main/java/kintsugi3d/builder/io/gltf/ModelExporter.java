@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.io.gltf;
@@ -29,6 +33,8 @@ import kintsugi3d.gl.vecmath.Matrix3;
 import kintsugi3d.gl.vecmath.Matrix4;
 import kintsugi3d.gl.vecmath.Vector3;
 import kintsugi3d.gl.vecmath.Vector4;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -45,11 +51,11 @@ public final class ModelExporter
     private final GltfAssetV2 asset;
 
     private MaterialExporter materialExporter;
-    private int modelNodeIndex = 0;
+    private final int modelNodeIndex;
 
     private ModelExporter(GltfAssetV2 glTfAsset, int modelNodeIndex)
     {
-        this.asset = glTfAsset;
+        asset = glTfAsset;
         this.modelNodeIndex = modelNodeIndex;
     }
 
@@ -63,31 +69,31 @@ public final class ModelExporter
         return materialExporter;
     }
 
-    public void setMaterialExporter(MaterialExporter materialExporter)
+    public void setMaterialExporter(@NotNull MaterialExporter materialExporter)
     {
         this.materialExporter = materialExporter;
         materialExporter.setAsset(asset);
     }
 
-    public void setTranslation(Vector3 translation)
+    public void setTranslation(@NotNull Vector3 translation)
     {
         GlTF gltf = asset.getGltf();
         gltf.getNodes().get(modelNodeIndex).setTranslation(new float[]{translation.x, translation.y, translation.z});
     }
 
-    public void setRotation(Vector4 quaternion)
+    public void setRotation(@NotNull Vector4 quaternion)
     {
         GlTF gltf = asset.getGltf();
         gltf.getNodes().get(modelNodeIndex).setRotation(new float[]{quaternion.x, quaternion.y, quaternion.z, quaternion.w});
     }
 
-    public void setScale(Vector3 scale)
+    public void setScale(@NotNull Vector3 scale)
     {
         GlTF gltf = asset.getGltf();
         gltf.getNodes().get(modelNodeIndex).setScale(new float[]{scale.x, scale.y, scale.z});
     }
 
-    public void setTransform(Matrix4 transform)
+    public void setTransform(@NotNull Matrix4 transform)
     {
         GlTF gltf = asset.getGltf();
         gltf.getNodes().get(modelNodeIndex).setMatrix(new float[]{
@@ -98,7 +104,7 @@ public final class ModelExporter
         });
     }
 
-    public void exportWithTextures(File modelFile, Runnable finishedCallback) throws IOException
+    public void exportWithTextures(@NotNull File modelFile, @Nullable Runnable finishedCallback) throws IOException
     {
         exportModelOnly(modelFile);
 
@@ -120,7 +126,7 @@ public final class ModelExporter
         }
     }
 
-    public void exportModelOnly(File file) throws IOException
+    public void exportModelOnly(@NotNull File file) throws IOException
     {
         // Apply materials to model before exporting.
         materialExporter.apply();
@@ -135,17 +141,15 @@ public final class ModelExporter
 
     private void exportTextures(File outputDirectory)
     {
-        materialExporter.saveTextures(outputDirectory);
-        materialExporter.makeLODs(outputDirectory);
-        materialExporter.postExport();
+        materialExporter.export(outputDirectory);
     }
 
-    public static ModelExporter fromVertexGeometry(ReadonlyVertexGeometry geometry) throws IOException
+    public static @NotNull ModelExporter fromVertexGeometry(@NotNull ReadonlyVertexGeometry geometry)
     {
         return fromVertexGeometry(geometry, Matrix4.IDENTITY);
     }
 
-    public static ModelExporter fromVertexGeometry(ReadonlyVertexGeometry geometry, Matrix4 transformation) throws IOException
+    public static @NotNull ModelExporter fromVertexGeometry(@NotNull ReadonlyVertexGeometry geometry, @NotNull Matrix4 transformation)
     {
         GltfModelBuilder builder = GltfModelBuilder.create();
 

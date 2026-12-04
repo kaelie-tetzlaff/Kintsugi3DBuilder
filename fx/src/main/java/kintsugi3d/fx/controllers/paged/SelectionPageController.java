@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.fx.controllers.paged;
@@ -20,6 +24,12 @@ import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Map.Entry;
+import java.util.Set;
 
 public class SelectionPageController<T> extends PageControllerBase<T, SelectionPage<T>>
 {
@@ -34,19 +44,19 @@ public class SelectionPageController<T> extends PageControllerBase<T, SelectionP
     @FXML private VBox optionsRoot;
 
     @Override
-    public Region getRootNode()
+    public final Region getRootNode()
     {
         return rootNode;
     }
 
     @Override
-    public void initPage()
+    public final void initPage()
     {
-        this.getCanAdvanceObservable().bind(buttons.selectedToggleProperty().isNotNull());
+        getCanAdvanceObservable().bind(buttons.selectedToggleProperty().isNotNull());
     }
 
     @Override
-    public void refresh()
+    public final void refresh()
     {
         ToggleButton prevSelected = (ToggleButton)buttons.getSelectedToggle();
         String prevSelectedName = null;
@@ -61,7 +71,10 @@ public class SelectionPageController<T> extends PageControllerBase<T, SelectionP
         buttons.getToggles().clear();
         optionsRoot.getChildren().clear();
 
-        for (var choice : getPage().getChoices())
+        Set<Entry<String, Page<? super T, ?>>> choices = getPage().getChoices();
+        Map<Toggle, Page<? super T,?>> toggleMapping = new HashMap<>(choices.size());
+
+        for (var choice : choices)
         {
             // create button
             ToggleButton button = new ToggleButton();
@@ -87,14 +100,19 @@ public class SelectionPageController<T> extends PageControllerBase<T, SelectionP
             {
                 buttons.selectToggle(button);
             }
+
+            toggleMapping.put(button, choice.getValue());
         }
+
+        buttons.selectedToggleProperty().addListener((observable, oldValue, newValue) ->
+            onButtonAction(newValue, toggleMapping.get(newValue)));
     }
 
-    private void onButtonAction(Toggle button, Page<? super T, ?> page)
+    private void onButtonAction(@NotNull Toggle button, Page<? super T, ?> page)
     {
         if (button.isSelected())
         {
-            this.getPage().setNextPage(page);
+            getPage().setNextPage(page);
         }
         else
         {

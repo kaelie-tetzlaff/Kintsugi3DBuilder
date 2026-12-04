@@ -1,16 +1,22 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.resources.project;
 
+import kintsugi3d.builder.core.Global;
+import kintsugi3d.builder.core.viewset.ReadonlyViewSet;
 import kintsugi3d.builder.core.viewset.View;
 import kintsugi3d.builder.core.viewset.ViewSet;
 import kintsugi3d.builder.io.*;
@@ -23,9 +29,9 @@ import kintsugi3d.gl.builders.ProgramBuilder;
 import kintsugi3d.gl.core.*;
 import kintsugi3d.gl.geometry.GeometryMode;
 import kintsugi3d.gl.geometry.VertexGeometry;
+import kintsugi3d.gl.interactive.DefaultProgressMonitor;
 import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
-import kintsugi3d.gl.material.TextureLoadOptions;
 import kintsugi3d.gl.nativebuffer.NativeDataType;
 import kintsugi3d.gl.nativebuffer.NativeVectorBuffer;
 import kintsugi3d.gl.nativebuffer.NativeVectorBufferFactory;
@@ -34,6 +40,8 @@ import kintsugi3d.gl.vecmath.IntVector2;
 import kintsugi3d.gl.vecmath.Matrix4;
 import kintsugi3d.gl.vecmath.Vector3;
 import kintsugi3d.util.ImageFinder;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -45,7 +53,7 @@ import java.text.MessageFormat;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Date;
-import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ForkJoinPool;
 
 /**
@@ -54,7 +62,8 @@ import java.util.concurrent.ForkJoinPool;
  *
  * @param <ContextType>
  */
-public final class GraphicsResourcesImageSpace<ContextType extends Context<ContextType>> extends ImageBasedGraphicsResourcesBase<ContextType>
+public final class GraphicsResourcesImageSpace<ContextType extends Context<ContextType>>
+    extends ImageBasedGraphicsResourcesBase<ContextType> implements ReadonlyGraphicsResourcesImageSpace<ContextType>
 {
     private static final boolean MULTITHREAD_PREVIEW_IMAGE_GENERATION = false;
 
@@ -66,39 +75,39 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
     /**
      * A GPU buffer containing projection transformations defining the intrinsic properties of each camera.
      */
-    private final UniformBuffer<ContextType> cameraProjectionBuffer;
+    private final @Nullable UniformBuffer<ContextType> cameraProjectionBuffer;
 
     /**
      * A GPU buffer containing for every view an index designating the projection transformation that should be used for each view.
      */
-    private final UniformBuffer<ContextType> cameraProjectionIndexBuffer;
+    private final @Nullable UniformBuffer<ContextType> cameraProjectionIndexBuffer;
 
-    private final Texture3D<ContextType> colorTextures;
+    private final @Nullable Texture3D<ContextType> colorTextures;
 
     /**
      * A depth texture array containing a depth image for every view.
      */
-    private final Texture3D<ContextType> depthTextures;
+    private final @Nullable Texture3D<ContextType> depthTextures;
 
     /**
      * A depth texture array containing a shadow map for every view.
      */
-    private final Texture3D<ContextType> shadowTextures;
+    private final @Nullable Texture3D<ContextType> shadowTextures;
 
     /**
      * A GPU buffer containing the matrices that were used for each shadow map in the shadowTextures array.
      */
-    private final UniformBuffer<ContextType> shadowMatrixBuffer;
+    private final @Nullable UniformBuffer<ContextType> shadowMatrixBuffer;
 
 
     public static final class Builder<ContextType extends Context<ContextType>>
     {
         private final ContextType context;
         private ViewSet viewSet;
-        private VertexGeometry geometry;
+        private @Nullable VertexGeometry geometry;
         private File imageDirectoryOverride;
         private ReadonlyLoadOptionsModel imageLoadOptions;
-        private ProgressMonitor progressMonitor;
+        private @NotNull ProgressMonitor progressMonitor = new DefaultProgressMonitor();
         private double[] linearLuminanceValues;
         private byte[] encodedLuminanceValues;
         private String orientationViewName;
@@ -110,23 +119,23 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
 
         private void updateViewSetFromImageLoadOptions()
         {
-            if (this.viewSet != null && this.imageLoadOptions != null)
+            if (viewSet != null && imageLoadOptions != null)
             {
-                this.viewSet.setPreviewImageResolution(imageLoadOptions.getPreviewImageWidth(), imageLoadOptions.getPreviewImageHeight());
+                viewSet.setPreviewImageResolution(imageLoadOptions.getPreviewImageWidth(), imageLoadOptions.getPreviewImageHeight());
                 String directoryName = String.format("%s/_%dx%d", viewSet.getUUID().toString(), imageLoadOptions.getPreviewImageWidth(), imageLoadOptions.getPreviewImageHeight());
 
-                this.viewSet.setRelativePreviewImagePathName(new File(ApplicationFolders.getPreviewImagesRootDirectory().toFile(), directoryName).toString());
+                viewSet.setRelativePreviewImagePathName(new File(ApplicationFolders.getPreviewImagesRootDirectory().toFile(), directoryName).toString());
             }
         }
 
-        public Builder<ContextType> setOrientationView(String orientationViewName, double rotation)
+        public @NotNull Builder<ContextType> setOrientationView(@SuppressWarnings("ParameterHidesMemberVariable") String orientationViewName, double rotation)
         {
             this.orientationViewName = orientationViewName;
-            this.viewSet.setOrientationViewRotationDegrees(rotation);
+            viewSet.setOrientationViewRotationDegrees(rotation);
             return this;
         }
 
-        public Builder<ContextType> setImageLoadOptions(ReadonlyLoadOptionsModel imageLoadOptions)
+        public @NotNull Builder<ContextType> setImageLoadOptions(ReadonlyLoadOptionsModel imageLoadOptions)
         {
             this.imageLoadOptions = imageLoadOptions;
 
@@ -135,28 +144,29 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
             return this;
         }
 
-        public Builder<ContextType> setProgressMonitor(ProgressMonitor progressMonitor)
+        public @NotNull Builder<ContextType> setProgressMonitor(@NotNull ProgressMonitor progressMonitor)
         {
             this.progressMonitor = progressMonitor;
             return this;
         }
 
-        public Builder<ContextType> setTonemapping(double[] linearLuminanceValues, byte[] encodedLuminanceValues)
+        @SuppressWarnings("ParameterHidesMemberVariable")
+        public @NotNull Builder<ContextType> setTonemapping(double @NotNull [] linearLuminanceValues, byte @NotNull [] encodedLuminanceValues)
         {
             this.linearLuminanceValues = Arrays.copyOf(linearLuminanceValues, linearLuminanceValues.length);
             this.encodedLuminanceValues = Arrays.copyOf(encodedLuminanceValues, encodedLuminanceValues.length);
             return this;
         }
 
-        public Builder<ContextType> loadVSETFile(File vsetFile, File supportingFilesDirectory) throws IOException, MeshImportException
+        public @NotNull Builder<ContextType> loadVSETFile(@NotNull File vsetFile, File supportingFilesDirectory) throws IOException, MeshImportException
         {
-            this.viewSet = ViewSetReaderFromVSET.getInstance().readFromFile(vsetFile, supportingFilesDirectory).finish();
+            viewSet = ViewSetReaderFromVSET.getInstance().readFromFile(vsetFile, supportingFilesDirectory).finish();
             updateViewSetFromImageLoadOptions();
             loadAndValidateGeometry();
             return this;
         }
 
-        private static ViewSetReader getReaderForFile(File cameraFile)
+        private static @NotNull ViewSetReader getReaderForFile(@NotNull File cameraFile)
         {
             if (cameraFile.getName().endsWith(".xml")) // Agisoft Metashape
             {
@@ -173,16 +183,16 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
         }
 
         // images are defined in the load options
-        public Builder<ContextType> loadLooseFiles(File cameraFile, ViewSetLoadOptions viewSetLoadOptions) throws Exception
+        public @NotNull Builder<ContextType> loadLooseFiles(@NotNull File cameraFile, @NotNull ViewSetLoadOptions viewSetLoadOptions) throws Exception
         {
             return loadLooseFiles(getReaderForFile(cameraFile), cameraFile, viewSetLoadOptions);
         }
 
         // images are defined in the load options
-        public Builder<ContextType> loadLooseFiles(ViewSetReader reader, File cameraFile, ViewSetLoadOptions viewSetLoadOptions) throws Exception
+        public @NotNull Builder<ContextType> loadLooseFiles(@NotNull ViewSetReader reader, @NotNull File cameraFile, @NotNull ViewSetLoadOptions viewSetLoadOptions) throws Exception
         {
             // Load view set
-            this.viewSet = reader.readFromFile(cameraFile, viewSetLoadOptions)
+            viewSet = reader.readFromFile(cameraFile, viewSetLoadOptions)
                 .finish();
 
             updateViewSetFromImageLoadOptions();
@@ -195,10 +205,10 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
          * @return
          * @throws IOException
          */
-        public Builder<ContextType> loadFromMetashapeModel(MetashapeModel model)
+        public @NotNull Builder<ContextType> loadFromMetashapeModel(@NotNull MetashapeModel model)
             throws IOException, MeshImportException, XMLStreamException, MissingImagesException
         {
-            this.viewSet = ViewSetReaderFromAgisoftXML
+            viewSet = ViewSetReaderFromAgisoftXML
                 .loadViewsetFromChunk(model.getChunk(), model.getLoadPreferences().getDisabledImageFiles())
                 .finish();
             updateViewSetFromImageLoadOptions();
@@ -206,26 +216,29 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
             return this;
         }
 
-        private void loadAndValidateGeometry() throws IOException, MeshImportException
+        private @NotNull VertexGeometry loadAndValidateGeometry() throws IOException, MeshImportException
         {
-            if (viewSet.getGeometryFile() != null)
+            File geometryFile = viewSet.getGeometryFile();
+            if (geometryFile != null)
             {
-                this.geometry = VertexGeometry.createFromGeometryFile(viewSet.getGeometryFile());
+                geometry = VertexGeometry.createFromGeometryFile(geometryFile);
 
-                if (this.geometry == null)
+                if (geometry == null)
                 {
-                    throw new MeshImportException(MessageFormat.format("Unsupported geometry file: {0}", viewSet.getGeometryFile()));
+                    throw new MeshImportException(MessageFormat.format("Unsupported geometry file: {0}", geometryFile));
                 }
 
-                if (!this.geometry.hasNormals())
+                if (!geometry.hasNormals())
                 {
                     throw new MeshImportException("Imported Object has no Normals");
                 }
 
-                if (!this.geometry.hasTexCoords())
+                if (!geometry.hasTexCoords())
                 {
                     throw new MeshImportException("Imported Object has no Texture Coordinates");
                 }
+
+                return geometry;
             }
             else
             {
@@ -238,14 +251,14 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
             return viewSet;
         }
 
-        public VertexGeometry getGeometry()
+        public @Nullable VertexGeometry getGeometry()
         {
             return geometry;
         }
 
-        public Builder<ContextType> useExistingViewSet(ViewSet existingViewSet)
+        public @NotNull Builder<ContextType> useExistingViewSet(ViewSet existingViewSet)
         {
-            this.viewSet = existingViewSet;
+            viewSet = existingViewSet;
 
             if (geometry != null)
             {
@@ -255,9 +268,9 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
             return this;
         }
 
-        public Builder<ContextType> useExistingGeometry(VertexGeometry existingGeometry)
+        public @NotNull Builder<ContextType> useExistingGeometry(VertexGeometry existingGeometry)
         {
-            this.geometry = existingGeometry;
+            geometry = existingGeometry;
 
             if (viewSet != null)
             {
@@ -267,9 +280,9 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
             return this;
         }
 
-        public Builder<ContextType> overrideImageDirectory(File imageDirectory)
+        public @NotNull Builder<ContextType> overrideImageDirectory(File imageDirectory)
         {
-            this.imageDirectoryOverride = imageDirectory;
+            imageDirectoryOverride = imageDirectory;
             return this;
         }
 
@@ -280,18 +293,18 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
          * @throws IOException
          * @throws UserCancellationException
          */
-        public Builder<ContextType> generateAllPreviewImages() throws IOException, UserCancellationException
+        public @NotNull Builder<ContextType> generateAllPreviewImages() throws IOException, UserCancellationException
         {
-            if (this.viewSet != null)
+            if (viewSet != null)
             {
                 GraphicsResourcesImageSpace.generateAllPreviewImages(
-                    this.viewSet, this.progressMonitor, this.imageLoadOptions.getMaxLoadingThreads());
+                    viewSet, progressMonitor, imageLoadOptions.getMaxLoadingThreads());
             }
 
             return this;
         }
 
-        public GraphicsResourcesImageSpace<ContextType> create() throws IOException, UserCancellationException
+        public @NotNull GraphicsResourcesImageSpace<ContextType> create() throws IOException, MeshImportException, UserCancellationException
         {
             if ((linearLuminanceValues != null) && (encodedLuminanceValues != null))
             {
@@ -308,155 +321,162 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
                 viewSet.setOrientationViewByName(orientationViewName);
             }
 
-            if ((geometry == null) && (viewSet.getGeometryFile() != null))
+            VertexGeometry validatedGeometry;
+            File geometryFile = viewSet.getGeometryFile();
+            if (geometry == null && geometryFile != null)
             {
                 // Load geometry if it wasn't specified but a view set was.
-                geometry = VertexGeometry.createFromGeometryFile(viewSet.getGeometryFile());
+                geometry = VertexGeometry.createFromGeometryFile(geometryFile);
+                validatedGeometry = loadAndValidateGeometry();
+            }
+            else
+            {
+                validatedGeometry = geometry;
             }
 
-            return new GraphicsResourcesImageSpace<>(context, viewSet, geometry, imageLoadOptions, progressMonitor);
+            return new GraphicsResourcesImageSpace<>(context, viewSet, validatedGeometry, imageLoadOptions, progressMonitor);
         }
     }
 
-    public static <ContextType extends Context<ContextType>> Builder<ContextType> getBuilderForContext(ContextType context)
+    public static <ContextType extends Context<ContextType>> @NotNull Builder<ContextType> getBuilderForContext(ContextType context)
     {
         return new Builder<>(context);
     }
 
-    private GraphicsResourcesImageSpace(ContextType context, ViewSet viewSet, VertexGeometry geometry,
-        ReadonlyLoadOptionsModel loadOptions, ProgressMonitor progressMonitor) throws IOException, UserCancellationException
+    private GraphicsResourcesImageSpace(@NotNull ContextType context, @NotNull ViewSet viewSet, @NotNull VertexGeometry geometry,
+                                        @Nullable ReadonlyLoadOptionsModel loadOptions, @NotNull ProgressMonitor progressMonitor) throws IOException, UserCancellationException
     {
         // IAN: This super call should be creating the geometry
         super(new GraphicsResourcesCommon<>(context, viewSet, geometry,
                 (loadOptions != null) ? loadOptions.getTextureLoadOptions() : new TextureLoadOptions()),
             true);
 
-        // getViews makes a copy; save it here since we'll need it a couple times.
-        // Includes both enabled and disabled views which will all be allocated on the GPU.
-        Collection<View> views = viewSet != null ? viewSet.getViews() : List.of();
-
-        // Read the images from a file
-        if (loadOptions != null && loadOptions.areColorImagesRequested() &&
-            viewSet != null && viewSet.getFullResImageDirectory() != null && viewSet.getGPUBufferSize() > 0)
+        try
         {
-            Date timestamp = new Date();
+            // getViews makes a copy; save it here since we'll need it a couple times.
+            // Includes both enabled and disabled views which will all be allocated on the GPU.
+            Collection<View> views = viewSet.getViews();
 
-            int width;
-            int height;
-
-            // Use preview-resolution images for the texture array due to VRAM limitations
-            try
+            // Read the images from a file
+            if (loadOptions != null && loadOptions.areColorImagesRequested() && viewSet.getFullResImageDirectory() != null
+                && viewSet.getGPUBufferSize() > 0)
             {
-                File imageFile = viewSet.getPrimaryView().findPreviewImageFile();
-                IntVector2 dimensions = ImageHelper.dimensionsOf(imageFile);
+                Date timestamp = new Date();
 
-                width = dimensions.x;
-                height = dimensions.y;
-            }
-            catch (FileNotFoundException e)
-            {
-                // Need to regenerate preview-resolution images
-                width = loadOptions.getPreviewImageWidth();
-                height = loadOptions.getPreviewImageHeight();
-            }
+                int width;
+                int height;
 
-            ColorTextureBuilder<ContextType, ? extends Texture3D<ContextType>> textureArrayBuilder =
-                context.getTextureFactory().build2DColorTextureArray(width, height, viewSet.getGPUBufferSize());
-            loadOptions.configureColorTextureBuilder(textureArrayBuilder);
-            colorTextures = textureArrayBuilder.createTexture();
+                // Use preview-resolution images for the texture array due to VRAM limitations
+                try
+                {
+                    View primaryView = viewSet.getPrimaryView();
+                    if (primaryView != null)
+                    {
+                        File imageFile = primaryView.findPreviewImageFile();
+                        IntVector2 dimensions = ImageHelper.dimensionsOf(imageFile);
 
-            if (progressMonitor != null)
-            {
+                        width = dimensions.x;
+                        height = dimensions.y;
+                    }
+                    else
+                    {
+                        // Fallback if there's no primary view (i.e. if there's no views at all)
+                        width = loadOptions.getPreviewImageWidth();
+                        height = loadOptions.getPreviewImageHeight();
+                    }
+                }
+                catch (FileNotFoundException e)
+                {
+                    // Need to regenerate preview-resolution images
+                    width = loadOptions.getPreviewImageWidth();
+                    height = loadOptions.getPreviewImageHeight();
+                }
+
+                ColorTextureBuilder<ContextType, ? extends Texture3D<ContextType>> textureArrayBuilder =
+                    context.getTextureFactory().build2DColorTextureArray(width, height, viewSet.getGPUBufferSize());
+                loadOptions.configureColorTextureBuilder(textureArrayBuilder);
+                colorTextures = textureArrayBuilder.createTexture();
+
                 progressMonitor.setStage(0, "Loading preview-resolution images...");
                 progressMonitor.setMaxProgress(viewSet.getViewCount());
-            }
 
-            int progressCount = 0;
+                int progressCount = 0;
 
-            for (View view : views)
-            {
-                if (progressMonitor != null)
+                for (View view : views)
                 {
                     progressMonitor.setProgress(progressCount, MessageFormat.format("{0} ({1}/{2})",
                         view, progressCount + 1, viewSet.getViewCount()));
                     progressMonitor.allowUserCancellation();
+
+                    try
+                    {
+                        File imageFile = findOrGeneratePreviewImageFile(view);
+
+                        colorTextures.loadLayer(view.getGPUViewIndex(), imageFile, true);
+                    }
+                    catch (FileNotFoundException e)
+                    {
+                        // If the file is not found, continue and try to load other images.
+                        LOG.error("Failed to load image.", e);
+                    }
+
+                    progressCount++;
                 }
 
-                try
-                {
-                    File imageFile = findOrGeneratePreviewImageFile(view);
-
-                    this.colorTextures.loadLayer(view.getGPUViewIndex(), imageFile, true);
-                }
-                catch (FileNotFoundException e)
-                {
-                    // If the file is not found, continue and try to load other images.
-                    LOG.error("Failed to load image.", e);
-                }
-
-                progressCount++;
-            }
-
-            if (progressMonitor != null)
-            {
                 progressMonitor.setProgress(viewSet.getViewCount(), "All images loaded.");
+
+                LOG.info("View Set textures loaded in {} milliseconds.", new Date().getTime() - timestamp.getTime());
+            }
+            else
+            {
+                colorTextures = null;
             }
 
-            LOG.info("View Set textures loaded in {} milliseconds.", new Date().getTime() - timestamp.getTime());
-        }
-        else
-        {
-            this.colorTextures = null;
-        }
-
-        if (progressMonitor != null)
-        {
             progressMonitor.setStage(1, "Finished loading images.");
-        }
 
-        // Store the camera projections in a uniform buffer
-        if ((viewSet != null) && (viewSet.getCameraProjectionData() != null))
-        {
-            // Create the uniform buffer
-            cameraProjectionBuffer = context.createUniformBuffer().setData(viewSet.getCameraProjectionData());
-        }
-        else
-        {
-            cameraProjectionBuffer = null;
-        }
+            // Store the camera projections in a uniform buffer
+            if (viewSet.getCameraProjectionData() != null)
+            {
+                // Create the uniform buffer
+                cameraProjectionBuffer = context.createUniformBuffer();
+                cameraProjectionBuffer.setData(viewSet.getCameraProjectionData());
+            }
+            else
+            {
+                cameraProjectionBuffer = null;
+            }
 
-        // Store the camera projection indices in a uniform buffer
-        if ((viewSet != null) && (viewSet.getCameraProjectionIndexData() != null))
-        {
-            cameraProjectionIndexBuffer = context.createUniformBuffer().setData(viewSet.getCameraProjectionIndexData());
-        }
-        else
-        {
-            cameraProjectionIndexBuffer = null;
-        }
+            // Store the camera projection indices in a uniform buffer
+            if (viewSet.getCameraProjectionIndexData() != null)
+            {
+                cameraProjectionIndexBuffer = context.createUniformBuffer();
+                cameraProjectionIndexBuffer.setData(viewSet.getCameraProjectionIndexData());
+            }
+            else
+            {
+                cameraProjectionIndexBuffer = null;
+            }
 
-        if (getGeometryResources() != null)
-        {
-            if ((viewSet != null) && (loadOptions != null) && (loadOptions.getDepthImageWidth() != 0) && (loadOptions.getDepthImageHeight() != 0))
+            if (loadOptions != null && loadOptions.getDepthImageWidth() != 0 && loadOptions.getDepthImageHeight() != 0)
             {
                 if (loadOptions.areDepthImagesRequested())
                 {
                     // Build depth textures for each view
-                    this.depthTextures = context.getTextureFactory().build2DDepthTextureArray(
+                    depthTextures = context.getTextureFactory().build2DDepthTextureArray(
                             loadOptions.getDepthImageWidth(), loadOptions.getDepthImageHeight(), viewSet.getGPUBufferSize())
                         .createTexture();
-                    
-                    try
-                    (
-                        // Don't automatically generate any texture attachments for this framebuffer object
-                        FramebufferObject<ContextType> depthRenderingFBO =
-                            context.buildFramebufferObject(loadOptions.getDepthImageWidth(), loadOptions.getDepthImageHeight())
-                                .createFramebufferObject();
 
-                        // Create a depth map generator -- includes the depth map program and drawable
-                        DepthMapGenerator<ContextType> depthMapGenerator =
-                            DepthMapGenerator.createFromGeometryResources(getGeometryResources())
-                    )
+                    try
+                        (
+                            // Don't automatically generate any texture attachments for this framebuffer object
+                            FramebufferObject<ContextType> depthRenderingFBO =
+                                context.buildFramebufferObject(loadOptions.getDepthImageWidth(), loadOptions.getDepthImageHeight())
+                                    .createFramebufferObject();
+
+                            // Create a depth map generator -- includes the depth map program and drawable
+                            DepthMapGenerator<ContextType> depthMapGenerator =
+                                DepthMapGenerator.createFromGeometryResources(getGeometryResources())
+                        )
                     {
                         // Render each depth texture
                         for (View view : views)
@@ -468,36 +488,29 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
                 }
                 else
                 {
-                    this.depthTextures = null;
+                    depthTextures = null;
                 }
             }
             else
             {
-                this.depthTextures = null;
+                depthTextures = null;
             }
-        }
-        else
-        {
-            this.depthTextures = null;
-        }
 
-        if (this.depthTextures != null)
-        {
-            shadowTextures = context.getTextureFactory().build2DDepthTextureArray(
-                    this.depthTextures.getWidth(), this.depthTextures.getHeight(), this.getViewSet().getGPUBufferSize())
-                .createTexture();
-            shadowMatrixBuffer = context.createUniformBuffer();
+            if (depthTextures != null)
+            {
+                shadowTextures = context.getTextureFactory().build2DDepthTextureArray(
+                        depthTextures.getWidth(), depthTextures.getHeight(), getViewSet().getGPUBufferSize())
+                    .createTexture();
+                shadowMatrixBuffer = context.createUniformBuffer();
 
-            updateShadowTextures(views);
-        }
-        else
-        {
-            shadowTextures = null;
-            shadowMatrixBuffer = null;
-        }
+                updateShadowTextures(views);
+            }
+            else
+            {
+                shadowTextures = null;
+                shadowMatrixBuffer = null;
+            }
 
-        if (viewSet != null)
-        {
             viewSet.lightCalibrationChangedListeners().register(event ->
             {
                 if (event.wereLightPositionsChanged())
@@ -516,9 +529,19 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
                 }
             });
         }
+        finally
+        {
+            // Request that the cache size be updated in case missing preview images were generated while loading.
+            // This may affect whether a cleanup prompt is displayed next time Kintsugi opens.
+            // This also means that the cache size is typically calculated twice while loading a project
+            // (since we also request cache size refresh after generating preview images, before entering this constructor
+            // in case cancellation or error occurs in between) but this is a reasonable tradeoff for robustness,
+            // especially since the cache size calculation happens in the background and should not interfere with app responsiveness.
+            Global.state().getCacheModel().requestCacheSizeRefresh();
+        }
     }
 
-    private double getMinDepthForView(View view) throws IOException
+    private double getMinDepthForView(@NotNull View view) throws IOException
     {
         if (depthTextures == null)
         {
@@ -550,7 +573,7 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
     }
 
     private static double getMinDepthFromTextureReader(
-        DepthTextureReader textureReader, double nearPlane, double farPlane)
+        @NotNull DepthTextureReader textureReader, double nearPlane, double farPlane)
     {
         double minDepth = farPlane;
 
@@ -565,27 +588,27 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
 
     private void updateShadowTextures() throws IOException
     {
-        updateShadowTextures(this.getViewSet().getViews());
+        updateShadowTextures(getViewSet().getViews());
     }
 
-    private void updateShadowTextures(Iterable<View> views) throws IOException
+    private void updateShadowTextures(@NotNull Iterable<View> views) throws IOException
     {
-        if (this.shadowTextures != null)
+        if (shadowTextures != null)
         {
             try
-                (
-                    // Don't automatically generate any texture attachments for this framebuffer object
-                    FramebufferObject<ContextType> depthRenderingFBO =
-                        getContext().buildFramebufferObject(this.shadowTextures.getWidth(), this.shadowTextures.getHeight())
-                            .createFramebufferObject();
+            (
+                // Don't automatically generate any texture attachments for this framebuffer object
+                FramebufferObject<ContextType> depthRenderingFBO =
+                    getContext().buildFramebufferObject(shadowTextures.getWidth(), shadowTextures.getHeight())
+                        .createFramebufferObject();
 
-                    // Load the program
-                    DepthMapGenerator<ContextType> depthMapGenerator = DepthMapGenerator.createFromGeometryResources(getGeometryResources())
-                )
+                // Load the program
+                DepthMapGenerator<ContextType> depthMapGenerator = DepthMapGenerator.createFromGeometryResources(getGeometryResources())
+            )
             {
                 // Flatten the camera pose matrices into 16-component vectors and store them in the vertex list data structure.
-                NativeVectorBuffer flattenedShadowMatrices = NativeVectorBufferFactory.getInstance().createEmpty(
-                    NativeDataType.FLOAT, 16, this.getViewSet().getGPUBufferSize());
+                NativeVectorBuffer flattenedShadowMatrices = NativeVectorBufferFactory.createEmpty(
+                    NativeDataType.FLOAT, 16, getViewSet().getGPUBufferSize());
 
                 // Render each depth texture
                 for (View view : views)
@@ -605,6 +628,7 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
                 }
 
                 // Create the uniform buffer
+                assert shadowMatrixBuffer != null;
                 shadowMatrixBuffer.setData(flattenedShadowMatrices);
             }
         }
@@ -648,13 +672,13 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
             .define("GEOMETRY_TEXTURES_ENABLED", false) // should default to this, but just in case
             .define("COLOR_APPEARANCE_MODE", ColorAppearanceMode.IMAGE_SPACE); // should default to this, but just in case
 
-        if (this.depthTextures == null)
+        if (depthTextures == null)
         {
             // Override to disable visibility test if no depth textures exist
             builder.define("VISIBILITY_TEST_ENABLED", false);
         }
 
-        if (this.shadowTextures == null)
+        if (shadowTextures == null)
         {
             // Override to disable shadow test if no shadow textures exist
             builder.define("SHADOW_TEST_ENABLED", false);
@@ -664,65 +688,68 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
     }
 
     @Override
-    public void setupShaderProgram(Program<ContextType> program)
+    public void setupShaderProgram(@NotNull Program<ContextType> program)
     {
         getCommonResources().setupShaderProgram(program);
 
-        if (this.colorTextures != null)
+        if (colorTextures != null)
         {
-            program.setTexture("viewImages", this.colorTextures);
+            program.setTexture("viewImages", colorTextures);
         }
 
-        if ((this.cameraProjectionBuffer != null) && (this.cameraProjectionIndexBuffer != null))
+        if ((cameraProjectionBuffer != null) && (cameraProjectionIndexBuffer != null))
         {
-            program.setUniformBuffer("CameraProjections", this.cameraProjectionBuffer);
-            program.setUniformBuffer("CameraProjectionIndices", this.cameraProjectionIndexBuffer);
+            program.setUniformBuffer("CameraProjections", cameraProjectionBuffer);
+            program.setUniformBuffer("CameraProjectionIndices", cameraProjectionIndexBuffer);
         }
 
-        if (this.depthTextures == null)
+        if (depthTextures == null)
         {
             program.setTexture("depthImages", getContext().getTextureFactory().getNullTexture(SamplerType.FLOAT_2D_ARRAY));
         }
         else
         {
-            program.setTexture("depthImages", this.depthTextures);
+            program.setTexture("depthImages", depthTextures);
         }
 
-        if ((this.shadowMatrixBuffer == null) || (this.shadowTextures == null))
+        if ((shadowMatrixBuffer == null) || (shadowTextures == null))
         {
             program.setTexture("shadowImages", getContext().getTextureFactory().getNullTexture(SamplerType.FLOAT_2D_ARRAY));
         }
         else
         {
-            program.setUniformBuffer("ShadowMatrices", this.shadowMatrixBuffer);
-            program.setTexture("shadowImages", this.shadowTextures);
+            program.setUniformBuffer("ShadowMatrices", shadowMatrixBuffer);
+            program.setTexture("shadowImages", shadowTextures);
         }
     }
 
     @Override
-    public Drawable<ContextType> createDrawable(Program<ContextType> program)
+    public @NotNull DrawableResource<ContextType> createDrawable(@NotNull Program<ContextType> program)
     {
         return getGeometryResources().createDrawable(program);
     }
 
-    public void calibrateLightIntensities()
+    @Override
+    public @NotNull Vector3 determineGlobalLightIntensity()
     {
-        if (getViewSet().getProjectSettings().getBoolean("infiniteLightSources"))
+        ReadonlyViewSet viewSet = getViewSet();
+        if (viewSet.getProjectSettings().getBoolean("infiniteLightSources"))
         {
             // Use unit light intensity if light sources don't have inverse-square falloff.
-            this.getViewSet().setAllLightIntensities(new Vector3(1.0f));
+            return new Vector3(1.0f);
         }
         else
         {
             try
             {
-                double primaryViewDistance = getMinDepthForView(getViewSet().getPrimaryView());
-                Vector3 lightIntensity = new Vector3((float) (primaryViewDistance * primaryViewDistance));
-                this.getViewSet().setAllLightIntensities(lightIntensity);
+                double primaryViewDistance = getMinDepthForView(Objects.requireNonNull(viewSet.getPrimaryView(),
+                    "No primary view assigned; cannot determine global light intensity."));
+                return new Vector3((float) (primaryViewDistance * primaryViewDistance));
             }
             catch (IOException e)
             {
                 LOG.error("Error loading shader to calculate primary view distance", e);
+                throw new IllegalStateException("Could not determine global light intensity.", e);
             }
         }
     }
@@ -733,7 +760,7 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
      * @param viewSet
      * @throws IOException
      */
-    private static void generateAllPreviewImages(ViewSet viewSet, ProgressMonitor progressMonitor, int maxLoadingThreads)
+    private static void generateAllPreviewImages(@NotNull ViewSet viewSet, @NotNull ProgressMonitor progressMonitor, int maxLoadingThreads)
         throws IOException, UserCancellationException
     {
         if (viewSet.getPreviewWidth() == 0 || viewSet.getPreviewHeight() == 0)
@@ -745,38 +772,47 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
             LOG.info("Generating preview and thumbnail images...");
             Date timestamp = new Date();
 
-            PreviewImageGenerator previewImageGenerator = PreviewImageGenerator.start(viewSet, progressMonitor);
-
-            if (MULTITHREAD_PREVIEW_IMAGE_GENERATION && maxLoadingThreads > 1)
+            try
             {
-                LOG.info("Using {} threads...", maxLoadingThreads);
-                generateAllPreviewImagesMultithread(previewImageGenerator, maxLoadingThreads);
+                PreviewImageGenerator previewImageGenerator = PreviewImageGenerator.start(viewSet, progressMonitor);
+
+                if (MULTITHREAD_PREVIEW_IMAGE_GENERATION && maxLoadingThreads > 1)
+                {
+                    LOG.info("Using {} threads...", maxLoadingThreads);
+                    generateAllPreviewImagesMultithread(previewImageGenerator, maxLoadingThreads);
+                }
+                else // sequential mode
+                {
+                    generateAllPreviewImagesSequential(previewImageGenerator);
+                }
+
+                previewImageGenerator.waitAndFinish();
+
+                LOG.info("Undistorted preview images generated in {} milliseconds.", new Date().getTime() - timestamp.getTime());
             }
-            else // sequential mode
+            finally
             {
-                generateAllPreviewImagesSequential(previewImageGenerator);
+                // Request that the cache size be updated now that we've added to it.
+                // This should affect whether a cleanup prompt is displayed next time Kintsugi opens.
+                Global.state().getCacheModel().requestCacheSizeRefresh();
             }
-
-            previewImageGenerator.waitAndFinish();
-
-            LOG.info("Undistorted preview images generated in {} milliseconds.", new Date().getTime() - timestamp.getTime());
         }
     }
 
     private static void generateAllPreviewImagesSequential(
-        PreviewImageGenerator previewImageGenerator)
+        @NotNull PreviewImageGenerator previewImageGenerator)
     {
         // Do the undistortion on the rendering thread
         Rendering.runLater(new GraphicsRequest()
         {
             @Override
-            public <ContextType extends Context<ContextType>> void executeRequest(ContextType context) throws UserCancellationException
+            public <ContextType extends Context<ContextType>> void executeRequest(@NotNull ContextType context) throws UserCancellationException
             {
                 for (View view : previewImageGenerator.getViews())
                 {
                     previewImageGenerator.allowUserCancellation();
                     PreviewImages previewImages = previewImageGenerator.forView(view);
-                    if (previewImages.fullResImageExists() && previewImages.hasMissingFiles())
+                    if (previewImages.doesFullResImageExist() && previewImages.hasMissingFiles())
                     {
                         previewImages.tryCreateMissingFiles(context);
                     }
@@ -787,7 +823,7 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
         LOG.info("Waiting for undistortion to finish on rendering thread");
     }
 
-    private static void generateAllPreviewImagesMultithread(PreviewImageGenerator previewImageGenerator, int maxLoadingThreads)
+    private static void generateAllPreviewImagesMultithread(@NotNull PreviewImageGenerator previewImageGenerator, int maxLoadingThreads)
     {
         // Need to use custom ForkJoinPool so that number of threads doesn't go out of control and use up the Java heap space
         ForkJoinPool customThreadPool = new ForkJoinPool(maxLoadingThreads);
@@ -797,7 +833,7 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
             .forEach(view ->
             {
                 PreviewImages previewImages = previewImageGenerator.forView(view);
-                if (previewImages.fullResImageExists() && previewImages.hasMissingFiles())
+                if (previewImages.doesFullResImageExist() && previewImages.hasMissingFiles())
                 {
                     if (previewImages.needsUndistortion())
                     {
@@ -805,7 +841,7 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
                         Rendering.runLater(new GraphicsRequest()
                         {
                             @Override
-                            public <ContextType extends Context<ContextType>> void executeRequest(ContextType context)
+                            public <ContextType extends Context<ContextType>> void executeRequest(@NotNull ContextType context)
                             {
                                 previewImages.tryGenerateUndistortedPreviewImage(context);
 
@@ -826,56 +862,47 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
         LOG.info("Finished reading all images; waiting for undistortion to finish on other threads");
     }
 
-    /**
-     * Used to generate a single preview image if one is missing
-     *
-     * @param view
-     * @throws IOException
-     */
-    private boolean generatePreviewImages(View view)
-    {
-        PreviewImageGenerator previewImageGenerator = PreviewImageGenerator.start(getViewSet());
-        PreviewImages previewImages = previewImageGenerator.forView(view);
-
-        if (previewImages.hasMissingFiles())
-        {
-            if (previewImages.needsUndistortion())
-            {
-                // Distortion exists; undistort
-                LOG.info("Undistorting image {}", view);
-            }
-            else if (getViewSet().getPreviewWidth() > 0 && getViewSet().getPreviewHeight() > 0)
-            {
-                LOG.info("Resizing image {} : No distortion parameters", view);
-            }
-            else
-            {
-                // No distortion or preview dimensions, just use the original image
-                LOG.warn("Using full resolution image {} : No distortion and preview width and/or preview height are 0", view);
-            }
-
-            previewImages.tryCreateMissingFiles(getContext());
-        }
-
-        return previewImages.needsUndistortion() || (getViewSet().getPreviewWidth() > 0 && getViewSet().getPreviewHeight() > 0);
-    }
-
-    private File findOrGeneratePreviewImageFile(View view) throws IOException
+    private @NotNull File findOrGeneratePreviewImageFile(@NotNull View view) throws IOException
     {
         try
         {
             // See if the preview image is already there
-            return ImageFinder.getInstance().findImageFile(view.getPreviewImageFile());
+            return ImageFinder.findImageFile(view.getPreviewImageFile());
         }
         catch (FileNotFoundException e)
         {
-            if (generatePreviewImages(view)) // Generate file if necessary
+            PreviewImageGenerator previewImageGenerator = PreviewImageGenerator.start(getViewSet());
+            PreviewImages previewImages = previewImageGenerator.forView(view);
+
+            boolean needsResizing = getViewSet().getPreviewWidth() > 0 && getViewSet().getPreviewHeight() > 0;
+            if (previewImages.hasMissingFiles())
             {
-                return ImageFinder.getInstance().findImageFile(view.getPreviewImageFile());
+                if (previewImages.needsUndistortion())
+                {
+                    // Distortion exists; undistort.
+                    LOG.info("Images require undistortion.");
+                }
+                else if (needsResizing)
+                {
+                    LOG.info("Images require resizing, but not undistortion.");
+                }
+                else
+                {
+                    // No distortion or preview dimensions, just use the original image.
+                    LOG.warn("Images do not require undistortion or resizing (preview width and/or preview height are 0); use full-resolution images instead.");
+                }
+
+                // Generate missing files.
+                previewImages.tryCreateMissingFiles(getContext());
             }
-            else // File was not generated: no distortion and preview dimensions are zero.
+
+            if (previewImages.needsUndistortion() || needsResizing)
             {
-                return ImageFinder.getInstance().findImageFile(view.getFullResImageFile());
+                return ImageFinder.findImageFile(view.getPreviewImageFile());
+            }
+            else // No distortion set and preview dimensions are zero: use original (full-resolution) image.
+            {
+                return ImageFinder.findImageFile(view.getFullResImageFile());
             }
         }
     }
@@ -885,34 +912,34 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
     {
         super.close();
 
-        if (this.cameraProjectionBuffer != null)
+        if (cameraProjectionBuffer != null)
         {
-            this.cameraProjectionBuffer.close();
+            cameraProjectionBuffer.close();
         }
 
-        if (this.cameraProjectionIndexBuffer != null)
+        if (cameraProjectionIndexBuffer != null)
         {
-            this.cameraProjectionIndexBuffer.close();
+            cameraProjectionIndexBuffer.close();
         }
 
-        if (this.colorTextures != null)
+        if (colorTextures != null)
         {
-            this.colorTextures.close();
+            colorTextures.close();
         }
 
-        if (this.depthTextures != null)
+        if (depthTextures != null)
         {
-            this.depthTextures.close();
+            depthTextures.close();
         }
 
-        if (this.shadowTextures != null)
+        if (shadowTextures != null)
         {
-            this.shadowTextures.close();
+            shadowTextures.close();
         }
 
-        if (this.shadowMatrixBuffer != null)
+        if (shadowMatrixBuffer != null)
         {
-            this.shadowMatrixBuffer.close();
+            shadowMatrixBuffer.close();
         }
     }
 }

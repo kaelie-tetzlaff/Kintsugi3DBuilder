@@ -1,28 +1,34 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.resources.project;
 
 import kintsugi3d.builder.core.viewset.SampledLuminanceEncoding;
 import kintsugi3d.gl.core.*;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 public final class LuminanceMapResources<ContextType extends Context<ContextType>> implements ManagedResource, ReadonlyLuminanceMapResources<ContextType>
 {
     private final ContextType context;
 
-    private Texture1D<ContextType> luminanceMap;
+    private @Nullable Texture1D<ContextType> luminanceMap;
 
-    private Texture1D<ContextType> inverseLuminanceMap;
+    private @Nullable Texture1D<ContextType> inverseLuminanceMap;
 
-    public static <ContextType extends Context<ContextType>> LuminanceMapResources<ContextType> createNull(ContextType context)
+    public static <ContextType extends Context<ContextType>> @NotNull LuminanceMapResources<ContextType> createNull(ContextType context)
     {
         return new LuminanceMapResources<>(context);
     }
@@ -30,28 +36,28 @@ public final class LuminanceMapResources<ContextType extends Context<ContextType
     private LuminanceMapResources(ContextType context)
     {
         this.context = context;
-        this.luminanceMap = null;
-        this.inverseLuminanceMap = null;
+        luminanceMap = null;
+        inverseLuminanceMap = null;
     }
 
-    public static <ContextType extends Context<ContextType>> LuminanceMapResources<ContextType> createFromEncoding(
-            ContextType context, SampledLuminanceEncoding luminanceEncoding)
+    public static <ContextType extends Context<ContextType>> @NotNull LuminanceMapResources<ContextType> createFromEncoding(
+        @NotNull ContextType context, @NotNull SampledLuminanceEncoding luminanceEncoding)
     {
         return new LuminanceMapResources<>(context, luminanceEncoding);
     }
 
-    private LuminanceMapResources(ContextType context, SampledLuminanceEncoding luminanceEncoding)
+    private LuminanceMapResources(@NotNull ContextType context, @NotNull SampledLuminanceEncoding luminanceEncoding)
     {
         this.context = context;
-        this.luminanceMap = luminanceEncoding.createLuminanceMap(context);
-        this.inverseLuminanceMap = luminanceEncoding.createInverseLuminanceMap(context);
+        luminanceMap = luminanceEncoding.createLuminanceMap(context);
+        inverseLuminanceMap = luminanceEncoding.createInverseLuminanceMap(context);
     }
 
     /**
      * A 1D texture defining how encoded RGB values should be converted to linear luminance.
      */
     @Override
-    public ReadonlyTexture1D<ContextType> getLuminanceMap()
+    public @Nullable ReadonlyTexture1D<ContextType> getLuminanceMap()
     {
         return luminanceMap;
     }
@@ -60,12 +66,12 @@ public final class LuminanceMapResources<ContextType extends Context<ContextType
      * A 1D texture defining how encoded RGB values should be converted to linear luminance.
      */
     @Override
-    public ReadonlyTexture1D<ContextType> getInverseLuminanceMap()
+    public @Nullable ReadonlyTexture1D<ContextType> getInverseLuminanceMap()
     {
         return inverseLuminanceMap;
     }
 
-    public void update(SampledLuminanceEncoding luminanceEncoding)
+    public void update(@Nullable SampledLuminanceEncoding luminanceEncoding)
     {
         if (luminanceMap != null)
         {
@@ -87,24 +93,24 @@ public final class LuminanceMapResources<ContextType extends Context<ContextType
     }
 
     @Override
-    public void setupShaderProgram(Program<ContextType> program)
+    public void setupShaderProgram(@NotNull Program<ContextType> program)
     {
-        if (this.luminanceMap == null)
+        if (luminanceMap == null)
         {
             program.setTexture("luminanceMap", context.getTextureFactory().getNullTexture(SamplerType.FLOAT_1D));
         }
         else
         {
-            program.setTexture("luminanceMap", this.luminanceMap);
+            program.setTexture("luminanceMap", luminanceMap);
         }
 
-        if (this.inverseLuminanceMap == null)
+        if (inverseLuminanceMap == null)
         {
             program.setTexture("inverseLuminanceMap", context.getTextureFactory().getNullTexture(SamplerType.FLOAT_1D));
         }
         else
         {
-            program.setTexture("inverseLuminanceMap", this.inverseLuminanceMap);
+            program.setTexture("inverseLuminanceMap", inverseLuminanceMap);
         }
     }
 

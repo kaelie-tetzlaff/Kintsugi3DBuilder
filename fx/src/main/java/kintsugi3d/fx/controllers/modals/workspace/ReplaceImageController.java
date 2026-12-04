@@ -1,17 +1,20 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.fx.controllers.modals.workspace;
 
-import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -26,6 +29,7 @@ import kintsugi3d.builder.core.texture.ImageReplacer;
 import kintsugi3d.builder.rendering.Rendering;
 import kintsugi3d.fx.controllers.paged.DataReceiverPageControllerBase;
 import kintsugi3d.fx.core.ExceptionHandling;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
@@ -45,13 +49,12 @@ public class ReplaceImageController extends DataReceiverPageControllerBase<Image
     private ImageReplacer data;
 
     @Override
-    public Region getRootNode() { return root; }
+    public final Region getRootNode() { return root; }
 
     @Override
-    public void initPage()
+    public final void initPage()
     {
-        newFileButton.pseudoClassStateChanged(PseudoClass.getPseudoClass("dark-button"), true);
-
+        newFileButton.getStyleClass().add("dark-button");
         replacementFileChooser.setTitle("Replace with...");
         replacementFileChooser.getExtensionFilters().add(new ExtensionFilter("Texture image", "*.png"));
         setCurrentDirectoryFile(Global.io().getLoadedViewSet().getSupportingFilesDirectory());
@@ -66,7 +69,7 @@ public class ReplaceImageController extends DataReceiverPageControllerBase<Image
     }
 
     @Override
-    public boolean confirm()
+    public final boolean tryConfirm()
     {
         // Texture replacement must happen on graphics thread.
         Rendering.runLater(() ->
@@ -104,7 +107,7 @@ public class ReplaceImageController extends DataReceiverPageControllerBase<Image
         }
     }
 
-    private void setCurrentDirectoryFile(File currentDirectoryFile)
+    private void setCurrentDirectoryFile(@Nullable File currentDirectoryFile)
     {
         // Sets FileChooser defaults
         if (currentDirectoryFile != null)
@@ -115,9 +118,9 @@ public class ReplaceImageController extends DataReceiverPageControllerBase<Image
     }
 
     @Override
-    public void receiveData(ImageReplacer newData)
+    public final void receiveData(ImageReplacer newData)
     {
-        this.data = newData;
+        data = newData;
 
         currentImage = new Image(data.getCurrentImage().toURI().toString(), 72, 72, false, false);
         currentImageView.setImage(currentImage);
@@ -126,7 +129,7 @@ public class ReplaceImageController extends DataReceiverPageControllerBase<Image
     }
 
     @FXML
-    public void openFileBrowser()
+    public final void openFileBrowser()
     {
         data.setNewImage(replacementFileChooser.showOpenDialog(root.getScene().getWindow()));
         updateNewTexture();

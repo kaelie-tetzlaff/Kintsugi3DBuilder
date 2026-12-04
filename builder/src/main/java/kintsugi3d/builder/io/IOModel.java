@@ -1,24 +1,31 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.io;
 
 import kintsugi3d.builder.core.Global;
+import kintsugi3d.builder.core.viewset.ReadonlyViewSet;
 import kintsugi3d.builder.core.viewset.View;
 import kintsugi3d.builder.core.viewset.ViewSet;
 import kintsugi3d.builder.fit.settings.ExportSettings;
+import kintsugi3d.builder.io.XMLHelper.ErrorLogger;
+import kintsugi3d.builder.io.XMLHelper.ErrorsAsWarningsLogger;
 import kintsugi3d.builder.io.events.*;
 import kintsugi3d.builder.io.metashape.MetashapeModel;
 import kintsugi3d.builder.io.metashape.MetashapeTextures;
-import kintsugi3d.builder.rendering.ImageBasedRenderable;
+import kintsugi3d.builder.rendering.ReadonlyImageBasedRenderable;
 import kintsugi3d.builder.rendering.Rendering;
 import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.builder.state.shader.ShaderInfo;
@@ -26,21 +33,24 @@ import kintsugi3d.builder.util.ApplicationFolders;
 import kintsugi3d.builder.util.UnzipHelper;
 import kintsugi3d.builder.util.events.EventDispatcher;
 import kintsugi3d.builder.util.events.EventListeners;
+import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.geometry.ReadonlyVertexGeometry;
-import kintsugi3d.gl.geometry.VertexGeometry;
+import kintsugi3d.gl.interactive.DefaultProgressMonitor;
 import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
-import kintsugi3d.gl.material.ImportedMaterial;
+import kintsugi3d.gl.material.ReadonlyImportedMaterial;
 import kintsugi3d.gl.util.ImageHelper;
 import kintsugi3d.util.EncodableColorImage;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
+import org.xml.sax.ErrorHandler;
 import org.xml.sax.SAXException;
 
-import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.transform.OutputKeys;
 import javax.xml.transform.Transformer;
@@ -54,8 +64,6 @@ import java.nio.file.StandardCopyOption;
 import java.util.Locale;
 import java.util.Map.Entry;
 import java.util.Objects;
-import java.util.Optional;
-import java.util.function.DoubleUnaryOperator;
 
 public class IOModel implements IO
 {
@@ -68,8 +76,8 @@ public class IOModel implements IO
     // Set defaults just in case the load options model is never set (i.e. testing)
     private ReadonlyLoadOptionsModel loadOptionsModel = new SimpleLoadOptionsModel();
 
-    private File projectFile;
-    private File viewSetFile;
+    private @Nullable File currentProjectFile;
+    private @Nullable File currentViewSetFile;
 
     private final EventDispatcher<ProjectOpenedListener, ProjectOpenedEvent> projectOpened
         = new EventDispatcher<>(ProjectOpenedListener::onProjectOpened);
@@ -83,113 +91,129 @@ public class IOModel implements IO
         progressMonitor.addSubMonitor(cancellationMonitor);
     }
 
-    public ProgressMonitor getProgressMonitor()
+    @Override
+    public final void initialize(@SuppressWarnings("ParameterHidesMemberVariable") IOHandler handler)
+    {
+        if (this.handler == null)
+        {
+            this.handler = handler;
+            this.handler.setProgressMonitor(progressMonitor);
+        }
+        else
+        {
+            throw new IllegalStateException("I/O has already been initialized.");
+        }
+    }
+
+    @Override
+    public final @NotNull ProgressMonitor getAggregateProgressMonitor()
     {
         return progressMonitor;
     }
 
-    public void setLoadingHandler(IOHandler handler)
+    @Override
+    public final void addProgressMonitor(@NotNull ProgressMonitor monitor)
     {
-        this.handler = handler;
-        this.handler.setProgressMonitor(progressMonitor);
+        progressMonitor.addSubMonitor(monitor);
     }
 
     @Override
-    public void addProgressMonitor(ProgressMonitor monitor)
+    public final ReadonlyLoadOptionsModel getLoadOptionsModel()
     {
-        this.progressMonitor.addSubMonitor(monitor);
+        return loadOptionsModel;
     }
 
-    @Override
-    public ReadonlyLoadOptionsModel getLoadOptionsModel()
-    {
-        return this.loadOptionsModel;
-    }
-
-    public void setLoadOptionsModel(ReadonlyLoadOptionsModel loadOptionsModel)
+    public final void setLoadOptionsModel(ReadonlyLoadOptionsModel loadOptionsModel)
     {
         this.loadOptionsModel = loadOptionsModel;
     }
 
     @Override
-    public EventListeners<ProjectOpenedListener> projectOpenedListeners()
+    public final @NotNull EventListeners<ProjectOpenedListener> projectOpenedListeners()
     {
         return projectOpened;
     }
 
     @Override
-    public EventListeners<ProjectSavedListener> projectSavedListeners()
+    public final @NotNull EventListeners<ProjectSavedListener> projectSavedListeners()
     {
         return projectSaved;
     }
 
     @Override
-    public EventListeners<ProjectLoadedListener> projectLoadedListeners()
+    public final EventListeners<ProjectLoadedListener> projectLoadedListeners()
     {
         return handler.projectLoadedListeners();
     }
 
     @Override
-    public EventListeners<ProjectProcessedListener> projectProcessedListeners()
+    public final EventListeners<ProjectProcessedListener> projectProcessedListeners()
     {
         return handler.projectProcessedListeners();
     }
 
     @Override
-    public EventListeners<ProjectClosedListener> projectClosedListeners()
+    public final @NotNull EventListeners<ProjectClosedListener> projectClosedListeners()
     {
         return projectClosed;
     }
 
     @Override
-    public ImageBasedRenderable<?> getRenderableForShader(ShaderInfo shader)
+    public final ReadonlyImageBasedRenderable<? extends Context<?>> getRenderableForShader(ShaderInfo shader)
     {
-        return this.handler.getRenderableForShader(shader);
+        return handler.getRenderableForShader(shader);
     }
 
     @Override
-    public ViewSet getLoadedViewSet()
+    public final @Nullable ViewSet getLoadedViewSetOrNull()
     {
-        return this.handler.getLoadedViewSet();
+        return handler.getLoadedViewSet();
     }
 
     @Override
-    public ReadonlyVertexGeometry getLoadedGeometry()
+    public final @Nullable ReadonlyVertexGeometry getLoadedGeometry()
     {
-        return this.handler.getLoadedGeometry();
+        return handler.getLoadedGeometry();
     }
 
     @Override
-    public ImageBasedRenderable<?> getMainRenderable()
+    public final @Nullable ReadonlyImageBasedRenderable<?> getMainRenderable()
     {
-        return this.handler.getMainRenderable();
+        return handler.getMainRenderable();
     }
 
     @Override
-    public File getViewSetFile()
+    public final @Nullable File getViewSetFile()
     {
-        return viewSetFile;
+        return currentViewSetFile;
     }
 
     @Override
-    public File getProjectFile()
+    public final @Nullable File getProjectFile()
     {
-        return projectFile;
+        return currentProjectFile;
     }
 
     @Override
-    public boolean isProjectOpen()
+    public final boolean isProjectOpen()
     {
-        return projectFile != null;
+        return currentProjectFile != null;
     }
 
-    private void load(Runnable loader)
+    private void requestLoad(Runnable loader)
     {
-        load("(Untitled)", loader);
+        requestLoad("(Untitled)", loader);
     }
 
-    private void load(String projectName, Runnable loader)
+    private void requestLoad(String projectName, Runnable loader)
     {
+        // need to check for conflicting process early so crucial info isn't unloaded
+        if (Rendering.hasBlockingRequest())
+        {
+            progressMonitor.blocked();
+            return;
+        }
+
         closeProject(() ->
         {
             projectOpened.notify(new ProjectOpenedEvent(projectName));
@@ -198,13 +222,13 @@ public class IOModel implements IO
     }
 
     @Override
-    public void loadFromLooseFiles(File newProjectFile, String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions)
+    public final void requestLoadFromLooseFiles(File newProjectFile, String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions)
     {
-        load(() ->
+        requestLoad(() ->
         {
             try
             {
-                this.handler.loadFromLooseFiles(newProjectFile, internalName, xmlFile, viewSetLoadOptions, loadOptionsModel);
+                handler.loadFromLooseFiles(newProjectFile, internalName, xmlFile, viewSetLoadOptions, loadOptionsModel);
             }
             catch (Exception e)
             {
@@ -216,14 +240,14 @@ public class IOModel implements IO
     }
 
     @Override
-    public void hotSwapLooseFiles(String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions)
+    public final void requestHotSwapLooseFiles(String internalName, File xmlFile, @NotNull ViewSetLoadOptions viewSetLoadOptions)
     {
-        load(() ->
+        requestLoad(() ->
         {
             try
             {
-                viewSetLoadOptions.uuid = getLoadedViewSet() != null ? getLoadedViewSet().getUUID() : null;
-                this.handler.loadFromLooseFiles(projectFile, internalName, xmlFile, viewSetLoadOptions, loadOptionsModel);
+                viewSetLoadOptions.setUUID(getLoadedViewSetOrNull() != null ? getLoadedViewSetOrNull().getUUID() : null);
+                handler.loadFromLooseFiles(currentProjectFile, internalName, xmlFile, viewSetLoadOptions, loadOptionsModel);
             }
             catch (Exception e)
             {
@@ -235,13 +259,13 @@ public class IOModel implements IO
     }
 
     @Override
-    public void loadFromMetashapeModel(File newProjectFile, MetashapeModel model)
+    public final void requestLoadFromMetashapeModel(File newProjectFile, MetashapeModel model)
     {
-        load(() ->
+        requestLoad(() ->
         {
             try
             {
-                this.handler.loadFromMetashapeModel(newProjectFile, model, loadOptionsModel);
+                handler.loadFromMetashapeModel(newProjectFile, model, loadOptionsModel);
             }
             catch (Exception e)
             {
@@ -253,18 +277,19 @@ public class IOModel implements IO
     }
 
     @Override
-    public void loadExistingProject(File projectFile)
+    public final void requestLoadExistingProject(@NotNull File projectFile)
     {
-        //need to check for conflicting process early so crucial info isn't unloaded
-        if (progressMonitor.isConflictingProcess())
+        // need to check for conflicting process early so crucial info isn't unloaded
+        if (Rendering.hasBlockingRequest())
         {
+            progressMonitor.blocked();
             return;
         }
 
-        //open the project, update the recent files list & recentDirectory, disable shaders which aren't useful until processing textures
-        RecentProjects.setMostRecentDirectory(projectFile.getParentFile());
+        // open the project, update the recent files list & recentDirectory, disable shaders which aren't useful until processing textures
+        RecentProjects.getInstance().setMostRecentDirectory(projectFile.getParentFile());
 
-        File vsetFile;
+        @Nullable File vsetFile;
 
         if (projectFile.getName().endsWith(".vset"))
         {
@@ -285,33 +310,33 @@ public class IOModel implements IO
             }
         }
 
-        loadExistingProject(projectFile, vsetFile);
+        requestLoadExistingProject(projectFile, vsetFile);
     }
 
-    private void loadExistingProject(File projectFile, File vsetFile)
+    private void requestLoadExistingProject(@NotNull File projectFile, @Nullable File vsetFile)
     {
         if (vsetFile != null)
         {
-            load(projectFile.getName(), () ->
+            requestLoad(projectFile.getName(), () ->
             {
                 try
                 {
-                    this.projectFile = projectFile;
-                    this.viewSetFile = vsetFile;
+                    currentProjectFile = projectFile;
+                    currentViewSetFile = vsetFile;
 
-                    RecentProjects.addToRecentFiles(projectFile.getAbsolutePath());
+                    RecentProjects.getInstance().addToRecentFiles(projectFile.getAbsolutePath());
 
                     if (Objects.equals(projectFile.getParentFile(), vsetFile.getParentFile()))
                     {
                         // VSET file is the project file or they're in the same directory.
                         // Use a supporting files directory underneath by default
                         File supportingFilesDirectory = getDefaultSupportingFilesDirectory(projectFile);
-                        this.handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, supportingFilesDirectory, loadOptionsModel);
+                        handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, supportingFilesDirectory, loadOptionsModel);
                     }
                     else
                     {
                         // VSET file is presumably already in a supporting files directory, so just use that directory by default
-                        this.handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, vsetFile.getParentFile(), loadOptionsModel);
+                        handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, vsetFile.getParentFile(), loadOptionsModel);
                     }
                 }
                 catch (UserCancellationException e)
@@ -340,18 +365,19 @@ public class IOModel implements IO
     }
 
     @Override
-    public void saveProject(File projectFile, Runnable finishedCallback) throws IOException
+    public final void saveProject(@NotNull File projectFile, @Nullable Runnable finishedCallback) throws IOException
     {
         ViewSet viewSet = getLoadedViewSet();
         setViewsetDirectories(projectFile, viewSet);
 
-        this.progressMonitor.setStage(0, "Saving project...");
-        this.progressMonitor.setFinishingUpText("This shouldn't take long...");
+        progressMonitor.setStageCount(1);
+        progressMonitor.setStage(0, "Saving project...");
+        progressMonitor.setFinishingUpText("This shouldn't take long...");
 
         copyMasks();
         copyModelAndTextures();
 
-        RecentProjects.setMostRecentDirectory(projectFile.getParentFile());
+        RecentProjects.getInstance().setMostRecentDirectory(projectFile.getParentFile());
 
         File filesDirectory = getDefaultSupportingFilesDirectory(projectFile);
         filesDirectory.mkdirs();
@@ -360,43 +386,46 @@ public class IOModel implements IO
         if (projectFile.getName().toLowerCase(Locale.ROOT).endsWith(".vset"))
         {
             viewSet.setRootDirectory(projectFile.getParentFile());
-            this.handler.saveToVSETFile(projectFile);
-            this.viewSetFile = projectFile;
+            handler.saveToVSETFile(projectFile);
+            currentViewSetFile = projectFile;
         }
         else
         {
             viewSet.setRootDirectory(filesDirectory);
 
             File vsetFile = new File(filesDirectory, projectFile.getName() + ".vset");
-            this.handler.saveToVSETFile(vsetFile);
-            this.viewSetFile = vsetFile;
+            handler.saveToVSETFile(vsetFile);
+            currentViewSetFile = vsetFile;
 
             saveXMLProject(projectFile, vsetFile);
         }
 
-        this.projectFile = projectFile;
-        this.projectSaved.notify(new ProjectSavedEvent(projectFile.getName()));
+        currentProjectFile = projectFile;
+        projectSaved.notify(new ProjectSavedEvent(projectFile.getName()));
 
         // Export glTF for Kintsugi 3D Viewer even if not requested
         // TODO: ensure that GLTF texture filenames match default material texture names;
         //  otherwise might not work when launching Kintsugi 3D Viewer from Builder.
-        this.handler.saveGLTF(getLoadedViewSet().getSupportingFilesDirectory(), /* defaults */ new ExportSettings());
+        handler.saveGLTF(Objects.requireNonNull(getLoadedViewSet().getSupportingFilesDirectory(),
+                "No supporting files directory specified."),
+            /* defaults */ new ExportSettings(), progressMonitor);
 
         // Save textures and basis funtions (will be deferred to graphics thread).
-        this.handler.saveAllMaterialFiles(getLoadedViewSet().getSupportingFilesDirectory(), finishedCallback);
+        handler.saveAllMaterialFiles(getLoadedViewSet().getSupportingFilesDirectory(), finishedCallback);
 
         // Add to recent files
-        RecentProjects.addToRecentFiles(projectFile.getAbsolutePath());
+        RecentProjects.getInstance().addToRecentFiles(projectFile.getAbsolutePath());
 
-        this.progressMonitor.setStage(1, "Project saved.");
+        progressMonitor.setStage(1, "Project saved.");
     }
 
     @Override
-    public File getViewSetFileForProject(File projectFile) throws IOException
+    public final @NotNull File getViewSetFileForProject(@NotNull File projectFile) throws IOException
     {
         try
         {
-            return new File(projectFile.getParent(), getViewSetFilenameFromXMLDocument(openProjectFileAsXMLDocument(projectFile)));
+            return new File(projectFile.getParent(),
+                getViewSetFilenameFromXMLDocument(openProjectFileAsXMLDocument(projectFile, new ErrorsAsWarningsLogger())));
         }
         catch (ParserConfigurationException | SAXException e)
         {
@@ -404,12 +433,19 @@ public class IOModel implements IO
         }
     }
 
-    private static Document openProjectFileAsXMLDocument(File projectFile) throws SAXException, IOException, ParserConfigurationException
+    private static Document openProjectFileAsXMLDocument(File projectFile, ErrorHandler errorHandler)
+        throws SAXException, IOException, ParserConfigurationException
     {
-        return DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(projectFile);
+        return XMLHelper.getDocumentBuilder(errorHandler).parse(projectFile);
     }
 
-    private static String getViewSetFilenameFromXMLDocument(Document document) throws IOException, ParserConfigurationException, SAXException
+    private static Document openProjectFileAsXMLDocument(File projectFile)
+        throws SAXException, IOException, ParserConfigurationException
+    {
+        return openProjectFileAsXMLDocument(projectFile, new ErrorLogger());
+    }
+
+    private static @NotNull String getViewSetFilenameFromXMLDocument(@NotNull Document document) throws IOException
     {
         Node vsetNode = document.getElementsByTagName("ViewSet").item(0);
         if (vsetNode instanceof Element)
@@ -423,7 +459,7 @@ public class IOModel implements IO
         }
     }
 
-    private static void saveXMLProject(File projectFile, File vsetFile) throws IOException
+    private static void saveXMLProject(@NotNull File projectFile, @NotNull File vsetFile) throws IOException
     {
         try
         {
@@ -450,14 +486,14 @@ public class IOModel implements IO
         }
     }
 
-    private void setViewsetDirectories(File projectFile, ViewSet viewSet)
+    private void setViewsetDirectories(@Nullable File projectFile, @NotNull ViewSet viewSet)
     {
         if (projectFile != null)
         {
             File filesDirectory = getDefaultSupportingFilesDirectory(projectFile);
             filesDirectory.mkdirs();
 
-            if (Objects.equals(viewSetFile, projectFile)) // Saved as a VSET
+            if (Objects.equals(currentViewSetFile, projectFile)) // Saved as a VSET
             {
                 viewSet.setRootDirectory(projectFile.getParentFile());
             }
@@ -472,97 +508,56 @@ public class IOModel implements IO
     }
 
     @Override
-    public Optional<EncodableColorImage> loadEnvironmentMap(File environmentMapFile) throws FileNotFoundException
+    public final @Nullable EncodableColorImage loadEnvironmentMap(File environmentMapFile) throws FileNotFoundException
     {
-        return this.handler.loadEnvironmentMap(environmentMapFile);
+        return handler.loadEnvironmentMap(environmentMapFile);
     }
 
     @Override
-    public void loadBackplate(File backplateFile) throws FileNotFoundException
+    public final void loadBackplate(File backplateFile) throws FileNotFoundException
     {
-        this.handler.loadBackplate(backplateFile);
+        handler.loadBackplate(backplateFile);
     }
 
-    private static File getDefaultSupportingFilesDirectory(File projectFile)
+    private static @NotNull File getDefaultSupportingFilesDirectory(@NotNull File projectFile)
     {
         return new File(projectFile.getParentFile(), projectFile.getName() + ".files");
     }
 
     @Override
-    public DoubleUnaryOperator getLuminanceEncodingFunction()
+    public final void closeProject()
     {
-        return this.handler.getLuminanceEncodingFunction();
+        closeProject(() -> {});
     }
 
     @Override
-    public void setTonemapping(double[] linearLuminanceValues, byte[] encodedLuminanceValues)
-    {
-        this.handler.setTonemapping(linearLuminanceValues, encodedLuminanceValues);
-    }
-
-    @Override
-    public void clearTonemapping()
-    {
-        this.handler.clearTonemapping();
-    }
-
-    @Override
-    public void requestLightIntensityCalibration()
-    {
-        this.handler.requestLightIntensityCalibration();
-    }
-
-    @Override
-    public void applyLightOffsetCalibration()
-    {
-        this.handler.applyLightCalibration();
-    }
-
-    @Override
-    public void closeProject()
-    {
-        this.closeProject(() -> {});
-    }
-
-    @Override
-    public void closeProject(Runnable onCloseComplete)
+    public final void closeProject(Runnable onCloseComplete)
     {
         Rendering.clearQueue();
         cancellationMonitor.requestCancellation(() ->
         {
             // Don't bother notifying if there wasn't something open to begin with.
-            if (viewSetFile != null || projectFile != null)
+            if (currentViewSetFile != null || currentProjectFile != null)
             {
-                viewSetFile = null;
-                projectFile = null;
+                currentViewSetFile = null;
+                currentProjectFile = null;
                 projectClosed.notify(new ProjectClosedEvent());
             }
 
-            this.handler.unload(onCloseComplete);
+            handler.unload(onCloseComplete);
         });
     }
 
     @Override
-    public boolean hasLoadedRenderable()
+    public final boolean hasLoadedRenderable()
     {
-        return this.handler != null && this.handler.isRenderableLoaded();
+        return handler != null && handler.isRenderableLoaded();
     }
 
     @Override
-    public boolean hasValidHandler()
+    public final boolean isInitialized()
     {
-        return this.handler != null;
-    }
-
-    @Override
-    public IOModel validateRenderable()
-    {
-        if (!hasLoadedRenderable())
-        {
-            throw new IllegalStateException("No project loaded.");
-        }
-
-        return this;
+        return handler != null;
     }
 
     /**
@@ -571,7 +566,7 @@ public class IOModel implements IO
      * @param srcFile
      * @param destDir
      */
-    private static void copyFileSafe(File srcFile, File destDir)
+    private static void copyFileSafe(@Nullable File srcFile, @NotNull File destDir)
     {
         if (srcFile != null)
         {
@@ -603,21 +598,7 @@ public class IOModel implements IO
         }
 
         // Grab reference first just in case for thread synchronization.
-        File masksDestParentDir = viewSet.getSupportingFilesDirectory();
-
-        File masksDestinationDir;
-        if (masksDestParentDir != null)
-        {
-            masksDestinationDir = new File(masksDestParentDir, "masks");
-        }
-        else
-        {
-            masksDestinationDir = new File(
-                ApplicationFolders.getExtensionDirectory().resolve("kintsugi3d.builder.masks").toFile(),
-                viewSet.getUUID().toString());
-        }
-
-        masksDestinationDir.mkdirs();
+        File masksDestinationDir = getMasksDestinationDirectory(viewSet);
 
         // Unzip masks if needed
         if (masksSrcDir.toString().endsWith(".zip"))
@@ -626,7 +607,7 @@ public class IOModel implements IO
             try
             {
                 // Just unzip everything for efficiency; could clean up any unused files (i.e. non-masks) but probably not necessary
-                UnzipHelper.unzipToDirectory(masksSrcDir, masksDestinationDir, null);
+                UnzipHelper.unzipToDirectory(masksSrcDir, masksDestinationDir, new DefaultProgressMonitor());
 
                 // Use the destination directory as the masks directory for validating (and thereafter)
                 viewSet.setMasksDirectory(masksDestinationDir);
@@ -659,6 +640,26 @@ public class IOModel implements IO
         }
     }
 
+    private static @NotNull File getMasksDestinationDirectory(@NotNull ReadonlyViewSet viewSet)
+    {
+        File masksDestParentDir = viewSet.getSupportingFilesDirectory();
+
+        File masksDestinationDir;
+        if (masksDestParentDir != null)
+        {
+            masksDestinationDir = new File(masksDestParentDir, "masks");
+        }
+        else
+        {
+            masksDestinationDir = new File(
+                ApplicationFolders.getExtensionDirectory().resolve("kintsugi3d.builder.masks").toFile(),
+                viewSet.getUUID().toString());
+        }
+
+        masksDestinationDir.mkdirs();
+        return masksDestinationDir;
+    }
+
     /**
      * Copies model and textures to an appropriate supporting files directory and changes the model directory accordingly.
      * If the model and textures were previously stored in a ZIP file, they will be unzipped to the new model directory.
@@ -687,47 +688,54 @@ public class IOModel implements IO
         // Grab copy for thread synchronization, just in case.
         File geometryFile = viewSet.getGeometryFile();
 
-        // Unzip model and textures if needed
-        if (geometryFile.toString().endsWith(".zip"))
+        if (geometryFile != null)
         {
-            // Assuming a Metashape-zipped PLY model called "mesh.ply".
-            LOG.info("Unzipping model folder...");
-            try
+            // Unzip model and textures if needed
+            if (geometryFile.toString().endsWith(".zip"))
             {
-                // Just unzip everything for efficiency; could clean up any unused files but probably not necessary
-                UnzipHelper.unzipToDirectory(geometryFile, modelDestDir, null);
+                // Assuming a Metashape-zipped PLY model called "mesh.ply".
+                LOG.info("Unzipping model folder...");
+                try
+                {
+                    // Just unzip everything for efficiency; could clean up any unused files but probably not necessary
+                    UnzipHelper.unzipToDirectory(geometryFile, modelDestDir, new DefaultProgressMonitor());
 
-                viewSet.setGeometryFile(new File(modelDestDir, "mesh.ply"));
+                    viewSet.setGeometryFile(new File(modelDestDir, "mesh.ply"));
 
-                // Copy textures from the destination directory.
-                copyTextures(modelDestDir);
+                    // Copy textures from the destination directory.
+                    copyTextures(modelDestDir);
+                }
+                catch (IOException e)
+                {
+                    LOG.error("Failed to unzip model / textures.", e);
+                }
             }
-            catch (IOException e)
+            else
             {
-                LOG.error("Failed to unzip model / textures.", e);
+                copyFileSafe(geometryFile, modelDestDir);
+
+                for (var resource : viewSet.getResourceMap().entrySet())
+                {
+                    if (resource.getKey().startsWith("texture."))
+                    {
+                        copyFileSafe(resource.getValue(), modelDestDir);
+                    }
+                }
+
+                // Use the destination directory as the model directory to use from now on.
+                viewSet.setGeometryFile(new File(modelDestDir, geometryFile.getName()));
+
+                // Copy textures from the "original" file directory
+                copyTextures(geometryFile.getParentFile());
             }
         }
         else
         {
-            copyFileSafe(geometryFile, modelDestDir);
-
-            for (var resource : viewSet.getResourceMap().entrySet())
-            {
-                if (resource.getKey().startsWith("texture."))
-                {
-                    copyFileSafe(resource.getValue(), modelDestDir);
-                }
-            }
-
-            // Use the destination directory as the model directory to use from now on.
-            viewSet.setGeometryFile(new File(modelDestDir, geometryFile.getName()));
-
-            // Copy textures from the "original" file directory
-            copyTextures(geometryFile.getParentFile());
+            LOG.warn("Geometry file is null; no model or textures were copied.");
         }
     }
 
-    private void copyTextures(File textureDirectory)
+    private void copyTextures(@Nullable File textureDirectory)
     {
         if (textureDirectory != null)
         {
@@ -738,11 +746,11 @@ public class IOModel implements IO
             }
             else
             {
-                VertexGeometry geometry = handler.getLoadedGeometry();
+                ReadonlyVertexGeometry geometry = handler.getLoadedGeometry();
 
                 if (geometry != null)
                 {
-                    ImportedMaterial material = geometry.getMaterial();
+                    ReadonlyImportedMaterial material = geometry.getMaterial();
 
                     if (material != null)
                     {
@@ -753,7 +761,7 @@ public class IOModel implements IO
         }
     }
 
-    private void copyTexturesFromSupplier(TextureSupplier textureSupplier)
+    private void copyTexturesFromSupplier(@NotNull TextureSupplier textureSupplier)
     {
         for (Entry<String, File> entry : textureSupplier.getTextures().entrySet())
         {
@@ -761,7 +769,7 @@ public class IOModel implements IO
         }
     }
 
-    private void copyTexture(File originalFile, String texName)
+    private void copyTexture(@Nullable File originalFile, String texName)
     {
         if (originalFile != null && originalFile.exists())
         {
@@ -777,4 +785,6 @@ public class IOModel implements IO
             }
         }
     }
+
+
 }

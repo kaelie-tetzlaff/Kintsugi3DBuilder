@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.fx.internal;
@@ -24,6 +28,9 @@ import kintsugi3d.builder.state.shader.ShaderInfo;
 import kintsugi3d.fx.controllers.sidebar.CarouselCardController;
 import kintsugi3d.fx.controllers.sidebar.CarouselController;
 import kintsugi3d.gl.core.FramebufferSize;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.Objects;
 
@@ -40,6 +47,7 @@ public class ObservableCarouselModel implements CarouselModel
     private static final int CARD_SAFE_REGION_BOTTOM_OFFSET = 30;
 
     private final ObservableList<CarouselItem> carouselItems = FXCollections.observableArrayList();
+    private final @Unmodifiable ObservableList<CarouselItem> unmodifiableCarouselItems = FXCollections.unmodifiableObservableList(carouselItems);
 
     private final DoubleProperty carouselHeight = new SimpleDoubleProperty(DEFAULT_CARD_HEIGHT);
     private final DoubleProperty carouselCardHeight = new SimpleDoubleProperty(DEFAULT_CARD_HEIGHT);
@@ -53,37 +61,37 @@ public class ObservableCarouselModel implements CarouselModel
      * @return
      */
     @Override
-    public ObservableList<CarouselItem> getCarouselItems()
+    public final @NotNull @Unmodifiable ObservableList<CarouselItem> getCarouselItems()
     {
-        return carouselItems;
+        return unmodifiableCarouselItems;
     }
 
-    public double getCarouselHeight()
+    public final double getCarouselHeight()
     {
         return carouselHeight.get();
     }
 
-    public DoubleProperty carouselHeightProperty()
+    public final @NotNull DoubleProperty carouselHeightProperty()
     {
         return carouselHeight;
     }
 
-    public double getCarouselCardHeight()
+    public final double getCarouselCardHeight()
     {
         return carouselCardHeight.get();
     }
 
-    public DoubleProperty carouselCardHeightProperty()
+    public final @NotNull DoubleProperty carouselCardHeightProperty()
     {
         return carouselCardHeight;
     }
 
-    public double getCarouselCardWidth()
+    public final double getCarouselCardWidth()
     {
         return carouselCardWidth.get();
     }
 
-    public DoubleBinding carouselCardWidthProperty()
+    public final DoubleBinding carouselCardWidthProperty()
     {
         return carouselCardWidth;
     }
@@ -95,7 +103,7 @@ public class ObservableCarouselModel implements CarouselModel
      * @param shader
      */
     @Override
-    public void addToCarousel(ShaderInfo shader)
+    public final void addToCarousel(ShaderInfo shader)
     {
         // Prevents duplicate shaders in carousel
         // If the shaders don't match then shader is sent to carousel
@@ -130,7 +138,7 @@ public class ObservableCarouselModel implements CarouselModel
      * @param shader
      */
     @Override
-    public void removeFromCarousel(ShaderInfo shader)
+    public final void removeFromCarousel(ShaderInfo shader)
     {
         if (carouselItems.stream().anyMatch(item -> Objects.equals(item.getShader(), shader)))
         {
@@ -145,7 +153,7 @@ public class ObservableCarouselModel implements CarouselModel
      * Clears all the shaders in carouselItems list.
      */
     @Override
-    public void clearCarousel()
+    public final void clearCarousel()
     {
         if (!carouselItems.isEmpty())
         {
@@ -160,7 +168,7 @@ public class ObservableCarouselModel implements CarouselModel
         }
     }
 
-    private void swapCards(int index1, int index2, CarouselController carouselController)
+    private void swapCards(int index1, int index2, @NotNull CarouselController carouselController)
     {
         ObservableList<CarouselItem> container = FXCollections.observableArrayList();
         container.addAll(carouselItems);
@@ -185,21 +193,16 @@ public class ObservableCarouselModel implements CarouselModel
         Platform.runLater(() -> carouselController.setHBarPosition(currentScrollPosition));
     }
 
-    private CarouselItem findCardByShader(ShaderInfo shader)
+    private @Nullable CarouselItem findCardByShader(@NotNull ShaderInfo shader)
     {
-        for(CarouselItem item : carouselItems)
-        {
-            // Check if the current item's shader matches this card.
-            if (shader.equals(item.getShader()))
-            {
-                return item;
-            }
-        }
+        // Check if the current item's shader matches this card.
+        return carouselItems.stream()
+            .filter(item -> shader.equals(item.getShader()))
+            .findFirst().orElse(null);
 
-        return null;
     }
 
-    public void moveCardLeft(CarouselCardController card)
+    public final void moveCardLeft(@NotNull CarouselCardController card)
     {
         CarouselItem moveCard = findCardByShader(card.getShader());
         CarouselController carouselController = card.getCarouselController();
@@ -214,7 +217,7 @@ public class ObservableCarouselModel implements CarouselModel
         }
     }
 
-    public void moveCardRight(CarouselCardController card)
+    public final void moveCardRight(@NotNull CarouselCardController card)
     {
         CarouselItem moveCard = findCardByShader(card.getShader());
         CarouselController carouselController = card.getCarouselController();

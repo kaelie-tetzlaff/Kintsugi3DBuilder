@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.rendering;
@@ -23,13 +27,14 @@ import kintsugi3d.gl.core.FramebufferSize;
 import kintsugi3d.gl.vecmath.Matrix3;
 import kintsugi3d.gl.vecmath.Matrix4;
 import kintsugi3d.gl.vecmath.Vector3;
+import org.jetbrains.annotations.NotNull;
 
-public class SceneModel
+public class SceneModel implements ReadonlySceneModel
 {
     private ReadonlyObjectPoseModel objectModel;
     private ReadonlyViewpointModel cameraModel;
     private ReadonlyLightingEnvironmentModel lightingModel;
-    private SafeReadonlyGlobalSettingsModel settingsModel = new DefaultGlobalSettingsModel();
+    private @NotNull SafeReadonlyGlobalSettingsModel settingsModel = new DefaultGlobalSettingsModel();
     private SelectableViewListModel viewListModel;
 
     private Vector3 centroid = Vector3.ZERO;
@@ -38,106 +43,119 @@ public class SceneModel
 
     private Vector3 clearColor = Vector3.ZERO;
 
-    public ReadonlyObjectPoseModel getObjectModel()
+    @Override
+    public final ReadonlyObjectPoseModel getObjectModel()
     {
         return objectModel;
     }
 
-    public ReadonlyViewpointModel getCameraModel()
+    @Override
+    public final ReadonlyViewpointModel getCameraModel()
     {
         return cameraModel;
     }
 
-    public ReadonlyLightingEnvironmentModel getLightingModel()
+    @Override
+    public final ReadonlyLightingEnvironmentModel getLightingModel()
     {
         return lightingModel;
     }
 
-    public SafeReadonlyGlobalSettingsModel getSettingsModel()
+    @Override
+    public final @NotNull SafeReadonlyGlobalSettingsModel getSettingsModel()
     {
-        return this.settingsModel;
+        return settingsModel;
     }
 
-    public SelectableViewListModel getCameraViewListModel()
+    @Override
+    public final SelectableViewListModel getCameraViewListModel()
     {
         return viewListModel;
     }
 
-    public Vector3 getCentroid()
+    @Override
+    public final Vector3 getCentroid()
     {
         return centroid;
     }
 
-    public Matrix3 getOrientation()
+    @Override
+    public final Matrix3 getOrientation()
     {
         return orientation;
     }
 
-    public float getScale()
+    @Override
+    public final float getScale()
     {
-        return this.scale;
+        return scale;
     }
 
-    public Vector3 getClearColor()
+    @Override
+    public final Vector3 getClearColor()
     {
         return clearColor;
     }
-    public void setObjectModel(ReadonlyObjectPoseModel objectModel)
+
+    public final void setObjectModel(ReadonlyObjectPoseModel objectModel)
     {
         this.objectModel = objectModel;
     }
 
-    public void setCameraModel(ReadonlyViewpointModel cameraModel)
+    public final void setCameraModel(ReadonlyViewpointModel cameraModel)
     {
         this.cameraModel = cameraModel;
     }
 
-    public void setLightingModel(ReadonlyLightingEnvironmentModel lightingModel)
+    public final void setLightingModel(ReadonlyLightingEnvironmentModel lightingModel)
     {
         this.lightingModel = lightingModel;
     }
 
-    public void setSettingsModel(ReadonlyGeneralSettingsModel settingsModel)
+    public final void setSettingsModel(ReadonlyGeneralSettingsModel settingsModel)
     {
-        this.settingsModel = SafeSettingsModelWrapperFactory.getInstance().wrapUnsafeModel(settingsModel);
+        this.settingsModel = SafeSettingsModelWrapperFactory.wrapUnsafeModel(settingsModel);
     }
 
-    public void setCameraViewListModel(SelectableViewListModel viewListModel)
+    public final void setCameraViewListModel(SelectableViewListModel viewListModel)
     {
         this.viewListModel = viewListModel;
     }
 
-    public void setCentroid(Vector3 centroid)
+    public final void setCentroid(Vector3 centroid)
     {
         this.centroid = centroid;
     }
 
-    public void setOrientation(Matrix3 orientation)
+    public final void setOrientation(Matrix3 orientation)
     {
         this.orientation = orientation;
     }
 
-    public void setScale(float scale)
+    public final void setScale(float scale)
     {
         this.scale = scale;
     }
 
-    public void setClearColor(Vector3 clearColor)
+    public final void setClearColor(Vector3 clearColor)
     {
         this.clearColor = clearColor;
     }
 
-    public Matrix4 getLightViewMatrix(int lightIndex)
+    @Override
+    public final @NotNull Matrix4 getLightViewMatrix(int lightIndex)
     {
         return getUnscaledMatrix(lightingModel.getLightMatrix(lightIndex));
     }
 
-    public Matrix4 getInverseLightViewMatrix(int lightIndex)
+    @Override
+    public final @NotNull Matrix4 getInverseLightViewMatrix(int lightIndex)
     {
         return getUnscaledMatrix(lightingModel.getLightMatrix(lightIndex).quickInverse(0.01f));
     }
 
-    public Matrix4 getLightModelViewMatrix(int lightIndex)
+    @Override
+    public final @NotNull Matrix4 getLightModelViewMatrix(int lightIndex)
     {
         return getUnscaledMatrix(
             lightingModel.getLightMatrix(lightIndex)
@@ -145,70 +163,72 @@ public class SceneModel
             .times(getBaseModelMatrix());
     }
 
-    public Matrix4 getEnvironmentMapMatrix(Matrix4 modelMatrix)
+    @Override
+    public final @NotNull Matrix4 getEnvironmentMapMatrix(@NotNull Matrix4 modelMatrix)
     {
         return getUnscaledMatrix(lightingModel.getEnvironmentMapMatrix()).times(modelMatrix);
     }
 
-    public Matrix4 getCurrentViewMatrix()
+    @Override
+    public final @NotNull Matrix4 getCurrentViewMatrix()
     {
         return getUnscaledMatrix(cameraModel.getLookMatrix());
     }
 
-    public Matrix4 getViewMatrixFromCameraPose(Matrix4 cameraPoseMatrix)
+    @Override
+    public final @NotNull Matrix4 getViewMatrixFromCameraPose(@NotNull Matrix4 cameraPoseMatrix)
     {
         return cameraPoseMatrix
-                .times(Matrix4.translate(this.centroid))
+                .times(Matrix4.translate(centroid))
                 .times(orientation.asMatrix4().quickInverse(0.01f));
     }
 
-    public Matrix4 getCameraPoseFromViewMatrix(Matrix4 cameraPoseMatrix)
+    @Override
+    public final @NotNull Matrix4 getCameraPoseFromViewMatrix(@NotNull Matrix4 cameraPoseMatrix)
     {
         return cameraPoseMatrix
                 .times(getBaseModelMatrix());
     }
 
-    public Matrix4 getUnscaledMatrix(Matrix4 scaledMatrix)
+    @Override
+    public final @NotNull Matrix4 getUnscaledMatrix(@NotNull Matrix4 scaledMatrix)
     {
         return Matrix4.scale(scale)
                 .times(scaledMatrix)
                 .times(Matrix4.scale(1.0f / scale));
     }
 
-    /**
-     * Recenters and reorients the model using base model matrix, then applies the user-specified model transformation.
-     * @return
-     */
-    public Matrix4 getFullModelMatrix()
+    @Override
+    public final @NotNull Matrix4 getFullModelMatrix()
     {
-        return getUnscaledMatrix(this.objectModel.getTransformationMatrix()).times(getBaseModelMatrix());
+        return getUnscaledMatrix(objectModel.getTransformationMatrix()).times(getBaseModelMatrix());
     }
 
-    /**
-     * Just recentering and reorienting the model
-     * @return
-     */
-    public Matrix4 getBaseModelMatrix()
+    @Override
+    public final @NotNull Matrix4 getBaseModelMatrix()
     {
         return orientation.asMatrix4()
-                .times(Matrix4.translate(this.centroid.negated()));
+                .times(Matrix4.translate(centroid.negated()));
     }
 
-    public Matrix4 getModelViewMatrix(Matrix4 view)
+    @Override
+    public final @NotNull Matrix4 getModelViewMatrix(@NotNull Matrix4 view)
     {
         return view.times(getFullModelMatrix());
     }
 
-    public Matrix4 getViewFromModelViewMatrix(Matrix4 modelViewMatrix)
+    @Override
+    public final @NotNull Matrix4 getViewFromModelViewMatrix(@NotNull Matrix4 modelViewMatrix)
     {
         return modelViewMatrix
-                .times(Matrix4.translate(this.centroid))
+                .times(Matrix4.translate(centroid))
                 .times(orientation.asMatrix4().quickInverse(0.01f))
-                .times(getUnscaledMatrix(this.objectModel.getTransformationMatrix().quickInverse(0.01f)));
+                .times(getUnscaledMatrix(objectModel.getTransformationMatrix().quickInverse(0.01f)));
     }
 
-    public float getVerticalFieldOfView(FramebufferSize size)
+    @Override
+    public final float getVerticalFieldOfView(@NotNull FramebufferSize size)
     {
-        return 2 * (float)Math.atan(Math.tan(cameraModel.getHorizontalFOV() / 2) * size.height / size.width);
+        return 2 * (float) StrictMath.atan(StrictMath.tan(cameraModel.getHorizontalFOV() / 2) * size.height / size.width);
     }
 }

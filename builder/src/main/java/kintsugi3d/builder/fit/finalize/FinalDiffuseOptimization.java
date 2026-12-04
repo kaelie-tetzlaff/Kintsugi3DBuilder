@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.fit.finalize;
@@ -15,12 +19,13 @@ import kintsugi3d.builder.core.texture.NamedTextureInfo;
 import kintsugi3d.builder.core.texture.StandardTexture;
 import kintsugi3d.builder.core.texture.TextureInfo;
 import kintsugi3d.builder.core.texture.TextureResolution;
-import kintsugi3d.builder.resources.project.ReadonlyGraphicsResources;
-import kintsugi3d.builder.resources.project.ShaderProgramFactory;
-import kintsugi3d.builder.resources.project.texture.ReadonlyTextureResources;
+import kintsugi3d.builder.fit.SpecularFitOptimizable;
+import kintsugi3d.gl.interactive.ShaderResources;
+import kintsugi3d.gl.interactive.ShaderProgramFactory;
 import kintsugi3d.gl.builders.framebuffer.FramebufferObjectBuilder;
 import kintsugi3d.gl.core.*;
 import kintsugi3d.util.ShaderHoleFill;
+import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -38,26 +43,26 @@ public class FinalDiffuseOptimization<ContextType extends Context<ContextType>> 
             "An experimental texture for translucency fitting.");
 
     // Graphics context
-    private final ContextType context;
+    private final @NotNull ContextType context;
 
     // Final diffuse estimation program
     private final ProgramObject<ContextType> estimationProgram;
-    private final TextureResolution textureResolution;
+    private final @NotNull TextureResolution textureResolution;
 
     private final boolean includeConstant;
 
     // Framebuffer for storing the diffuse solution
     private FramebufferObject<ContextType> framebuffer;
 
-    private final Drawable<ContextType> drawable;
+    private final DrawableResource<ContextType> drawable;
 
     public FinalDiffuseOptimization(
-        ReadonlyGraphicsResources<ContextType> resources,
-        TextureResolution textureResolution, boolean includeConstant)
+        @NotNull ShaderResources<ContextType> resources,
+        @NotNull TextureResolution textureResolution, boolean includeConstant)
         throws IOException
     {
-        this.context = resources.getContext();
-        this.estimationProgram = includeConstant ?
+        context = resources.getContext();
+        estimationProgram = includeConstant ?
             createDiffuseTranslucentEstimationProgram(resources)
             : createDiffuseEstimationProgram(resources);
         this.textureResolution = textureResolution;
@@ -68,7 +73,7 @@ public class FinalDiffuseOptimization<ContextType extends Context<ContextType>> 
     }
 
     private static <ContextType extends Context<ContextType>> FramebufferObject<ContextType> createFramebuffer(
-        ContextType context, TextureResolution texSettings, boolean includeConstant)
+        @NotNull ContextType context, @NotNull TextureResolution texSettings, boolean includeConstant)
     {
         FramebufferObjectBuilder<ContextType> builder = context
             .buildFramebufferObject(texSettings.width, texSettings.height)
@@ -83,11 +88,10 @@ public class FinalDiffuseOptimization<ContextType extends Context<ContextType>> 
         return builder.createFramebufferObject();
     }
 
-    public void execute(ReadonlyTextureResources<ContextType> specularFit)
+    public final void execute(@NotNull SpecularFitOptimizable<ContextType> specularFit)
     {
         // Set up diffuse estimation shader program
-        specularFit.getBasisResources().useWithShaderProgram(estimationProgram);
-        specularFit.getBasisWeightResources().useWithShaderProgram(estimationProgram);
+        specularFit.validateAndUseAllBasisResources(estimationProgram);
         estimationProgram.setTexture("tex_normal", specularFit.getTexture(StandardTexture.NORMAL_MAP));
         estimationProgram.setTexture("tex_roughness", specularFit.getTexture(StandardTexture.ROUGHNESS));
 
@@ -137,31 +141,31 @@ public class FinalDiffuseOptimization<ContextType extends Context<ContextType>> 
     }
 
     @Override
-    public void close()
+    public final void close()
     {
         estimationProgram.close();
         drawable.close();
         framebuffer.close();
     }
 
-    public Texture2D<ContextType> getDiffuseMap()
+    public final Texture2D<ContextType> getDiffuseMap()
     {
         return framebuffer.getColorAttachmentTexture(0);
     }
 
-    public Map<TextureInfo, Texture2D<ContextType>> getNonStandardTextures()
+    public final @NotNull Map<TextureInfo, Texture2D<ContextType>> getNonStandardTextures()
     {
         return includeConstant ? Map.of(CONSTANT_TRANSLUCENCY_MAP, framebuffer.getColorAttachmentTexture(1)) : Map.of();
     }
 
     private static <ContextType extends Context<ContextType>>
-    ProgramObject<ContextType> createDiffuseEstimationProgram(ShaderProgramFactory<ContextType> programFactory) throws IOException
+    ProgramObject<ContextType> createDiffuseEstimationProgram(@NotNull ShaderProgramFactory<ContextType> programFactory) throws IOException
     {
         return programFactory.createProgram(
             new File("shaders/common/texspace_dynamic.vert"), new File("shaders/specularfit/estimateDiffuse.frag"));
     }
     private static <ContextType extends Context<ContextType>>
-    ProgramObject<ContextType> createDiffuseTranslucentEstimationProgram(ShaderProgramFactory<ContextType> programFactory) throws IOException
+    ProgramObject<ContextType> createDiffuseTranslucentEstimationProgram(@NotNull ShaderProgramFactory<ContextType> programFactory) throws IOException
     {
         return programFactory.createProgram(
             new File("shaders/common/texspace_dynamic.vert"), new File("shaders/specularfit/estimateDiffuseTranslucent.frag"));

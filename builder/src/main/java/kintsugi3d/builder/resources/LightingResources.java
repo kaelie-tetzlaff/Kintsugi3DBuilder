@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.resources;
@@ -17,31 +21,42 @@ import kintsugi3d.gl.core.*;
 import kintsugi3d.gl.vecmath.Matrix4;
 import kintsugi3d.gl.vecmath.Vector3;
 import kintsugi3d.gl.vecmath.Vector4;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Objects;
 
 public class LightingResources<ContextType extends Context<ContextType>> implements ManagedResource
 {
     private static final Logger LOG = LoggerFactory.getLogger(LightingResources.class);
+
+    /**
+     * 0.5 / sqrt(3)
+     */
+    public static final float CLIP_PLANE_SCALE_MULTIPLIER = 0.28867513f;
+
+    public static final String UNINITIALIZED_MESSAGE = "Lighting resources have not been initialized.";
+
     private final ContextType context;
     private final SceneModel sceneModel;
 
-    private ProgramObject<ContextType> shadowProgram;
+    private @Nullable ProgramObject<ContextType> shadowProgram;
 
-    private Texture3D<ContextType> shadowMaps;
-    private FramebufferObject<ContextType> shadowFramebuffer;
-    private Drawable<ContextType> shadowDrawable;
+    private @Nullable Texture3D<ContextType> shadowMaps;
+    private @Nullable FramebufferObject<ContextType> shadowFramebuffer;
+    private @Nullable DrawableResource<ContextType> shadowDrawable;
 
     // A reference to the position buffer for the object casting shadows.
     // Not managed or released by LightingResources
-    private ReadonlyVertexBuffer<ContextType> shadowCastingPositionBuffer;
+    private @Nullable ReadonlyVertexBuffer<ContextType> shadowCastingPositionBuffer;
 
-    private Texture2D<ContextType> backplateTexture;
-    private Cubemap<ContextType> environmentMap;
-    private FramebufferObject<ContextType> screenSpaceDepthFBO;
+    private @Nullable Texture2D<ContextType> backplateTexture;
+    private @Nullable Cubemap<ContextType> environmentMap;
+    private @Nullable FramebufferObject<ContextType> screenSpaceDepthFBO;
 
 
     public LightingResources(ContextType context, SceneModel sceneModel)
@@ -50,14 +65,14 @@ public class LightingResources<ContextType extends Context<ContextType>> impleme
         this.sceneModel = sceneModel;
     }
 
-    public void initialize()
+    public final void initialize()
     {
         shadowMaps = createShadowMaps();
         shadowFramebuffer = context.buildFramebufferObject(2048, 2048)
             .addDepthAttachment()
             .createFramebufferObject();
 
-        this.screenSpaceDepthFBO = context.buildFramebufferObject(512, 512)
+        screenSpaceDepthFBO = context.buildFramebufferObject(512, 512)
             .addDepthAttachment(DepthAttachmentSpec.createFixedPointWithPrecision(16).setLinearFilteringEnabled(true))
             .createFramebufferObject();
 
@@ -75,7 +90,7 @@ public class LightingResources<ContextType extends Context<ContextType>> impleme
         }
     }
 
-    public void reloadShadowShader()
+    public final void reloadShadowShader()
     {
         try
         {
@@ -103,7 +118,7 @@ public class LightingResources<ContextType extends Context<ContextType>> impleme
         }
     }
 
-    public ReadonlyTexture2D<ContextType> getBackplateTexture()
+    public final @Nullable ReadonlyTexture2D<ContextType> getBackplateTexture()
     {
         return backplateTexture;
     }
@@ -112,33 +127,58 @@ public class LightingResources<ContextType extends Context<ContextType>> impleme
      * Assumes ownership of the backplate texture
      * @param newBackplateTexture
      */
-    public void takeBackplateTexture(Texture2D<ContextType> newBackplateTexture)
+    public final void takeBackplateTexture(Texture2D<ContextType> newBackplateTexture)
     {
-        if (this.backplateTexture != null)
+        if (backplateTexture != null)
         {
-            this.backplateTexture.close();
+            backplateTexture.close();
         }
 
-        this.backplateTexture = newBackplateTexture;
+        backplateTexture = newBackplateTexture;
     }
 
-    public Cubemap<ContextType> getEnvironmentMap()
+    public final @Nullable Cubemap<ContextType> getEnvironmentMap()
     {
-        return this.environmentMap;
+        return environmentMap;
     }
 
     /**
      * Assumes ownership of the environment map resource
      * @param newEnvironmentMap
      */
-    public void takeEnvironmentMap(Cubemap<ContextType> newEnvironmentMap)
+    public final void takeEnvironmentMap(Cubemap<ContextType> newEnvironmentMap)
     {
-        if (this.environmentMap != null)
+        if (environmentMap != null)
         {
-            this.environmentMap.close();
+            environmentMap.close();
         }
 
-        this.environmentMap = newEnvironmentMap;
+        environmentMap = newEnvironmentMap;
+    }
+
+    private @NotNull Program<ContextType> validateShadowProgram()
+    {
+        return Objects.requireNonNull(shadowProgram, UNINITIALIZED_MESSAGE);
+    }
+
+    private @NotNull DrawableResource<ContextType> validateShadowDrawable()
+    {
+        return Objects.requireNonNull(shadowDrawable, UNINITIALIZED_MESSAGE);
+    }
+
+    private @NotNull Texture3D<ContextType> validateShadowMaps()
+    {
+        return Objects.requireNonNull(shadowMaps, UNINITIALIZED_MESSAGE);
+    }
+
+    private @NotNull FramebufferObject<ContextType> validateShadowFramebuffer()
+    {
+        return Objects.requireNonNull(shadowFramebuffer, UNINITIALIZED_MESSAGE);
+    }
+
+    private @NotNull FramebufferObject<ContextType> validateScreenSpaceDepthFBO()
+    {
+        return Objects.requireNonNull(screenSpaceDepthFBO, UNINITIALIZED_MESSAGE);
     }
 
     /**
@@ -146,13 +186,13 @@ public class LightingResources<ContextType extends Context<ContextType>> impleme
      * Does not take ownership of this buffer.
      * @param positionBuffer
      */
-    public void setShadowCastingPositionBuffer(ReadonlyVertexBuffer<ContextType> positionBuffer)
+    public final void setShadowCastingPositionBuffer(@NotNull ReadonlyVertexBuffer<ContextType> positionBuffer)
     {
-        shadowDrawable.addVertexBuffer("position", positionBuffer);
-        this.shadowCastingPositionBuffer = positionBuffer;
+        validateShadowDrawable().addVertexBuffer("position", positionBuffer);
+        shadowCastingPositionBuffer = positionBuffer;
     }
 
-    public Matrix4 getLightProjection(int lightIndex)
+    public final @NotNull Matrix4 getLightProjection(int lightIndex)
     {
         Matrix4 lightMatrix = sceneModel.getLightModelViewMatrix(lightIndex);
 
@@ -160,10 +200,8 @@ public class LightingResources<ContextType extends Context<ContextType>> impleme
         float lightDist = lightDisplacement.getXYZ().length();
         float lookAtDist = lightDisplacement.getXY().length();
 
-        float radius = (float)
-                (sceneModel.getOrientation()
-                        .times(new Vector3(0.5f * sceneModel.getScale()))
-                        .length() / Math.sqrt(3));
+        float radius =
+            sceneModel.getOrientation().times(new Vector3(CLIP_PLANE_SCALE_MULTIPLIER * sceneModel.getScale())).length();
 
         float fov;
         float farPlane;
@@ -171,13 +209,13 @@ public class LightingResources<ContextType extends Context<ContextType>> impleme
 
         if (sceneModel.getLightingModel().isGroundPlaneEnabled())
         {
-            fov = 2.0f * (float)Math.asin(Math.min(0.99, (sceneModel.getScale() + lookAtDist) / lightDist));
+            fov = 2.0f * (float) StrictMath.asin(Math.min(0.99, (sceneModel.getScale() + lookAtDist) / lightDist));
             farPlane = lightDist + 2 * sceneModel.getScale();
             nearPlane = Math.max((lightDist + radius) / 32.0f, lightDist - 2 * radius);
         }
         else
         {
-            fov = 2.0f * (float)Math.asin(Math.min(0.99, (radius + lookAtDist) / lightDist));
+            fov = 2.0f * (float) StrictMath.asin(Math.min(0.99, (radius + lookAtDist) / lightDist));
             farPlane = lightDist + radius;
             nearPlane = Math.max(farPlane / 1024.0f, lightDist - 2 * radius);
         }
@@ -189,17 +227,18 @@ public class LightingResources<ContextType extends Context<ContextType>> impleme
         return Matrix4.perspective(fov, 1.0f, nearPlane, farPlane);
     }
 
-    public ReadonlyTexture3D<ContextType> getShadowMaps()
+    public final @Nullable ReadonlyTexture3D<ContextType> getShadowMaps()
     {
         return shadowMaps;
     }
 
-    public void refreshShadowMaps()
+    public final void refreshShadowMaps()
     {
         // Too many lights; need to re-allocate shadow maps
-        if (shadowMaps.getDepth() < sceneModel.getLightingModel().getLightCount())
+        Texture3D<ContextType> validatedShadowMaps = validateShadowMaps();
+        if (validatedShadowMaps.getDepth() < sceneModel.getLightingModel().getLightCount())
         {
-            shadowMaps.close();
+            validatedShadowMaps.close();
             shadowMaps = null;
             shadowMaps = createShadowMaps();
         }
@@ -222,51 +261,55 @@ public class LightingResources<ContextType extends Context<ContextType>> impleme
     {
         Matrix4 lightProj = getLightProjection(lightIndex);
 
-        shadowProgram.setUniform("projection", lightProj);
+        Program<ContextType> validatedShadowProgram = validateShadowProgram();
+        validatedShadowProgram.setUniform("projection", lightProj);
 
-        FramebufferAttachment<ContextType> attachment = shadowMaps.getLayerAsFramebufferAttachment(lightIndex);
+        FramebufferAttachment<ContextType> attachment = validateShadowMaps().getLayerAsFramebufferAttachment(lightIndex);
 
-        shadowFramebuffer.setDepthAttachment(attachment);
-        shadowFramebuffer.clearDepthBuffer();
+        validateShadowFramebuffer().setDepthAttachment(attachment);
+        validateShadowFramebuffer().clearDepthBuffer();
 
-        shadowProgram.setUniform("model_view", sceneModel.getLightModelViewMatrix(lightIndex));
-        shadowDrawable.draw(PrimitiveMode.TRIANGLES, shadowFramebuffer);
+        validatedShadowProgram.setUniform("model_view", sceneModel.getLightModelViewMatrix(lightIndex));
+        validateShadowDrawable().draw(PrimitiveMode.TRIANGLES, Objects.requireNonNull(shadowFramebuffer, UNINITIALIZED_MESSAGE));
     }
 
-    public ReadonlyTexture2D<ContextType> getScreenSpaceDepthTexture()
+    public final ReadonlyTexture2D<ContextType> getScreenSpaceDepthTexture()
     {
-        return screenSpaceDepthFBO.getDepthAttachmentTexture();
+        return validateScreenSpaceDepthFBO().getDepthAttachmentTexture();
     }
 
-    public void refreshScreenSpaceDepthFBO(Matrix4 view, Matrix4 projection)
+    public final void refreshScreenSpaceDepthFBO(@NotNull Matrix4 view, @NotNull Matrix4 projection)
     {
         context.getState().disableBackFaceCulling();
 
-        shadowProgram.setUniform("projection", projection);
-        screenSpaceDepthFBO.clearDepthBuffer();
+        Program<ContextType> validatedShadowProgram = validateShadowProgram();
+        validatedShadowProgram.setUniform("projection", projection);
+
+        FramebufferObject<ContextType> validatedScreenSpaceDepthFBO = validateScreenSpaceDepthFBO();
+        validatedScreenSpaceDepthFBO.clearDepthBuffer();
 
         Matrix4 modelView = sceneModel.getModelViewMatrix(view);
 
-        shadowProgram.setUniform("model_view", modelView);
-        shadowProgram.setUniform("viewPos", modelView.quickInverse(0.01f).getColumn(3).getXYZ());
-        shadowDrawable.draw(PrimitiveMode.TRIANGLES, screenSpaceDepthFBO);
+        validatedShadowProgram.setUniform("model_view", modelView);
+        validatedShadowProgram.setUniform("viewPos", modelView.quickInverse(0.01f).getColumn(3).getXYZ());
+        validateShadowDrawable().draw(PrimitiveMode.TRIANGLES, validatedScreenSpaceDepthFBO);
 
         context.getState().enableBackFaceCulling();
     }
 
     @Override
-    public void close()
+    public final void close()
     {
-        if (this.backplateTexture != null)
+        if (backplateTexture != null)
         {
-            this.backplateTexture.close();
-            this.backplateTexture = null;
+            backplateTexture.close();
+            backplateTexture = null;
         }
 
-        if (this.environmentMap != null)
+        if (environmentMap != null)
         {
-            this.environmentMap.close();
-            this.environmentMap = null;
+            environmentMap.close();
+            environmentMap = null;
         }
 
         if (shadowMaps != null)

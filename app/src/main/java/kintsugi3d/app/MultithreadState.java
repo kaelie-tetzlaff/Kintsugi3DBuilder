@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.app;
@@ -18,34 +22,35 @@ import kintsugi3d.builder.state.CarouselModel;
 import kintsugi3d.builder.state.SelectableViewListModel;
 import kintsugi3d.builder.state.cards.TabsModel;
 import kintsugi3d.builder.state.project.ProjectModel;
-import kintsugi3d.builder.state.scene.ManipulableLightingEnvironmentModel;
-import kintsugi3d.builder.state.scene.ManipulableObjectPoseModel;
-import kintsugi3d.builder.state.scene.ManipulableViewpointModel;
+import kintsugi3d.builder.state.scene.*;
 import kintsugi3d.builder.state.settings.GeneralSettingsModel;
 import kintsugi3d.builder.state.shader.ActiveShaderModel;
 import kintsugi3d.fx.core.JavaFXState;
 import kintsugi3d.fx.multithread.*;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.Objects;
 
 public final class MultithreadState implements Kintsugi3DBuilderState
 {
-    private final ManipulableViewpointModel cameraModel;
-    private final ManipulableLightingEnvironmentModel lightingModel;
-    private final ManipulableObjectPoseModel objectModel;
-    private final ActiveShaderModel activeShaderModel;
-    private final SelectableViewListModel viewListModel;
-    private final ProjectModel projectModel;
-    private final CarouselModel carouselModel;
+    private final @NotNull ManipulableCameraModel cameraModel;
+    private final @NotNull ManipulableLightingEnvironmentModel lightingModel;
+    private final @NotNull ManipulableObjectPoseModel objectModel;
+    private final @NotNull ActiveShaderModel activeShaderModel;
+    private final @NotNull SelectableViewListModel viewListModel;
+    private final @NotNull ProjectModel projectModel;
+    private final @NotNull CarouselModel carouselModel;
 
-    private final GeneralSettingsModel settingsModel;
-    private final LoadOptionsModel loadOptionsModel;
-    private final CacheModel cacheModel;
+    private final @NotNull GeneralSettingsModel settingsModel;
+    private final @NotNull LoadOptionsModel loadOptionsModel;
+    private final @NotNull CacheModel cacheModel;
 
-    private final TabsModel tabsModel;
+    private final @NotNull TabsModel tabsModel;
 
     private static MultithreadState instance;
 
     // TODO make private
-    public static MultithreadState getInstance()
+    public static @NotNull MultithreadState getInstance()
     {
         if (instance == null)
         {
@@ -55,7 +60,7 @@ public final class MultithreadState implements Kintsugi3DBuilderState
             }
         }
         //noinspection StaticVariableUsedBeforeInitialization
-        return instance;
+        return Objects.requireNonNull(instance, "JavaFX state is not yet loaded.");
     }
 
     public static boolean isInitialized()
@@ -63,7 +68,7 @@ public final class MultithreadState implements Kintsugi3DBuilderState
         return JavaFXApplication.isInitialized();
     }
 
-    private MultithreadState(JavaFXState base)
+    private MultithreadState(@NotNull JavaFXState base)
     {
         cameraModel = new SynchronizedCameraModel(base.getCameraModel());
         objectModel = new SynchronizedObjectPoseModel(base.getObjectModel());
@@ -86,65 +91,65 @@ public final class MultithreadState implements Kintsugi3DBuilderState
     }
 
     @Override
-    public ManipulableViewpointModel getCameraModel()
+    public @NotNull ManipulableCameraModel getCameraModel()
     {
         return cameraModel;
     }
 
     @Override
-    public ManipulableLightingEnvironmentModel getLightingModel()
+    public @NotNull ManipulableLightingEnvironmentModel getLightingModel()
     {
         return lightingModel;
     }
 
     @Override
-    public ManipulableObjectPoseModel getObjectModel()
+    public @NotNull ManipulableObjectPoseModel getObjectModel()
     {
         return objectModel;
     }
 
     @Override
-    public ActiveShaderModel getUserShaderModel()
+    public @NotNull ActiveShaderModel getUserShaderModel()
     {
         return activeShaderModel;
     }
 
     @Override
-    public SelectableViewListModel getViewListModel()
+    public @NotNull SelectableViewListModel getViewListModel()
     {
         return viewListModel;
     }
 
     @Override
-    public TabsModel getTabModels() {
+    public @NotNull TabsModel getTabModels() {
         return tabsModel;
     }
 
     @Override
-    public GeneralSettingsModel getSettingsModel()
+    public @NotNull GeneralSettingsModel getSettingsModel()
     {
         return settingsModel;
     }
 
     @Override
-    public ProjectModel getProjectModel()
+    public @NotNull ProjectModel getProjectModel()
     {
         return projectModel;
     }
 
     @Override
-    public CarouselModel getCarouselModel()
+    public @NotNull CarouselModel getCarouselModel()
     {
         return carouselModel;
     }
 
     @Override
-    public CacheModel getCacheModel()
+    public @NotNull CacheModel getCacheModel()
     {
         return cacheModel;
     }
 
-    public LoadOptionsModel getLoadOptionsModel()
+    public @NotNull LoadOptionsModel getLoadOptionsModel()
     {
         return loadOptionsModel;
     }

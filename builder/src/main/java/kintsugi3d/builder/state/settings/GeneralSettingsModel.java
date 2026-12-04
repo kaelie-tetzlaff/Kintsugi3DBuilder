@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.state.settings;
@@ -15,6 +19,8 @@ import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import kintsugi3d.builder.preferences.serialization.SettingsModelDeserializer;
 import kintsugi3d.builder.preferences.serialization.SettingsModelSerializer;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
 
@@ -23,8 +29,8 @@ import java.util.Collection;
 public interface GeneralSettingsModel extends ReadonlyGeneralSettingsModel
 {
     <T> void set(String name, T value);
-    void copyFrom(ReadonlyGeneralSettingsModel other);
-    void createSetting(String name, Class<?> type, Object initialValue, boolean serialize);
+    void copyAllFrom(ReadonlyGeneralSettingsModel other);
+    void createSetting(String name, Class<?> type, @Nullable Object initialValue, boolean serialize);
     default void createBooleanSetting(String name, boolean initialValue)
     {
         createBooleanSetting(name, initialValue, false);
@@ -50,7 +56,7 @@ public interface GeneralSettingsModel extends ReadonlyGeneralSettingsModel
         createSetting(name, Number.class, initialValue, serialize);
     }
 
-    default void createObjectSetting(String name, Object initialValue, boolean serialize)
+    default void createObjectSetting(String name, @Nullable Object initialValue, boolean serialize)
     {
         createSetting(name, initialValue == null ? Object.class : initialValue.getClass(), initialValue, serialize);
     }
@@ -59,7 +65,7 @@ public interface GeneralSettingsModel extends ReadonlyGeneralSettingsModel
 
     void copyFrom(ReadonlyGeneralSettingsModel other, String... settingNames);
 
-    default boolean existsForSet(String name, Class<?> settingType)
+    default boolean existsForSet(String name, @NotNull Class<?> settingType)
     {
         return exists(name) && getType(name).isAssignableFrom(settingType);
     }

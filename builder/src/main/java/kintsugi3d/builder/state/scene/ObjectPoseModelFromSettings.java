@@ -1,25 +1,30 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.builder.state.scene;
 
 import kintsugi3d.builder.state.project.ObjectPoseSettings;
 import kintsugi3d.gl.vecmath.Vector3;
+import org.jetbrains.annotations.NotNull;
 
 public abstract class ObjectPoseModelFromSettings extends ObjectPoseModelBase
 {
     protected abstract ObjectPoseSettings getObjectPoseSettings();
 
     @Override
-    public Vector3 getCenter()
+    public final @NotNull Vector3 getCenter()
     {
         return new Vector3((float) getObjectPoseSettings().getCenterX(),
             (float) getObjectPoseSettings().getCenterY(),
@@ -27,7 +32,7 @@ public abstract class ObjectPoseModelFromSettings extends ObjectPoseModelBase
     }
 
     @Override
-    public void setCenter(Vector3 center)
+    public final void setCenter(@NotNull Vector3 center)
     {
         if (!getObjectPoseSettings().isLocked())
         {
@@ -38,13 +43,13 @@ public abstract class ObjectPoseModelFromSettings extends ObjectPoseModelBase
     }
 
     @Override
-    public float getRotationZ()
+    public final float getRotationZ()
     {
         return (float) getObjectPoseSettings().getRotateZ();
     }
 
     @Override
-    public void setRotationZ(float rotationZ)
+    public final void setRotationZ(float rotationZ)
     {
         if (!getObjectPoseSettings().isLocked())
         {
@@ -53,13 +58,13 @@ public abstract class ObjectPoseModelFromSettings extends ObjectPoseModelBase
     }
 
     @Override
-    public float getRotationY()
+    public final float getRotationY()
     {
         return (float) getObjectPoseSettings().getRotateY();
     }
 
     @Override
-    public void setRotationY(float rotationY)
+    public final void setRotationY(float rotationY)
     {
         if (!getObjectPoseSettings().isLocked())
         {
@@ -68,13 +73,13 @@ public abstract class ObjectPoseModelFromSettings extends ObjectPoseModelBase
     }
 
     @Override
-    public float getRotationX()
+    public final float getRotationX()
     {
         return (float) getObjectPoseSettings().getRotateX();
     }
 
     @Override
-    public void setRotationX(float rotationX)
+    public final void setRotationX(float rotationX)
     {
         if (!getObjectPoseSettings().isLocked())
         {
@@ -83,13 +88,13 @@ public abstract class ObjectPoseModelFromSettings extends ObjectPoseModelBase
     }
 
     @Override
-    public float getScale()
+    public final float getScale()
     {
         return (float) getObjectPoseSettings().getScale();
     }
 
     @Override
-    public void setScale(float scale)
+    public final void setScale(float scale)
     {
         if (!getObjectPoseSettings().isLocked())
         {
@@ -105,7 +110,7 @@ public abstract class ObjectPoseModelFromSettings extends ObjectPoseModelBase
      * @return true for locked
      */
     @Override
-    public boolean isLocked()
+    public final boolean isLocked()
     {
         return getObjectPoseSettings().isLocked();
     }
