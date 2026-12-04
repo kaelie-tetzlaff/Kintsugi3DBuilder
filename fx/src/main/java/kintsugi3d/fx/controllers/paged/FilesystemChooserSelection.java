@@ -63,7 +63,15 @@ abstract class FilesystemChooserSelection implements Selection
         File file = showDialog(owner);
         if (file != null)
         {
-            setInitialDirectory(file);
+            if (file.isDirectory())
+            {
+                setInitialDirectory(file);
+            }
+            else
+            {
+                setInitialDirectory(file.getParentFile());
+            }
+
             chosenFile = file;
             return true;
         }
