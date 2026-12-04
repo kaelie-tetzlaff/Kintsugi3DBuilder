@@ -29,6 +29,7 @@ import kintsugi3d.builder.rendering.Rendering;
 import kintsugi3d.builder.resources.project.events.TexturesReplacedEvent;
 import kintsugi3d.builder.resources.project.events.TexturesReplacedListener;
 import kintsugi3d.builder.resources.project.texture.ImportedMaterialResourcesWrapper;
+import kintsugi3d.builder.resources.project.texture.ReadonlyTextureResources;
 import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.builder.util.Kintsugi3DViewerLauncher;
 import kintsugi3d.builder.util.events.*;
@@ -56,6 +57,7 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.io.IOException;
 import java.util.*;
+import java.util.function.Function;
 
 final class GraphicsResourcesCommon<ContextType extends Context<ContextType>>
 {
@@ -107,6 +109,12 @@ final class GraphicsResourcesCommon<ContextType extends Context<ContextType>>
 
     private final @NotNull ViewSet viewSet;
 
+    private final VertexGeometry geometry;
+
+    private float[] viewWeights;
+
+    private final TextureLoadOptions loadOptions;
+
     private final EventDispatcher<ProjectProcessedListener, ProjectProcessedEvent> projectProcessed
         = new EventDispatcher<>(ProjectProcessedListener::onProjectProcessed);
 
@@ -121,6 +129,8 @@ final class GraphicsResourcesCommon<ContextType extends Context<ContextType>>
     {
         this.context = context;
         this.viewSet = viewSet;
+        this.geometry = geometry;
+        this.loadOptions = loadOptions;
 
         viewSet.viewsChangedListeners().register(event -> Rendering.runNowOrLater(this::updateViewIndicesData));
         viewSet.lightCalibrationChangedListeners().register(event -> Rendering.runNowOrLater(this::updateLightData));
@@ -429,6 +439,21 @@ final class GraphicsResourcesCommon<ContextType extends Context<ContextType>>
     public @NotNull LuminanceMapResources<ContextType> getLuminanceMapResources()
     {
         return luminanceMapResources;
+    }
+
+    public GraphicsResourcesCommon<ContextType> crop(int x, int y, int cropWidth, int cropHeight)
+    {
+        GraphicsResourcesCommon<ContextType> cropped = new GraphicsResourcesCommon<>(context, viewSet, geometry, loadOptions);
+        cropped.textureResources = textureResources.crop(x, y, cropWidth, cropHeight);
+        return cropped;
+    }
+
+    public GraphicsResourcesCommon<ContextType> copyWithTextureTransform(
+        Function<ReadonlyTextureResources<ContextType>, TextureResources<ContextType>> textureTransform)
+    {
+        GraphicsResourcesCommon<ContextType> copy = new GraphicsResourcesCommon<>(context, viewSet, geometry, loadOptions);
+        copy.textureResources = textureTransform.apply(textureResources);
+        return copy;
     }
 
     /**

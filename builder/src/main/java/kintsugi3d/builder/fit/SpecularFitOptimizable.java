@@ -24,13 +24,14 @@ import kintsugi3d.builder.fit.normal.NormalOptimization;
 import kintsugi3d.builder.fit.roughness.RoughnessOptimization;
 import kintsugi3d.builder.fit.settings.ReadonlyBasisOptimizationSettings;
 import kintsugi3d.builder.fit.settings.ReadonlyNormalOptimizationSettings;
-import kintsugi3d.builder.resources.project.texture.ReadonlyTextureSet;
-import kintsugi3d.gl.interactive.ShaderResources;
-import kintsugi3d.gl.interactive.ShaderProgramFactory;
+import kintsugi3d.builder.resources.project.texture.ReadonlyTextureResources;
 import kintsugi3d.builder.resources.project.texture.ReadonlyTextureResourcesBase;
+import kintsugi3d.builder.resources.project.texture.ReadonlyTextureSet;
 import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.gl.core.*;
 import kintsugi3d.gl.interactive.ProgressMonitor;
+import kintsugi3d.gl.interactive.ShaderProgramFactory;
+import kintsugi3d.gl.interactive.ShaderResources;
 import kintsugi3d.gl.interactive.UserCancellationException;
 import kintsugi3d.gl.stream.GraphicsStream;
 import kintsugi3d.gl.stream.GraphicsStreamResource;
@@ -73,6 +74,7 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
 
     private SpecularFitOptimizable(
         @NotNull ShaderResources<ContextType> resources, @NotNull BasisResources<ContextType> basisResources,
+        ReadonlyTextureResources<ContextType> textureResources,
         @NotNull SpecularFitResourcesWrapper<ContextType> programFactory, @NotNull TextureResolution textureResolution,
         ReadonlyNormalOptimizationSettings normalOptimizationSettings, boolean includeConstantTerm)
         throws IOException
@@ -94,6 +96,7 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
         // Normal optimization module that manages its own resources
         normalOptimization = new NormalOptimization<>(
             wrappedResources,
+            textureResources,
             estimationProgram -> getNormalDrawable(estimationProgram, wrappedResources),
             textureResolution, normalOptimizationSettings);
 
@@ -252,13 +255,14 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
     }
 
     public static <ContextType extends Context<ContextType>> @NotNull SpecularFitOptimizable<ContextType> createNew(
-        @NotNull ShaderResources<ContextType> resources, @NotNull SpecularFitResourcesWrapper<ContextType> programFactory,
-        @NotNull MaterialBasis materialBasis, @NotNull TextureResolution textureResolution,
-        ReadonlyNormalOptimizationSettings normalOptimizationSettings, boolean includeConstantTerm)
+        @NotNull ShaderResources<ContextType> resources, ReadonlyTextureResources<ContextType> textureResources,
+        @NotNull SpecularFitResourcesWrapper<ContextType> programFactory, @NotNull MaterialBasis materialBasis,
+        @NotNull TextureResolution textureResolution, ReadonlyNormalOptimizationSettings normalOptimizationSettings,
+        boolean includeConstantTerm)
         throws IOException
     {
         return new SpecularFitOptimizable<>(resources,
-            new SimpleBasisResources<>(resources.getContext(), materialBasis),
+            new SimpleBasisResources<>(resources.getContext(), materialBasis), textureResources,
             programFactory, textureResolution, normalOptimizationSettings, includeConstantTerm);
     }
 

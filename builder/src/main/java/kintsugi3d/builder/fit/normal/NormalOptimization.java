@@ -18,11 +18,13 @@ package kintsugi3d.builder.fit.normal;
 import kintsugi3d.builder.core.texture.StandardTexture;
 import kintsugi3d.builder.core.texture.TextureResolution;
 import kintsugi3d.builder.fit.settings.ReadonlyNormalOptimizationSettings;
-import kintsugi3d.gl.interactive.ShaderProgramFactory;
+import kintsugi3d.builder.resources.project.texture.ReadonlyTextureSet;
 import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.gl.builders.ProgramBuilder;
 import kintsugi3d.gl.builders.framebuffer.ColorAttachmentSpec;
 import kintsugi3d.gl.core.*;
+import kintsugi3d.gl.interactive.ShaderProgramFactory;
+import kintsugi3d.gl.interactive.ShaderResources;
 import kintsugi3d.optimization.ReadonlyErrorReport;
 import kintsugi3d.optimization.ShaderBasedOptimization;
 import org.jetbrains.annotations.NotNull;
@@ -43,7 +45,8 @@ public class NormalOptimization<ContextType extends Context<ContextType>> implem
     private boolean firstSmooth = true;
 
     public NormalOptimization(
-        @NotNull ShaderProgramFactory<ContextType> programFactory,
+        ShaderResources<ContextType> resources,
+        @NotNull ReadonlyTextureSet<ContextType> textures,
         @NotNull Function<Program<ContextType>, DrawableResource<ContextType>> drawableFactory,
         @NotNull TextureResolution textureResolution, ReadonlyNormalOptimizationSettings normalOptimizationSettings)
         throws IOException
@@ -51,19 +54,28 @@ public class NormalOptimization<ContextType extends Context<ContextType>> implem
         this.normalOptimizationSettings = normalOptimizationSettings;
 
         estimateNormals = new ShaderBasedOptimization<>(
-            getNormalEstimationProgramBuilder(programFactory),
-            programFactory.getContext().buildFramebufferObject(textureResolution.width, textureResolution.height)
+            getNormalEstimationProgramBuilder(resources),
+            resources.getContext().buildFramebufferObject(textureResolution.width, textureResolution.height)
                 .addColorAttachment(ColorAttachmentSpec.createWithInternalFormat(ColorFormat.RGB32F)
                     .setLinearFilteringEnabled(true))
                 .addColorAttachment(ColorFormat.R32F), // Damping factor while fitting,
             drawableFactory);
 
-        estimateNormals.getFrontFramebuffer().clearColorBuffer(0, 0.5f, 0.5f, 1.0f, 1.0f);
+        if (normalOptimizationSettings.isResetNormalMapEnabled())
+        {
+            estimateNormals.getFrontFramebuffer().clearColorBuffer(0, 0.5f, 0.5f, 1.0f, 1.0f);
+        }
+        else
+        {
+            estimateNormals.getFrontFramebuffer().getColorAttachmentTexture(0)
+                .blit(textures.getTexture(StandardTexture.NORMAL_MAP));
+        }
+
         estimateNormals.getBackFramebuffer().clearColorBuffer(0, 0.5f, 0.5f, 1.0f, 1.0f);
 
         smoothNormals = new ShaderBasedOptimization<>(
-            getNormalSmoothProgramBuilder(programFactory),
-            programFactory.getContext().buildFramebufferObject(textureResolution.width, textureResolution.height)
+            getNormalSmoothProgramBuilder(resources),
+            resources.getContext().buildFramebufferObject(textureResolution.width, textureResolution.height)
                 .addColorAttachment(ColorAttachmentSpec.createWithInternalFormat(ColorFormat.RGB32F)
                     .setLinearFilteringEnabled(true)),
             drawableFactory);
@@ -126,6 +138,11 @@ public class NormalOptimization<ContextType extends Context<ContextType>> implem
     public final boolean isNormalRefinementEnabled()
     {
         return normalOptimizationSettings.isNormalRefinementEnabled();
+    }
+
+    public final boolean isResetNormalMapEnabled()
+    {
+        return normalOptimizationSettings.isResetNormalMapEnabled();
     }
 
     public final void execute(@NotNull Function<Texture<ContextType>, ReadonlyErrorReport> errorCalculator, double convergenceTolerance)
