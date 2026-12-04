@@ -1,3 +1,19 @@
-version https://git-lfs.github.com/spec/v1
-oid sha256:f957e0d8964b236470be1caa58988d80a81e7244d78085f0103b7ba84f4e459e
-size 322
+newmtl Solid
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+d 1.0
+Ns 0.0
+illum 0
+
+newmtl Mia_124131_KratinaFuller_64k
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+d 1.0
+Ns 0.0
+illum 0
+map_Kd Mia_124131_KratinaFuller_64k.jpg
+map_Bump Mia_124131_KratinaFuller_64k_normal.jpg
+map_ao Mia_124131_KratinaFuller_64k_occlusion.jpg
+
