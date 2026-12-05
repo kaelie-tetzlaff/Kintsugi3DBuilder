@@ -66,6 +66,8 @@ public abstract class SelectionPageController<T, PageType extends Page<?, ?>> ex
 
         toggleGroup.selectedToggleProperty().addListener((observable, oldValue, newValue) ->
             onSelectedToggleChanged(newValue, newValue == null ? null : toggleMapping.get(newValue)));
+
+        onInitPage();
     }
 
     private void initializeChoices(Collection<Entry<String, Selection>> choices)
@@ -159,6 +161,9 @@ public abstract class SelectionPageController<T, PageType extends Page<?, ?>> ex
                 choiceEntry.getValue().onRefresh();
             }
         }
+
+        // Global refresh behavior defined by subclass.
+        onRefresh();
     }
 
     @Override
@@ -202,6 +207,22 @@ public abstract class SelectionPageController<T, PageType extends Page<?, ?>> ex
     protected @Nullable Selection getInitialSelection()
     {
         return null;
+    }
+
+    /**
+     * Can be overridden to add functionality when the page is initialized.
+     */
+    @SuppressWarnings("NoopMethodInAbstractClass")
+    protected void onInitPage()
+    {
+    }
+
+    /**
+     * Can be overridden to add functionality when the page is refreshed.
+     */
+    @SuppressWarnings("NoopMethodInAbstractClass")
+    protected void onRefresh()
+    {
     }
 
     /**

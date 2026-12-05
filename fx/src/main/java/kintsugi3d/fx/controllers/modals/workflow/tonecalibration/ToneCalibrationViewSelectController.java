@@ -15,19 +15,13 @@
 
 package kintsugi3d.fx.controllers.modals.workflow.tonecalibration;
 
-import javafx.scene.control.ButtonType;
-import javafx.scene.control.Dialog;
 import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.viewset.View;
 import kintsugi3d.builder.core.viewset.ViewSet;
 import kintsugi3d.fx.controllers.modals.viewselect.ViewSelectController;
-import kintsugi3d.fx.util.StaticUtilities;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import java.util.Objects;
-import java.util.Optional;
 
 public class ToneCalibrationViewSelectController extends ViewSelectController
 {
@@ -45,28 +39,18 @@ public class ToneCalibrationViewSelectController extends ViewSelectController
         ViewSet viewSet = Global.io().getLoadedViewSet();
 
         View view = viewSet.findViewByName(getSelectedViewName());
-        if (Objects.equals(view, viewSet.getPrimaryView()))
-        {
-            // No change was made, continue to next page
-            return true;
-        }
-
-        if (viewSet.hasCustomLuminanceEncoding())
-        {
-            Dialog<ButtonType> alert = StaticUtilities.createConfirmDialog("This will clear any previous tone calibration values!");
-            alert.setHeaderText("Change tone calibration view?");
-            Optional<@NotNull ButtonType> confirmResult = alert.showAndWait();
-            if (confirmResult.isEmpty() || !confirmResult.get().equals(ButtonType.OK))
-            {
-                // Stay on this page
-                return false;
-            }
-        }
-
-        viewSet.clearLuminanceEncoding();
-
         if (view != null)
         {
+            // We don't need to worry about clearing tone calibration curve here --
+            // if the actual image used for eyedropper doesn't change (i.e. if it's a manually selected file)
+            // then we don't need to clear the curve (and in fact there might be a use case for tweaking the view
+            // used for intensity calibration without re-doing the eyedropper task).
+            // The reset should happen when advancing from the image selection page to the eyedropper page.
+            // Also, that way there isn't a behavior discrepancy between the image selection page (with no cancel behavior)
+            // and the eyedropper page (which cancels and reverts to the tone calibration from when the window was opened).
+            // No matter which page we cancel from, the post-condition should be that the tone calibration is what it was
+            // when the window was first opened.  By only changing tone calibration when transitioning to the last page,
+            // we can ensure that this post-condition is satisfied.
             viewSet.setPrimaryView(view);
             return true;
         }

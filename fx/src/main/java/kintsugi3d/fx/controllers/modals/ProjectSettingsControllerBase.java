@@ -24,7 +24,6 @@ import javafx.scene.control.TextField;
 import kintsugi3d.builder.state.settings.GeneralSettingsModel;
 import kintsugi3d.fx.controllers.paged.NonDataPageControllerBase;
 import kintsugi3d.fx.internal.ReadonlyObservableGeneralSettingsModel;
-import kintsugi3d.fx.util.StaticUtilities;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Set;
@@ -75,7 +74,7 @@ public abstract class ProjectSettingsControllerBase extends NonDataPageControlle
     @FXML
     public final boolean tryCancel()
     {
-        if (StaticUtilities.confirmCancel())
+        if (confirmCancel())
         {
             onCancel();
             return true;

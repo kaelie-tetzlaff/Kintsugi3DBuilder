@@ -33,41 +33,56 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.util.AbstractMap.SimpleEntry;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 import java.util.Map.Entry;
-import java.util.Objects;
-import java.util.Optional;
 
 public class SelectToneCalibrationImageController extends NonDataSelectionPageController
 {
     private static final Logger LOG = LoggerFactory.getLogger(SelectToneCalibrationImageController.class);
 
-    private final Selection primaryView = () ->
+    private final Selection primaryView = new Selection()
     {
-        View view = Global.io().getLoadedViewSet().getPrimaryView();
-        if (view != null)
+        @Override
+        public @Nullable String getDetails()
         {
-            try
+            View view = Global.io().getLoadedViewSet().getPrimaryView();
+            if (view != null)
             {
-                // Just validate that the full res image file exists.
-                view.findFullResImageFile();
-
-                // Don't remember the image if it was just the calibrated primary view.
-                // (We don't want users to be given the default option to use the old view for the eyedropper step
-                // if they switch to a new calibrated view.)
-                return tryAdvanceForFile(null);
+                return String.format("Selected: %s", view.getImageFile().getName());
             }
-            catch (FileNotFoundException e)
+            else
             {
-                error("File not found", String.format("Could not find file: %s", view.getFullResImageFile()));
-                return false;
+                return null;
             }
         }
-        else
+
+        @Override
+        public boolean tryAdvanceAsSelection()
         {
-            error("No primary view selected", "No primary view selected.");
-            return false;
+            View view = Global.io().getLoadedViewSet().getPrimaryView();
+            if (view != null)
+            {
+                try
+                {
+                    // Just validate that the full res image file exists.
+                    view.findFullResImageFile();
+
+                    // Don't remember the image if it was just the calibrated primary view.
+                    // (We don't want users to be given the default option to use the old view for the eyedropper step
+                    // if they switch to a new calibrated view.)
+                    return tryAdvanceForFile(null);
+                }
+                catch (FileNotFoundException e)
+                {
+                    error("File not found", String.format("Could not find file: %s", view.getFullResImageFile()));
+                    return false;
+                }
+            }
+            else
+            {
+                error("No primary view selected", "No primary view selected.");
+                return false;
+            }
         }
     };
 
@@ -78,19 +93,49 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
 
     private final Selection previousImage = new Selection()
     {
+        // Remember what the previous file was before initiating the current flow.
+        // We don't want this to change to a new selection if the user goes back to this page after advancing.
+        private @Nullable File previousFile;
+
+        private File getPreviousFile()
+        {
+            // Lazy initialization.
+            // If the previous file was ACTUALLY null, then we shouldn't be using this selection object at all
+            // (we should be using the no-op "Skip" selection instead)
+            if (previousFile == null)
+            {
+                previousFile = getState().getProjectModel().getColorCheckerFile();
+            }
+
+            return previousFile;
+        }
+
+        @Override
+        public void onRefresh()
+        {
+            // Initialize on refresh if it hasn't been initialized already.
+            // (We aren't initializing this in initPage, meaning that we are assuming that
+            // previous pages won't mess with the color checker file selection
+            getPreviousFile();
+        }
+
         @Override
         public @NotNull String getDetails()
         {
-            return String.format("Selected: %s", getState().getProjectModel().getColorCheckerFile().getName());
+            return String.format("Selected: %s",
+                Objects.requireNonNull(getPreviousFile(), "Previous image selection has not been initialized").getName());
         }
 
         @Override
         public boolean tryAdvanceAsSelection()
         {
-            ensureLuminanceEncodingExists();
-            return true;
+            return tryAdvanceForFile(getPreviousFile());
         }
     };
+
+    private List<Entry<String, Selection>> choices;
+
+    private @Nullable View previousPrimaryView;
 
     @Override
     protected final Selection getInitialSelection()
@@ -106,21 +151,21 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
     }
 
     @Override
-    protected final @NotNull String getPrompt()
+    protected final void onInitPage()
     {
-        return "What image do you want to use for tone calibration?";
-    }
+        // Gets the original primary view from when the window was opened.
+        // (i.e. the primary view corresponding to the last time the eyedropper task was performed, if any --
+        // if using primary view as the actual image for the eyedropper task,
+        // we need to reset the tone calibration if the current primary view is not the same as this.)
+        previousPrimaryView = Global.io().getLoadedViewSet().getPrimaryView();
 
-    @Override
-    protected final @NotNull List<Entry<String, Selection>> getChoices()
-    {
         if (selectImageFile == null)
         {
             selectImageFile = new FileChooserSelection(this, this::tryAdvanceForFile, this::getInitialDirectory);
             selectImageFile.getFileChooser().setTitle("Select tone calibration image");
         }
 
-        List<Entry<String, Selection>> choices = new ArrayList<>(3);
+        choices = new ArrayList<>(3);
         choices.add(new SimpleEntry<>("Use calibrated reference view", primaryView));
         choices.add(new SimpleEntry<>("Select image from file...", selectImageFile));
 
@@ -132,8 +177,18 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
         {
             choices.add(new SimpleEntry<>("Skip (no tone curve)", () -> true));
         }
+    }
 
-        return choices;
+    @Override
+    protected final @NotNull String getPrompt()
+    {
+        return "What image do you want to use for tone calibration?";
+    }
+
+    @Override
+    protected final @NotNull List<Entry<String, Selection>> getChoices()
+    {
+        return Collections.unmodifiableList(choices);
     }
 
     private boolean hasPreviousColorCheckerImage()
@@ -144,7 +199,26 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
 
     private boolean tryAdvanceForFile(@Nullable File imageFile)
     {
-        if (confirmAndClearLuminanceEncoding())
+        View view = Global.io().getLoadedViewSet().getPrimaryView();
+
+        ObservableProjectModel projectModel = getState().getProjectModel();
+        File oldImageFile = projectModel.getColorCheckerFile();
+        File oldEffectiveImageFile;
+
+        // For tone calibration to remain valid, we need to be referencing the same image file.
+        // ALSO, if the image file is null (meaning use primary view for eyedropper task),
+        // then we also need to make sure that the primary view hasn't changed.
+        // The eyedropper page always resets tone calibration to original values when going back to this page,
+        // so we just need to make sure that the view similarly matches the original primary view from when the window was first opened.
+        // (The eyedropper page also should reset the color checker file when navigating back to this page,
+        // so behavior is consistent for either case).
+        if (Objects.equals(imageFile, projectModel.getColorCheckerFile()) && (imageFile != null || Objects.equals(view, previousPrimaryView)))
+        {
+            // No change; just make sure there's a valid luminance encoding.
+            ensureLuminanceEncodingExists();
+            return true;
+        }
+        else if (confirmAndClearLuminanceEncoding()) // Change to the image file; need to confirm luminance encoding reset.
         {
             // Luminance encoding was cleared.
 
@@ -157,11 +231,10 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
                 LOG.debug("No explicit color calibration image set.");
             }
 
-            getState().getProjectModel().setColorCheckerFile(imageFile);
+            projectModel.setColorCheckerFile(imageFile);
 
             // Now create a default luminance encoding.
             ensureLuminanceEncodingExists();
-
             return true;
         }
         else

@@ -17,7 +17,6 @@ package kintsugi3d.fx.controllers.modals.viewselect;
 
 import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.viewset.ViewSet;
-import kintsugi3d.fx.util.StaticUtilities;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -92,7 +91,7 @@ public class OrientationViewSelectController extends ViewSelectController
     @Override
     public final boolean tryCancel()
     {
-        return StaticUtilities.confirmCancel();
+        return confirmCancel();
     }
 
     @Override

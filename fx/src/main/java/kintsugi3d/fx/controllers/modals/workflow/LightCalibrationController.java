@@ -87,7 +87,7 @@ public class LightCalibrationController extends NonDataPageControllerBase
     @Override
     public final boolean tryCancel()
     {
-        if (StaticUtilities.confirmCancel())
+        if (confirmCancel())
         {
             settingsModel.set("lightCalibrationMode", false);
             unbind();

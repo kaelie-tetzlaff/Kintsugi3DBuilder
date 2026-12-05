@@ -26,8 +26,11 @@ import javafx.scene.control.Alert.AlertType;
 import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
+import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.util.FXWindowHelper;
 import kintsugi3d.fx.core.JavaFXState;
+import kintsugi3d.fx.util.StaticUtilities;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -257,5 +260,20 @@ abstract class PageControllerBase<T, PageType extends Page<?, ?>> implements Pag
     protected final void warning(String title, String message)
     {
         alert(title, message, true);
+    }
+
+    protected static boolean confirmCancel()
+    {
+        if (Global.io().isProjectOpen()) // Might have closed the project in which case confirmation is irrelevant
+        {
+            Dialog<ButtonType> alert = StaticUtilities.createConfirmDialog("Settings will be reverted to their previous values.");
+            alert.setHeaderText("Discard changes?");
+            var result = alert.showAndWait();
+            return result.isPresent() && result.get().equals(ButtonType.OK);
+        }
+        else
+        {
+            return true;
+        }
     }
 }
