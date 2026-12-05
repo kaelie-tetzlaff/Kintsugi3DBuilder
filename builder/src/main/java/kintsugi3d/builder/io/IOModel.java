@@ -40,6 +40,7 @@ import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
 import kintsugi3d.gl.material.ReadonlyImportedMaterial;
 import kintsugi3d.gl.util.ImageHelper;
+import kintsugi3d.gl.vecmath.Vector3;
 import kintsugi3d.util.EncodableColorImage;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -786,5 +787,22 @@ public class IOModel implements IO
         }
     }
 
-
+    @Override
+    public final void recalibrateLightIntensity()
+    {
+        Rendering.runLater(() ->
+        {
+            IO io = Global.io();
+            ReadonlyImageBasedRenderable<?> mainRenderable = io.getMainRenderable();
+            if (mainRenderable != null)
+            {
+                Vector3 lightIntensity = mainRenderable.getResources().determineGlobalLightIntensity();
+                io.getLoadedViewSet().setAllLightIntensities(lightIntensity);
+            }
+            else
+            {
+                LOG.error("No project loaded: light intensity calibration skipped.");
+            }
+        });
+    }
 }

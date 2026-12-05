@@ -57,6 +57,13 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
         }
 
         @Override
+        public boolean trySelect()
+        {
+            getPage().setNextPageEnabled(true);
+            return true;
+        }
+
+        @Override
         public boolean tryAdvanceAsSelection()
         {
             View view = Global.io().getLoadedViewSet().getPrimaryView();
@@ -129,9 +136,34 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
         }
 
         @Override
+        public boolean trySelect()
+        {
+            getPage().setNextPageEnabled(true);
+            return true;
+        }
+
+        @Override
         public boolean tryAdvanceAsSelection()
         {
             return tryAdvanceForFile(getPreviousFile());
+        }
+    };
+
+    private final Selection skip = new Selection()
+    {
+        @Override
+        public boolean trySelect()
+        {
+            getPage().setNextPageEnabled(false);
+            return true;
+        }
+
+        @Override
+        public boolean tryAdvanceAsSelection()
+        {
+            // Since we're skipping the whole eyedropper page, we need to calibrate light intensity here instead so that the option has an effect.
+            Global.io().recalibrateLightIntensity();
+            return true;
         }
     };
 
@@ -177,8 +209,14 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
         }
         else
         {
-            choices.add(new SimpleEntry<>("Skip (no tone curve)", () -> true));
+            choices.add(new SimpleEntry<>("Skip (no tone curve)", skip));
         }
+    }
+
+    @Override
+    protected final boolean canBeConfirmation()
+    {
+        return true;
     }
 
     @Override

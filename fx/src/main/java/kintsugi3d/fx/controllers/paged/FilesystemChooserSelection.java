@@ -56,6 +56,10 @@ abstract class FilesystemChooserSelection implements Selection
         }
     }
 
+    /**
+     * Also re-enables the next page in case another selection had disabled it.
+     * @return
+     */
     @Override
     public final boolean trySelect()
     {
@@ -71,6 +75,9 @@ abstract class FilesystemChooserSelection implements Selection
             {
                 setInitialDirectory(file.getParentFile());
             }
+
+            // If another selection had disabled the next page, re-enable it here.
+            selectionPageController.getPage().setNextPageEnabled(true);
 
             chosenFile = file;
             return true;

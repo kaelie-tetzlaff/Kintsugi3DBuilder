@@ -37,6 +37,14 @@ public interface Page<InType, OutType>
     boolean hasNextPage();
     void setNextPage(@Nullable Page<? super OutType, ?> page);
 
+    boolean isNextPageEnabled();
+
+    /**
+     * To be used by controllers to dynamically change whether the next page is used, or the flow ends here.
+     * @param enabled
+     */
+    void setNextPageEnabled(boolean enabled);
+
     Map<String, Page<? super OutType, ?>> getFallbackPages();
     boolean hasFallbackPage();
     void addFallbackPage(String fallbackName, Page<? super OutType, ?> page);

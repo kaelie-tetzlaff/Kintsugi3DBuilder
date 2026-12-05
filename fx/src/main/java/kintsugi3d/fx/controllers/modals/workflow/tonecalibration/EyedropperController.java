@@ -44,10 +44,7 @@ import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.viewset.SampledLuminanceEncoding;
 import kintsugi3d.builder.core.viewset.View;
 import kintsugi3d.builder.core.viewset.ViewSet;
-import kintsugi3d.builder.io.IO;
 import kintsugi3d.builder.io.RecentProjects;
-import kintsugi3d.builder.rendering.ReadonlyImageBasedRenderable;
-import kintsugi3d.builder.rendering.Rendering;
 import kintsugi3d.fx.controllers.modals.LiveProjectSettingsManager;
 import kintsugi3d.fx.controllers.paged.NonDataPageControllerBase;
 import kintsugi3d.fx.controllers.sidebar.ImageDetailsController;
@@ -336,24 +333,6 @@ public class EyedropperController extends NonDataPageControllerBase
         {
             return false;
         }
-    }
-
-    private static void recalibrateLightIntensity()
-    {
-        Rendering.runLater(() ->
-        {
-            IO io = Global.io();
-            ReadonlyImageBasedRenderable<?> mainRenderable = io.getMainRenderable();
-            if (mainRenderable != null)
-            {
-                Vector3 lightIntensity = mainRenderable.getResources().determineGlobalLightIntensity();
-                io.getLoadedViewSet().setAllLightIntensities(lightIntensity);
-            }
-            else
-            {
-                LOG.error("No project loaded: light intensity calibration skipped.");
-            }
-        });
     }
 
     private void registerToneWidget(Button button, TextField textField, Rectangle rectangle)
@@ -684,7 +663,7 @@ public class EyedropperController extends NonDataPageControllerBase
     private void apply()
     {
         // light intensities depend on whether inverse-square attenuation is enabled
-        recalibrateLightIntensity();
+        Global.io().recalibrateLightIntensity();
 
         if (useCurveCheckbox.selectedProperty().get())
         {

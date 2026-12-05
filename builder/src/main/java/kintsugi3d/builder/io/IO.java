@@ -88,6 +88,8 @@ public interface IO
     void requestLoadExistingProject(File projectFile);
     File getViewSetFileForProject(File projectFile) throws IOException;
 
+    void recalibrateLightIntensity();
+
     /**
      * Saves the project, including textures and glTF model.  If the project file is not a .vset, the .vset will be created in a supporting files directory.
      * @param projectFile The file path for the project.
