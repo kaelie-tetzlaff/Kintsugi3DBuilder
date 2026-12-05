@@ -52,7 +52,7 @@ final class OpenGLTexture2D extends OpenGLTexture implements Texture2D<OpenGLCon
         private final BufferedImage colorImg;
         private final boolean flipVertical;
 
-        OpenGLTexture2DFromFileBuilder(OpenGLContext context, int textureTarget, @NotNull BufferedImage colorImg, BufferedImage maskImg, boolean flipVertical)
+        OpenGLTexture2DFromFileBuilder(OpenGLContext context, int textureTarget, @NotNull BufferedImage colorImg, @Nullable BufferedImage maskImg, boolean flipVertical)
         {
             super(context);
             this.textureTarget = textureTarget;
@@ -60,7 +60,7 @@ final class OpenGLTexture2D extends OpenGLTexture implements Texture2D<OpenGLCon
             this.flipVertical = flipVertical;
         }
 
-        OpenGLTexture2DFromFileBuilder(OpenGLContext context, int textureTarget, @NotNull InputStream imageStream, InputStream maskStream, boolean flipVertical) throws IOException
+        OpenGLTexture2DFromFileBuilder(OpenGLContext context, int textureTarget, @NotNull InputStream imageStream, @Nullable InputStream maskStream, boolean flipVertical) throws IOException
         {
             super(context);
             this.textureTarget = textureTarget;
@@ -134,7 +134,7 @@ final class OpenGLTexture2D extends OpenGLTexture implements Texture2D<OpenGLCon
             this.mappingFunction = mappingFunction;
         }
 
-        OpenGLTexture2DMappedFromFileBuilder(OpenGLContext context, int textureTarget, @NotNull InputStream imageStream, InputStream maskStream, boolean flipVertical,
+        OpenGLTexture2DMappedFromFileBuilder(OpenGLContext context, int textureTarget, @NotNull InputStream imageStream, @Nullable InputStream maskStream, boolean flipVertical,
                                              AbstractDataType<? super MappedType> mappedType, Function<Color, MappedType> mappingFunction) throws IOException
         {
             super(context);

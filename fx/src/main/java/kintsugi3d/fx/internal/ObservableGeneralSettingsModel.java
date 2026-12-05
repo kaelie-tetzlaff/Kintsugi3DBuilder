@@ -25,6 +25,7 @@ import javafx.beans.value.ObservableValue;
 import kintsugi3d.builder.state.settings.GeneralSettingsModelBase;
 import kintsugi3d.builder.state.settings.Setting;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Iterator;
@@ -40,7 +41,7 @@ public class ObservableGeneralSettingsModel extends GeneralSettingsModelBase imp
         private final Class<?> type;
         private final boolean serialize;
 
-        private TypedProperty(Object initialValue, Class<?> type, boolean serialize)
+        private TypedProperty(@Nullable Object initialValue, Class<?> type, boolean serialize)
         {
             base = new SimpleObjectProperty<>(initialValue);
             this.type = type;
@@ -130,7 +131,7 @@ public class ObservableGeneralSettingsModel extends GeneralSettingsModelBase imp
         }
 
         @Override
-        public void setValue(Object value)
+        public void setValue(@Nullable Object value)
         {
             base.setValue(value);
         }
@@ -179,7 +180,7 @@ public class ObservableGeneralSettingsModel extends GeneralSettingsModelBase imp
     }
 
     @Override
-    protected final void setUnchecked(String name, Object value)
+    protected final void setUnchecked(String name, @Nullable Object value)
     {
         settingsMap.get(name).setValue(value);
     }
@@ -255,7 +256,7 @@ public class ObservableGeneralSettingsModel extends GeneralSettingsModelBase imp
     }
 
     @Override
-    public final void createSetting(String name, @NotNull Class<?> type, Object initialValue, boolean serialize)
+    public final void createSetting(String name, @NotNull Class<?> type, @Nullable Object initialValue, boolean serialize)
     {
         if(settingsMap.containsKey(name))
         {

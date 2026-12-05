@@ -20,28 +20,28 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Supplier;
 
-public class NonDataSelectionPageBuilder<FinishType> extends SelectionPageBuilder<Object, FinishType>
+public class NonDataPageSelectionPageBuilder<FinishType> extends PageSelectionPageBuilder<Object, FinishType>
 {
-    NonDataSelectionPageBuilder(SelectionPage<Object> page, PageFrameController frameController, Supplier<FinishType> finisher)
+    NonDataPageSelectionPageBuilder(PageSelectionPage<Object> page, PageFrameController frameController, Supplier<FinishType> finisher)
     {
         super(page, frameController, finisher);
     }
 
     @Override
-    public final <ControllerType extends SelectionPageController<Object>>
-    @NotNull NonDataSelectionPageBuilder<FinishType> choiceSubSelect(
+    public final <ControllerType extends PageSelectionPageController<Object>>
+    @NotNull NonDataPageSelectionPageBuilder<FinishType> choiceSubSelect(
         String choiceLabel, String subprompt, @Nullable Supplier<ControllerType> controllerConstructorOverride)
     {
-        SimpleNonDataSelectionPage<ControllerType> nextPage = getFrameController().createPage(
-            SELECTION_PAGE_FXML, SimpleNonDataSelectionPage<ControllerType>::new, controllerConstructorOverride);
+        SimpleNonDataPageSelectionPage<ControllerType> nextPage = getFrameController().createPage(
+            SELECTION_PAGE_FXML, SimpleNonDataPageSelectionPage<ControllerType>::new, controllerConstructorOverride);
         nextPage.setPrompt(subprompt);
         getPage().addChoice(choiceLabel, nextPage);
-        return new NonDataSelectionPageBuilder<>(nextPage, getFrameController(), getFinisher());
+        return new NonDataPageSelectionPageBuilder<>(nextPage, getFrameController(), getFinisher());
     }
 
     @Override
-    public final @NotNull NonDataSelectionPageBuilder<FinishType> choiceSubSelect(String choiceLabel, String subprompt)
+    public final @NotNull NonDataPageSelectionPageBuilder<FinishType> choiceSubSelect(String choiceLabel, String subprompt)
     {
-        return this.<SelectionPageController<Object>>choiceSubSelect(choiceLabel, subprompt, null);
+        return this.<PageSelectionPageController<Object>>choiceSubSelect(choiceLabel, subprompt, null);
     }
 }

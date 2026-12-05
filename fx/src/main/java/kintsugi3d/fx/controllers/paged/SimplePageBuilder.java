@@ -82,39 +82,58 @@ public abstract class SimplePageBuilder<InType, OutType, FinishType> extends Pag
         return this.<ControllerType>thenNonData(fxmlPath, null);
     }
 
-    public final <PageType extends SelectionPage<OutType>, ControllerType extends PageController<OutType>>
-    @NotNull SelectionPageBuilder<? super OutType, FinishType> thenSelect(String prompt, @NotNull Function<FXMLLoader, PageType> pageConstructor, @Nullable Supplier<ControllerType> controllerConstructorOverride)
+    public final <PageType extends Page<? super OutType, NextOutType>, NextOutType, ControllerType extends SelectionPageController<?, ?>>
+    @NotNull SimplePageBuilder<OutType, NextOutType, FinishType> thenSelectionPage(
+        @NotNull Function<FXMLLoader, PageType> pageConstructor, Supplier<ControllerType> controllerConstructor)
+    {
+        return then(SELECTION_PAGE_FXML, pageConstructor, controllerConstructor);
+    }
+
+    public final <ControllerType extends NonSupplierSelectionPageController<? super OutType>>
+    SimplePageBuilder<OutType, OutType, FinishType> thenSelectionPage(Supplier<ControllerType> controllerConstructor)
+    {
+        return then(SELECTION_PAGE_FXML, controllerConstructor);
+    }
+
+    public final <ControllerType extends NonSupplierSelectionPageController<? super Object>>
+    @NotNull NonDataPageBuilder<FinishType> thenNonDataSelectionPage(Supplier<ControllerType> controllerConstructor)
+    {
+        return thenNonData(SELECTION_PAGE_FXML, controllerConstructor);
+    }
+
+    public final <PageType extends PageSelectionPage<OutType>, ControllerType extends PageController<OutType>>
+    @NotNull PageSelectionPageBuilder<? super OutType, FinishType> thenSelect(String prompt, @NotNull Function<FXMLLoader, PageType> pageConstructor, @Nullable Supplier<ControllerType> controllerConstructorOverride)
     {
         PageType nextPage = getFrameController().createPage(SELECTION_PAGE_FXML, pageConstructor, controllerConstructorOverride);
         nextPage.setPrompt(prompt);
         page.setNextPage(nextPage);
-        return new DataSelectionPageBuilder<>(nextPage, getFrameController(), getFinisher());
+        return new DataPageSelectionPageBuilder<>(nextPage, getFrameController(), getFinisher());
     }
 
-    public final <PageType extends SelectionPage<OutType>, ControllerType extends PageController<OutType>>
-    @NotNull SelectionPageBuilder<? super OutType, FinishType> thenSelect(String prompt, @NotNull Function<FXMLLoader, PageType> pageConstructor)
+    public final <PageType extends PageSelectionPage<OutType>, ControllerType extends PageController<OutType>>
+    @NotNull PageSelectionPageBuilder<? super OutType, FinishType> thenSelect(String prompt, @NotNull Function<FXMLLoader, PageType> pageConstructor)
     {
         return this.<PageType, ControllerType>thenSelect(prompt, pageConstructor, null);
     }
 
-    public abstract <ControllerType extends SelectionPageController<OutType>>
-    SelectionPageBuilder<? super OutType, FinishType> thenSelect(String prompt, Supplier<ControllerType> controllerConstructorOverride);
+    public abstract <ControllerType extends PageSelectionPageController<OutType>>
+    PageSelectionPageBuilder<? super OutType, FinishType> thenSelect(String prompt, Supplier<ControllerType> controllerConstructorOverride);
 
     @SuppressWarnings("unused") // Suppress warnings about ControllerType being unused -- we need it here to force type checking.
-    public abstract <ControllerType extends SelectionPageController<OutType>>
-    SelectionPageBuilder<? super OutType, FinishType> thenSelect(String prompt);
+    public abstract <ControllerType extends PageSelectionPageController<OutType>>
+    PageSelectionPageBuilder<? super OutType, FinishType> thenSelect(String prompt);
 
-    protected final <ControllerType extends SelectionPageController<Object>>
-    @NotNull NonDataSelectionPageBuilder<FinishType> thenSelectNonData(String prompt, @Nullable Supplier<ControllerType> controllerConstructorOverride)
+    protected final <ControllerType extends PageSelectionPageController<Object>>
+    @NotNull NonDataPageSelectionPageBuilder<FinishType> thenSelectNonData(String prompt, @Nullable Supplier<ControllerType> controllerConstructorOverride)
     {
-        SimpleNonDataSelectionPage<ControllerType> nextPage = getFrameController().createPage(
-            SELECTION_PAGE_FXML, SimpleNonDataSelectionPage<ControllerType>::new, controllerConstructorOverride);
+        SimpleNonDataPageSelectionPage<ControllerType> nextPage = getFrameController().createPage(
+            SELECTION_PAGE_FXML, SimpleNonDataPageSelectionPage<ControllerType>::new, controllerConstructorOverride);
         nextPage.setPrompt(prompt);
         page.setNextPage(nextPage);
-        return new NonDataSelectionPageBuilder<>(nextPage, getFrameController(), getFinisher());
+        return new NonDataPageSelectionPageBuilder<>(nextPage, getFrameController(), getFinisher());
     }
 
-    protected final @NotNull NonDataSelectionPageBuilder<FinishType> thenSelectNonData(String prompt)
+    protected final @NotNull NonDataPageSelectionPageBuilder<FinishType> thenSelectNonData(String prompt)
     {
         return thenSelectNonData(prompt, null);
     }

@@ -15,7 +15,11 @@
 
 package kintsugi3d.fx.controllers.paged;
 
+import javafx.beans.binding.Bindings;
+import javafx.beans.binding.ObjectBinding;
+import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -36,8 +40,9 @@ abstract class PageBase<InType, OutType, ControllerType extends PageController<?
     private final @Nullable Parent root;
 
     private final ObjectProperty<Page<? super OutType, ?>> nextPageProperty = new SimpleObjectProperty<>(null);
+    private final BooleanProperty nextPageEnabled = new SimpleBooleanProperty(true);
 
-    private Page<?, ? extends InType> prevPage;
+    private @Nullable Page<?, ? extends InType> prevPage;
 
     private final Map<String, Page<? super OutType,?>> fallbackPages = new LinkedHashMap<>(1);
 
@@ -68,21 +73,21 @@ abstract class PageBase<InType, OutType, ControllerType extends PageController<?
     }
 
     @Override
-    public final @NotNull ObjectProperty<Page<? super OutType, ?>> getNextPageObservable()
+    public final @NotNull ObjectBinding<Page<? super OutType, ?>> getNextPageObservable()
     {
-        return nextPageProperty;
+        return Bindings.when(nextPageEnabled).then(nextPageProperty).otherwise((Page<? super OutType, ?>)null);
     }
 
     @Override
     public final Page<? super OutType, ?> getNextPage()
     {
-        return nextPageProperty.get();
+        return getNextPageObservable().get();
     }
 
     @Override
     public final boolean hasNextPage()
     {
-        return nextPageProperty.isNotNull().get();
+        return getNextPageObservable().isNotNull().get();
     }
 
     @SuppressWarnings("DesignForExtension")
@@ -96,6 +101,18 @@ abstract class PageBase<InType, OutType, ControllerType extends PageController<?
             // set default link back (useful for fallback pages which weren't accessed via next button)
             page.setPrevPage(this);
         }
+    }
+
+    @Override
+    public final boolean isNextPageEnabled()
+    {
+        return nextPageEnabled.get();
+    }
+
+    @Override
+    public final void setNextPageEnabled(boolean enabled)
+    {
+        nextPageEnabled.set(enabled);
     }
 
     @Override
@@ -117,7 +134,7 @@ abstract class PageBase<InType, OutType, ControllerType extends PageController<?
     }
 
     @Override
-    public final Page<?, ? extends InType> getPrevPage()
+    public final @Nullable Page<?, ? extends InType> getPrevPage()
     {
         return prevPage;
     }
@@ -129,7 +146,7 @@ abstract class PageBase<InType, OutType, ControllerType extends PageController<?
     }
 
     @Override
-    public final void setPrevPage(Page<?, ? extends InType> page)
+    public final void setPrevPage(@Nullable Page<?, ? extends InType> page)
     {
         prevPage = page;
     }
@@ -140,7 +157,7 @@ abstract class PageBase<InType, OutType, ControllerType extends PageController<?
         nextPageProperty.get().setPrevPage(this);
     }
 
-    final void sendDataToController(InType data)
+    final void sendDataToController(@Nullable InType data)
     {
         getController().receiveData(data);
     }

@@ -920,7 +920,7 @@ public abstract class CacheModelBase implements CacheModel
      * @param postNewCacheSizes Handles actually posting the new cache size and individual project sizes,
      *                          guaranteed to be invoked from a synchronized context.
      */
-    protected final void synchronizedCacheSizeCalcComplete(Runnable postNewCacheSizes)
+    protected final void synchronizedCacheSizeCalcComplete(@NotNull Runnable postNewCacheSizes)
     {
         // Dummy initialization so that we can have finishCacheSizeCalc() in the same synchronized block.
         // Default value should never be needed unless finishCacheSizeCalc throws due to a programming logic error.
@@ -970,7 +970,7 @@ public abstract class CacheModelBase implements CacheModel
         }
     }
 
-    private static void fireCacheSizeCalcCompleteCallbacks(Iterable<Runnable> completeCallbacks)
+    private static void fireCacheSizeCalcCompleteCallbacks(@NotNull Iterable<Runnable> completeCallbacks)
     {
         for (Runnable callback : completeCallbacks)
         {

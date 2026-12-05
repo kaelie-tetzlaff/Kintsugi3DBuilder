@@ -46,7 +46,7 @@ public interface ShaderProgramFactory<ContextType extends Context<ContextType>> 
      */
     void setupShaderProgram(Program<ContextType> program);
 
-    default ProgramObject<ContextType> createProgram(File vertexShader, File fragmentShader,
+    default ProgramObject<ContextType> createProgram(@NotNull File vertexShader, @NotNull File fragmentShader,
                                                      @NotNull Map<String, Object> additionalDefines)
         throws IOException
     {
@@ -70,7 +70,7 @@ public interface ShaderProgramFactory<ContextType extends Context<ContextType>> 
         return program;
     }
 
-    default ProgramObject<ContextType> createProgram(File vertexShader, File fragmentShader)
+    default ProgramObject<ContextType> createProgram(@NotNull File vertexShader, @NotNull File fragmentShader)
         throws IOException
     {
         return createProgram(vertexShader, fragmentShader, Collections.emptyMap());

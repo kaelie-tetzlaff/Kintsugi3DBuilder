@@ -127,7 +127,7 @@ public abstract class TextureResourcesBase<ContextType extends Context<ContextTy
     }
 
     @Override
-    public final void replaceTextureWithDefaultFile(@NotNull TextureInfo key, File parentDirectory) throws IOException
+    public final void replaceTextureWithDefaultFile(@NotNull TextureInfo key, @NotNull File parentDirectory) throws IOException
     {
         getTextures().get(key).load(new File(parentDirectory, String.format("%s.png", key.name)), true);
 
@@ -138,7 +138,7 @@ public abstract class TextureResourcesBase<ContextType extends Context<ContextTy
     }
 
     @Override
-    public final void replaceTextureWithSpecificFile(@NotNull TextureInfo key, File newTextureFile) throws IOException
+    public final void replaceTextureWithSpecificFile(@NotNull TextureInfo key, @NotNull File newTextureFile) throws IOException
     {
         getTextures().get(key).load(newTextureFile, true);
 
@@ -154,7 +154,7 @@ public abstract class TextureResourcesBase<ContextType extends Context<ContextTy
     }
 
     @Override
-    public final void replaceWeightMapWithDefaultFile(@NotNull BasisMaterialInfo material, File parentDirectory) throws IOException
+    public final void replaceWeightMapWithDefaultFile(@NotNull BasisMaterialInfo material, @NotNull File parentDirectory) throws IOException
     {
         validateMutableBasisWeightResources().replaceWeightMapWithDefaultFile(material.getName(), parentDirectory);
 
@@ -166,7 +166,7 @@ public abstract class TextureResourcesBase<ContextType extends Context<ContextTy
     }
 
     @Override
-    public final void replaceWeightMapWithSpecificFile(@NotNull BasisMaterialInfo material, File newTextureFile) throws IOException
+    public final void replaceWeightMapWithSpecificFile(@NotNull BasisMaterialInfo material, @NotNull File newTextureFile) throws IOException
     {
         validateMutableBasisWeightResources().replaceWeightMapWithSpecificFile(material.getName(), newTextureFile);
 
@@ -183,7 +183,7 @@ public abstract class TextureResourcesBase<ContextType extends Context<ContextTy
     }
 
     @Override
-    public final void replaceAllTexturesWithDefaultFiles(File parentDirectory) throws IOException
+    public final void replaceAllTexturesWithDefaultFiles(@NotNull File parentDirectory) throws IOException
     {
         // normal textures
         for (var texture : getTextures().entrySet())

@@ -44,14 +44,10 @@ import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.viewset.SampledLuminanceEncoding;
 import kintsugi3d.builder.core.viewset.View;
 import kintsugi3d.builder.core.viewset.ViewSet;
-import kintsugi3d.builder.io.IO;
 import kintsugi3d.builder.io.RecentProjects;
-import kintsugi3d.builder.rendering.ReadonlyImageBasedRenderable;
-import kintsugi3d.builder.rendering.Rendering;
 import kintsugi3d.fx.controllers.modals.LiveProjectSettingsManager;
 import kintsugi3d.fx.controllers.paged.NonDataPageControllerBase;
 import kintsugi3d.fx.controllers.sidebar.ImageDetailsController;
-import kintsugi3d.fx.util.StaticUtilities;
 import kintsugi3d.fx.util.ZoomSafeImageView;
 import kintsugi3d.gl.vecmath.Vector3;
 import kintsugi3d.util.SRGB;
@@ -63,6 +59,7 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.util.*;
 import java.util.function.DoubleUnaryOperator;
+import java.util.stream.IntStream;
 
 public class EyedropperController extends NonDataPageControllerBase
 {
@@ -120,6 +117,9 @@ public class EyedropperController extends NonDataPageControllerBase
     // Use short to avoid sign issues
     private byte @Nullable [] prevEncodedLuminanceValues;
 
+    private File prevColorCheckerImageFile;
+    private Vector3[] prevLightIntensities;
+
     private double anchorX;
     private double anchorY;
 
@@ -174,14 +174,12 @@ public class EyedropperController extends NonDataPageControllerBase
         button5.disableProperty().bind(selectedFile.isNull());
         button6.disableProperty().bind(selectedFile.isNull());
 
-        autoApply();
-
         eyedropperImageRoot.disableProperty().bind(useCurveCheckbox.selectedProperty().not());
         curveValuesRoot.disableProperty().bind(useCurveCheckbox.selectedProperty().not());
         flatfieldCheckbox.disableProperty().bind(distanceCompensationCheckbox.selectedProperty().not());
 
-        useCurveCheckbox.selectedProperty().addListener(obs -> autoApply());
-        distanceCompensationCheckbox.selectedProperty().addListener(obs -> autoApply());
+        useCurveCheckbox.selectedProperty().addListener(obs -> apply());
+        distanceCompensationCheckbox.selectedProperty().addListener(obs -> apply());
 
         projectSettingsManager.bindBooleanSetting(flatfieldCheckbox, "flatfieldCorrected");
 
@@ -195,74 +193,76 @@ public class EyedropperController extends NonDataPageControllerBase
 
         setCanAdvance(true);
         setCanConfirm(true);
+
+        // Set previous values when the window first opens so that we can revert everything back if the user cancels.
+        // (The only thing that might not be reverted would be the primary view selection from an earlier page --
+        // that is expected to persist, but the light intensities derived from it should only persist if the flow is fully completed.)
+        // Because this is initialized when the window opens, that means that there is an implicit assumption that
+        // any changes to these values on prior pages should also be reverted by this page.
+        // This is a unique requirement for this feature because we want to keep these three properties in sync
+        // so that if one is reverted they all are reverted -- and for any to persist, the user flow must run to completion.
+        // At the time of writing, the only place that these values should be getting changed is either on this page directly,
+        // or from the immediately previous page as part of the action of navigating to this page.
+        // If at a later point in time the values get changed earlier in the flow, then earlier pages would also have
+        // to roll these back to maintain consistency.
+
+        // Color checker image file selection if not the primary view.
+        prevColorCheckerImageFile = getState().getProjectModel().getColorCheckerFile();
+
+        // View intensities derived from primary view.
+        ViewSet viewSet = Global.io().getLoadedViewSet();
+        prevLightIntensities = IntStream.range(0, viewSet.getLightCount()).mapToObj(viewSet::getLightIntensity).toArray(Vector3[]::new);
+
+        // Luminance encoding set on this page.
+        if (viewSet.hasCustomLuminanceEncoding())
+        {
+            prevEncodedLuminanceValues = viewSet.getEncodedLuminanceValues();
+
+            // Check if encoding is not "trivial"
+            // (The previous page will use a trivial encoding to force the tone curve checkbox to be enabled by default
+            // but that should not be retained when cancelling)
+            // If somehow a trivial encoding was previously stored, this could be considered a bit of "housekeeping"
+            // as that encoding has no effect and could have a small impact on memory usage / performance
+            double[] prevLinearLuminanceValues = viewSet.getLinearLuminanceValues();
+
+            assert prevEncodedLuminanceValues != null;
+            assert prevLinearLuminanceValues != null;
+
+            //noinspection FloatingPointEquality
+            if (prevEncodedLuminanceValues.length == 1 && prevLinearLuminanceValues[0] == 1.0 && (0x00FF & prevEncodedLuminanceValues[0]) == 255)
+            {
+                // If the user cancels, this indicates that we should clear the luminance encoding on the view set
+                prevEncodedLuminanceValues = null;
+            }
+        }
     }
 
     @Override
     public final void refresh()
     {
         projectSettingsManager.refresh(); // for flatfield setting
-        // First time opening the page -- get the old values and use them as the starting values.
-        if (prevEncodedLuminanceValues == null)
+
+        ViewSet viewSet = Global.io().getLoadedViewSet();
+
+        // Initialize from loaded view set (projectSettingsManager will handle flatfieldCorrected)
+        useCurveCheckbox.setSelected(viewSet.hasCustomLuminanceEncoding());
+
+        // Refresh the text fields and retrieve their new values.
+        // This should happen every time this page loads (so if another page changes the luminance encoding, we'll see it here).
+        refreshToneValueTextFields(viewSet.getLuminanceEncoding().getEncodeFunction());
+
+        // Refresh the visual squares in the UI.
+        for (Rectangle rect : finalSelectRectangles)
         {
-            //initialize txtFields with their respective values
-            if (hasValidIOModel())
-            {
-                IO io = Global.io();
-
-                // Initialize from loaded view set (projectSettingsManager will handle flatfieldCorrected)
-                ViewSet viewSet = io.getLoadedViewSet();
-                useCurveCheckbox.setSelected(viewSet.hasCustomLuminanceEncoding());
-
-                // Refresh the text fields and retrieve their new values.
-                refreshToneValueTextFields(viewSet.getLuminanceEncoding().getEncodeFunction());
-
-                if (viewSet.hasCustomLuminanceEncoding())
-                {
-                    prevEncodedLuminanceValues = viewSet.getEncodedLuminanceValues();
-
-                    // Check if encoding is not "trivial"
-                    // (The previous page will use a trivial encoding to force the tone curve checkbox to be enabled by default
-                    // but that should not be retained when cancelling)
-                    // If somehow a trivial encoding was previously stored, this could be considered a bit of "housekeeping"
-                    // as that encoding has no effect and could have a small impact on memory usage / performance
-                    double[] prevLinearLuminanceValues = viewSet.getLinearLuminanceValues();
-
-                    assert prevEncodedLuminanceValues != null;
-                    assert prevLinearLuminanceValues != null;
-
-                    //noinspection FloatingPointEquality
-                    if (prevEncodedLuminanceValues.length == 1 && prevLinearLuminanceValues[0] == 1.0 && (0x00FF & prevEncodedLuminanceValues[0]) == 255)
-                    {
-                        // If the user cancels, this indicates that we should clear the luminance encoding on the view set
-                        prevEncodedLuminanceValues = null;
-                    }
-                }
-
-                for (Rectangle rect : finalSelectRectangles)
-                {
-                    rect.setVisible(true);
-                    updateFinalSelectRect(rect);
-                }
-
-                autoApply();
-            }
-            else
-            {
-                //TODO: WHAT TO DO IF NO MODEL FOUND?
-                LOG.error("Could not bring in luminance encodings: no model found");
-            }
-        }
-        else
-        {
-            // Navigated to the page again after pressing Back and then Next
-            // Keep the values the same but try to auto-apply them as a preview.
-            autoApply();
+            rect.setVisible(true);
+            updateFinalSelectRect(rect);
         }
 
         // Set color checker image
         setImage(getColorCheckerFile());
 
-        autoApply();
+        // Make sure the internal view set and the rendered 3D viewport reflects the data in the UI.
+        apply();
     }
 
     private @Nullable File getColorCheckerFile()
@@ -290,22 +290,42 @@ public class EyedropperController extends NonDataPageControllerBase
     @Override
     public final boolean tryCancel()
     {
-        if (StaticUtilities.confirmCancel())
+        // If the user cancels, we want to revert everything to what it was when the window is opened.
+        // This involves:
+        // 1) reset all settings to what they were when navigating to this page
+        // 2) reset light intensity which might have been recalibrated due to primary view change and/or "infinite light sources" toggle.
+        // 3) reset the tone calibration curve itself
+        // 4) reset the color checker image (either the actual file reference or null to indicate use of primary view).
+        if (confirmCancel())
         {
-            projectSettingsManager.cancel(); // for flatfield setting
+            // For flatfield setting
+            // This is the only one that isn't recorded when the window opens
+            // (instead, it's recorded when we navigate to this page from the previous one)
+            // but that's OK since the flatfield setting won't have been changed by other pages
+            // (and in fact it's desirable in case at some later point in time an earlier page contains another setting
+            // that shouldn't be reverted by this page).
+            projectSettingsManager.cancel();
 
-            // in case "infinite light sources" was toggled
-            recalibrateLightIntensity();
+            ViewSet viewSet = Global.io().getLoadedViewSet();
+
+            // revert light intensity
+            for (int i = 0 ; i < prevLightIntensities.length; i++)
+            {
+                viewSet.setLightIntensity(i, prevLightIntensities[i]);
+            }
 
             // revert the tone calibration to what it was when the page was opened.
             if (prevEncodedLuminanceValues != null)
             {
-                Global.io().getLoadedViewSet().setLuminanceEncoding(LINEAR_LUMINANCE_VALUES, prevEncodedLuminanceValues);
+                viewSet.setLuminanceEncoding(LINEAR_LUMINANCE_VALUES, prevEncodedLuminanceValues);
             }
             else
             {
-                Global.io().getLoadedViewSet().clearLuminanceEncoding();
+                viewSet.clearLuminanceEncoding();
             }
+
+            // revert color checker image selection to what it was before.
+            getState().getProjectModel().setColorCheckerFile(prevColorCheckerImageFile);
 
             return true;
         }
@@ -313,24 +333,6 @@ public class EyedropperController extends NonDataPageControllerBase
         {
             return false;
         }
-    }
-
-    private static void recalibrateLightIntensity()
-    {
-        Rendering.runLater(() ->
-        {
-            IO io = Global.io();
-            ReadonlyImageBasedRenderable<?> mainRenderable = io.getMainRenderable();
-            if (mainRenderable != null)
-            {
-                Vector3 lightIntensity = mainRenderable.getResources().determineGlobalLightIntensity();
-                io.getLoadedViewSet().setAllLightIntensities(lightIntensity);
-            }
-            else
-            {
-                LOG.error("No project loaded: light intensity calibration skipped.");
-            }
-        });
     }
 
     private void registerToneWidget(Button button, TextField textField, Rectangle rectangle)
@@ -597,7 +599,7 @@ public class EyedropperController extends NonDataPageControllerBase
             updateFinalSelectRect(partnerRectangle);
 
             // auto-apply if possible
-            autoApply();
+            apply();
 
             sourceButton.getStyleClass().remove("button-selected");
             sourceButton.setText(DEFAULT_BUTTON_TEXT);
@@ -655,48 +657,31 @@ public class EyedropperController extends NonDataPageControllerBase
         TextField sourceTxtField = (TextField) event.getSource();
         updateFinalSelectRect(rectangleForTextField.get(sourceTxtField));
 
-        autoApply();
+        apply();
     }
 
-    private void autoApply()
-    {
-        // Only apply if all fields contain good data (integers) and model is loaded
-        if (hasValidIOModel())
-        {
-            apply();
-        }
-    }
-
-    @FXML
     private void apply()
     {
         // light intensities depend on whether inverse-square attenuation is enabled
-        recalibrateLightIntensity();
+        Global.io().recalibrateLightIntensity();
 
         if (useCurveCheckbox.selectedProperty().get())
         {
-            if (hasValidIOModel()) // check to see if all text fields contain valid input, and model is loaded
+            try
             {
-                try
-                {
-                    Global.io().getLoadedViewSet().setLuminanceEncoding(
-                        LINEAR_LUMINANCE_VALUES,
-                        new byte[]
-                        {
-                            (byte) Integer.parseInt(txtField1.getText()),
-                            (byte) Integer.parseInt(txtField2.getText()),
-                            (byte) Integer.parseInt(txtField3.getText()),
-                            (byte) Integer.parseInt(txtField4.getText()),
-                            (byte) Integer.parseInt(txtField5.getText()),
-                            (byte) Integer.parseInt(txtField6.getText())
-                        });
-                }
-                catch (NumberFormatException e)
-                {
-                    applyFailed();
-                }
+                Global.io().getLoadedViewSet().setLuminanceEncoding(
+                    LINEAR_LUMINANCE_VALUES,
+                    new byte[]
+                    {
+                        (byte) Integer.parseInt(txtField1.getText()),
+                        (byte) Integer.parseInt(txtField2.getText()),
+                        (byte) Integer.parseInt(txtField3.getText()),
+                        (byte) Integer.parseInt(txtField4.getText()),
+                        (byte) Integer.parseInt(txtField5.getText()),
+                        (byte) Integer.parseInt(txtField6.getText())
+                    });
             }
-            else
+            catch (NumberFormatException e)
             {
                 applyFailed();
             }

@@ -29,10 +29,12 @@ import kintsugi3d.builder.core.texture.ImageReplacer;
 import kintsugi3d.builder.rendering.Rendering;
 import kintsugi3d.fx.controllers.paged.DataReceiverPageControllerBase;
 import kintsugi3d.fx.core.ExceptionHandling;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Objects;
 
 public class ReplaceImageController extends DataReceiverPageControllerBase<ImageReplacer>
 {
@@ -46,7 +48,7 @@ public class ReplaceImageController extends DataReceiverPageControllerBase<Image
     private final FileChooser replacementFileChooser = new FileChooser();
     private Image currentImage;
 
-    private ImageReplacer data;
+    private @Nullable ImageReplacer data;
 
     @Override
     public final Region getRootNode() { return root; }
@@ -78,7 +80,7 @@ public class ReplaceImageController extends DataReceiverPageControllerBase<Image
             {
                 // Try to load the texture
                 // If successful, this should trigger saving the project and also notify observers that the texture has changed.
-                data.replace();
+                validateData().replace();
             }
             catch (IOException | RuntimeException e)
             {
@@ -118,8 +120,9 @@ public class ReplaceImageController extends DataReceiverPageControllerBase<Image
     }
 
     @Override
-    public final void receiveData(ImageReplacer newData)
+    public final void receiveData(@Nullable ImageReplacer newData)
     {
+        Objects.requireNonNull(newData, "Image replacement data may not be null.");
         data = newData;
 
         currentImage = new Image(data.getCurrentImage().toURI().toString(), 72, 72, false, false);
@@ -128,10 +131,16 @@ public class ReplaceImageController extends DataReceiverPageControllerBase<Image
         updateNewTexture();
     }
 
+    private @NotNull ImageReplacer validateData()
+    {
+        return Objects.requireNonNull(data, "Image replacement data has not been provided.");
+    }
+
     @FXML
     public final void openFileBrowser()
     {
-        data.setNewImage(replacementFileChooser.showOpenDialog(root.getScene().getWindow()));
+        validateData()
+            .setNewImage(replacementFileChooser.showOpenDialog(root.getScene().getWindow()));
         updateNewTexture();
     }
 }

@@ -60,7 +60,7 @@ public abstract class ViewSelectController extends DataReceiverPageControllerBas
     @FXML private Label hintTextLabel;
     @FXML private Pane hostPane;
 
-    private ViewSelectable newData;
+    private @Nullable ViewSelectable newData;
     private @Nullable ViewSelectable data;
 
     protected abstract String getHintText();
@@ -353,7 +353,7 @@ public abstract class ViewSelectController extends DataReceiverPageControllerBas
     }
 
     @Override
-    public final void receiveData(ViewSelectable dataReceived)
+    public final void receiveData(@Nullable ViewSelectable dataReceived)
     {
         newData = dataReceived;
     }

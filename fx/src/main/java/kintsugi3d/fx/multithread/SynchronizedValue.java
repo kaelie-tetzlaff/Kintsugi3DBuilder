@@ -51,7 +51,7 @@ public final class SynchronizedValue<T> implements WritableValue<T>
     }
 
     @Override
-    public void setValue(T value)
+    public void setValue(@Nullable T value)
     {
         synchronized (lock)
         {

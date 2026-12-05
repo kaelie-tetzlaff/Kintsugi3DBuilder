@@ -42,16 +42,16 @@ public class DataPageBuilder<InType, OutType, FinishType> extends SimplePageBuil
     }
 
     @Override
-    public final <ControllerType extends SelectionPageController<OutType>>
-    @NotNull SelectionPageBuilder<? super OutType, FinishType> thenSelect(String prompt, Supplier<ControllerType> controllerConstructorOverride)
+    public final <ControllerType extends PageSelectionPageController<OutType>>
+    @NotNull PageSelectionPageBuilder<? super OutType, FinishType> thenSelect(String prompt, Supplier<ControllerType> controllerConstructorOverride)
     {
-        return thenSelect(prompt, SimpleSelectionPage<OutType, ControllerType>::new, controllerConstructorOverride);
+        return thenSelect(prompt, SimplePageSelectionPage<OutType, ControllerType>::new, controllerConstructorOverride);
     }
 
     @Override
-    public final <ControllerType extends SelectionPageController<OutType>>
-    @NotNull SelectionPageBuilder<? super OutType, FinishType> thenSelect(String prompt)
+    public final <ControllerType extends PageSelectionPageController<OutType>>
+    @NotNull PageSelectionPageBuilder<? super OutType, FinishType> thenSelect(String prompt)
     {
-        return thenSelect(prompt, SimpleSelectionPage<OutType, ControllerType>::new, null);
+        return thenSelect(prompt, SimplePageSelectionPage<OutType, ControllerType>::new, null);
     }
 }

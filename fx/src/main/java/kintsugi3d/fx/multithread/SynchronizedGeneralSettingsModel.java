@@ -20,6 +20,7 @@ import kintsugi3d.builder.state.settings.GeneralSettingsModel;
 import kintsugi3d.builder.state.settings.GeneralSettingsModelBase;
 import kintsugi3d.builder.state.settings.Setting;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Iterator;
@@ -57,7 +58,7 @@ public class SynchronizedGeneralSettingsModel extends GeneralSettingsModelBase
     }
 
     @Override
-    protected final void setUnchecked(String name, Object value)
+    protected final void setUnchecked(String name, @Nullable Object value)
     {
         if (settings.containsKey(name))
         {
