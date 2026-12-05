@@ -40,7 +40,7 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
 {
     private static final Logger LOG = LoggerFactory.getLogger(SelectToneCalibrationImageController.class);
 
-    private final Selection primaryView = new Selection()
+    private final Selection primaryViewSelection = new Selection()
     {
         @Override
         public @Nullable String getDetails()
@@ -65,12 +65,14 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
                 try
                 {
                     // Just validate that the full res image file exists.
-                    view.findFullResImageFile();
+                    File imageFile = view.findFullResImageFile();
 
-                    // Don't remember the image if it was just the calibrated primary view.
-                    // (We don't want users to be given the default option to use the old view for the eyedropper step
-                    // if they switch to a new calibrated view.)
-                    return tryAdvanceForFile(null);
+                    // Remember the image even if it was just the calibrated primary view.
+                    // We need to be able to tell if the primary view changes.
+                    // (If it does, users will be given the option to use the old primary view as ("previous view")
+                    // We will handle elsewhere the requirement that the primary view be recognized as the previous view
+                    // and select that option rather than previous view when applicable.
+                    return tryAdvanceForFile(imageFile);
                 }
                 catch (FileNotFoundException e)
                 {
@@ -91,7 +93,7 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
      */
     private FileChooserSelection selectImageFile;
 
-    private final Selection previousImage = new Selection()
+    private final Selection previousImageSelection = new Selection()
     {
         // Remember what the previous file was before initiating the current flow.
         // We don't want this to change to a new selection if the user goes back to this page after advancing.
@@ -142,11 +144,11 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
     {
         if (hasPreviousColorCheckerImage())
         {
-            return previousImage;
+            return previousImageSelection;
         }
         else
         {
-            return primaryView;
+            return primaryViewSelection;
         }
     }
 
@@ -166,12 +168,12 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
         }
 
         choices = new ArrayList<>(3);
-        choices.add(new SimpleEntry<>("Use calibrated reference view", primaryView));
+        choices.add(new SimpleEntry<>("Use calibrated reference view", primaryViewSelection));
         choices.add(new SimpleEntry<>("Select image from file...", selectImageFile));
 
         if (hasPreviousColorCheckerImage())
         {
-            choices.add(new SimpleEntry<>("Use previously chosen image", previousImage));
+            choices.add(new SimpleEntry<>("Use previously chosen image", previousImageSelection));
         }
         else
         {
@@ -194,7 +196,16 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
     private boolean hasPreviousColorCheckerImage()
     {
         ObservableProjectModel project = getState().getProjectModel();
-        return project.getColorCheckerFile() != null && project.getColorCheckerFile().exists();
+        File colorCheckerFile = project.getColorCheckerFile();
+        if (colorCheckerFile != null && colorCheckerFile.exists())
+        {
+            View view = Global.io().getLoadedViewSet().getPrimaryView();
+            return view == null || !Objects.equals(colorCheckerFile, view.tryFindFullResImageFile());
+        }
+        else
+        {
+            return false;
+        }
     }
 
     private boolean tryAdvanceForFile(@Nullable File imageFile)
