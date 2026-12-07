@@ -28,7 +28,7 @@ import java.util.Map;
 
 public class SynchronizedGeneralSettingsModel extends GeneralSettingsModelBase
 {
-    private final Map<String, SynchronizedValue<Object>> settings = new HashMap<>(32);
+    private final Map<String, NullableSynchronizedValue<@Nullable Object>> settings = new HashMap<>(32);
     private final GeneralSettingsModel baseModel;
 
     public SynchronizedGeneralSettingsModel(GeneralSettingsModel baseModel)
@@ -36,10 +36,10 @@ public class SynchronizedGeneralSettingsModel extends GeneralSettingsModelBase
         this.baseModel = baseModel;
     }
 
-    private @NotNull WritableValue<Object> initSetting(String name)
+    private @NotNull WritableValue<@Nullable Object> initSetting(String name)
     {
-        SynchronizedValue<Object> synchronizedValue =
-            SynchronizedValue.createFromFunctions(() -> baseModel.getObject(name),  value -> baseModel.set(name, value));
+        NullableSynchronizedValue<@Nullable Object> synchronizedValue =
+            NullableSynchronizedValue.createFromFunctions(() -> baseModel.getObject(name), value -> baseModel.set(name, value));
         settings.put(name, synchronizedValue);
         return synchronizedValue;
     }

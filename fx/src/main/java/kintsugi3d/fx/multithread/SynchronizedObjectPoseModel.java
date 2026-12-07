@@ -23,21 +23,21 @@ import org.jetbrains.annotations.NotNull;
 public class SynchronizedObjectPoseModel extends ObjectPoseModelBase
 {
     private final @NotNull ManipulableObjectPoseModel baseModel;
-    private final @NotNull SynchronizedValue<Vector3> center;
-    private final @NotNull SynchronizedValue<Float> rotationX;
-    private final @NotNull SynchronizedValue<Float> rotationY;
-    private final @NotNull SynchronizedValue<Float> rotationZ;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Vector3> center;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Float> rotationX;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Float> rotationY;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Float> rotationZ;
 
-    private final @NotNull SynchronizedValue<Float> scale;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Float> scale;
 
     public SynchronizedObjectPoseModel(@NotNull ManipulableObjectPoseModel baseModel)
     {
         this.baseModel = baseModel;
-        center = SynchronizedValue.createFromFunctions(baseModel::getCenter, baseModel::setCenter);
-        rotationX = SynchronizedValue.createFromFunctions(baseModel::getRotationX, baseModel::setRotationX);
-        rotationY = SynchronizedValue.createFromFunctions(baseModel::getRotationY, baseModel::setRotationY);
-        rotationZ = SynchronizedValue.createFromFunctions(baseModel::getRotationZ, baseModel::setRotationZ);
-        scale = SynchronizedValue.createFromFunctions(baseModel::getScale, baseModel::setScale);
+        center = NotNullSynchronizedValue.createFromFunctions(baseModel::getCenter, baseModel::setCenter);
+        rotationX = NotNullSynchronizedValue.createFromFunctions(baseModel::getRotationX, baseModel::setRotationX);
+        rotationY = NotNullSynchronizedValue.createFromFunctions(baseModel::getRotationY, baseModel::setRotationY);
+        rotationZ = NotNullSynchronizedValue.createFromFunctions(baseModel::getRotationZ, baseModel::setRotationZ);
+        scale = NotNullSynchronizedValue.createFromFunctions(baseModel::getScale, baseModel::setScale);
     }
 
     @Override
@@ -47,7 +47,7 @@ public class SynchronizedObjectPoseModel extends ObjectPoseModelBase
     }
 
     @Override
-    public final Vector3 getCenter()
+    public final @NotNull Vector3 getCenter()
     {
         return center.getValue();
     }
@@ -74,7 +74,7 @@ public class SynchronizedObjectPoseModel extends ObjectPoseModelBase
     public final float getScale(){return scale.getValue();}
 
     @Override
-    public final void setCenter(Vector3 center)
+    public final void setCenter(@NotNull Vector3 center)
     {
         this.center.setValue(center);
     }

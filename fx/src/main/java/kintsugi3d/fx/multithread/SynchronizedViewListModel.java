@@ -24,16 +24,16 @@ import java.util.List;
 
 public class SynchronizedViewListModel implements SelectableViewListModel
 {
-    private final @NotNull SynchronizedValue<View> selectedCameraView;
-    private final @NotNull SynchronizedValue<List<View>> cameraViewList;
-    private final @NotNull SynchronizedValue<Boolean> cameraViewSnapEnabled;
+    private final @NotNull NullableSynchronizedValue<@Nullable View> selectedCameraView;
+    private final @NotNull NotNullSynchronizedValue<@NotNull List<View>> cameraViewList;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Boolean> cameraViewSnapEnabled;
     private final @NotNull SelectableViewListModel baseModel;
 
     public SynchronizedViewListModel(@NotNull SelectableViewListModel baseModel)
     {
-        selectedCameraView = SynchronizedValue.createFromFunctions(baseModel::getSelectedView, baseModel::setSelectedView);
-        cameraViewList = SynchronizedValue.createFromFunctions(baseModel::getViewList, baseModel::setViewList);
-        cameraViewSnapEnabled = SynchronizedValue.createFromFunctions(baseModel::isViewSnapEnabled, baseModel::setViewSnapEnabled);
+        selectedCameraView = NullableSynchronizedValue.createFromFunctions(baseModel::getSelectedView, baseModel::setSelectedView);
+        cameraViewList = NotNullSynchronizedValue.createFromFunctions(baseModel::getViewList, baseModel::setViewList);
+        cameraViewSnapEnabled = NotNullSynchronizedValue.createFromFunctions(baseModel::isViewSnapEnabled, baseModel::setViewSnapEnabled);
         this.baseModel = baseModel;
     }
 
@@ -55,13 +55,13 @@ public class SynchronizedViewListModel implements SelectableViewListModel
     }
 
     @Override
-    public final List<View> getViewList()
+    public final @NotNull List<View> getViewList()
     {
         return cameraViewList.getValue();
     }
 
     @Override
-    public final void setViewList(List<View> cameraViewList)
+    public final void setViewList(@NotNull List<View> cameraViewList)
     {
         // Need to run on JavaFX thread as this will completely change the backend model for the list view.
         this.cameraViewList.setValue(cameraViewList);

@@ -23,18 +23,18 @@ import org.jetbrains.annotations.NotNull;
 public class SynchronizedDiscreteLightModel extends DiscreteLightModelBase
 {
     private final @NotNull DiscreteLightModel baseModel;
-    private final @NotNull SynchronizedValue<Vector3> color;
-    private final @NotNull SynchronizedValue<Float> spotSize;
-    private final @NotNull SynchronizedValue<Float> spotTaper;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Vector3> color;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Float> spotSize;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Float> spotTaper;
 
     public SynchronizedDiscreteLightModel(@NotNull DiscreteLightModel baseModel)
     {
         super(new SynchronizedViewpointModel(baseModel));
         this.baseModel = baseModel;
 
-        color = SynchronizedValue.createFromFunctions(baseModel::getColor, baseModel::setColor);
-        spotSize = SynchronizedValue.createFromFunctions(baseModel::getSpotSize, baseModel::setSpotSize);
-        spotTaper = SynchronizedValue.createFromFunctions(baseModel::getSpotTaper, baseModel::setSpotTaper);
+        color = NotNullSynchronizedValue.createFromFunctions(baseModel::getColor, baseModel::setColor);
+        spotSize = NotNullSynchronizedValue.createFromFunctions(baseModel::getSpotSize, baseModel::setSpotSize);
+        spotTaper = NotNullSynchronizedValue.createFromFunctions(baseModel::getSpotTaper, baseModel::setSpotTaper);
     }
 
     @Override
@@ -44,7 +44,7 @@ public class SynchronizedDiscreteLightModel extends DiscreteLightModelBase
     }
 
     @Override
-    public final Vector3 getColor()
+    public final @NotNull Vector3 getColor()
     {
         return color.getValue();
     }
@@ -62,7 +62,7 @@ public class SynchronizedDiscreteLightModel extends DiscreteLightModelBase
     }
 
     @Override
-    public final void setColor(Vector3 color)
+    public final void setColor(@NotNull Vector3 color)
     {
         this.color.setValue(color);
     }

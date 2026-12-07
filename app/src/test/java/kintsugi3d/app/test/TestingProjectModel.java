@@ -21,6 +21,7 @@ import kintsugi3d.builder.state.project.*;
 import kintsugi3d.fx.controllers.scene.environment.ObservableEnvironmentSettings;
 import kintsugi3d.gl.interactive.DefaultProgressMonitor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -56,7 +57,7 @@ public class TestingProjectModel extends ProjectModelBase<SerializableCameraSett
 
     private static final Logger LOG = LoggerFactory.getLogger(TestingProjectModel.class);
 
-    private File colorCheckerFile;
+    private @Nullable File colorCheckerFile;
     private final List<ErrorMessage> errors = Collections.synchronizedList(new ArrayList<>(1));
     private final List<ErrorMessage> warnings = Collections.synchronizedList(new ArrayList<>(1));
     private final List<SerializableCameraSettings> cameraList = new ArrayList<>(0);
@@ -136,13 +137,13 @@ public class TestingProjectModel extends ProjectModelBase<SerializableCameraSett
     }
 
     @Override
-    public final File getColorCheckerFile()
+    public final @Nullable File getColorCheckerFile()
     {
         return colorCheckerFile;
     }
 
     @Override
-    public final void setColorCheckerFile(File colorCheckerFile)
+    public final void setColorCheckerFile(@Nullable File colorCheckerFile)
     {
         this.colorCheckerFile = colorCheckerFile;
     }

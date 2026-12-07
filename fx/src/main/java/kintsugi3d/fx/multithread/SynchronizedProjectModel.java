@@ -19,6 +19,7 @@ import javafx.application.Platform;
 import kintsugi3d.builder.core.texture.ImageReplacer;
 import kintsugi3d.builder.state.project.ProjectModel;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.w3c.dom.Document;
 import org.xml.sax.SAXException;
 
@@ -34,12 +35,12 @@ public class SynchronizedProjectModel implements ProjectModel
 {
     public static final String NULL_PROJECT_NAME = "No Project";
     private final @NotNull ProjectModel baseModel;
-    private final @NotNull SynchronizedValue<File> colorCheckerFile;
+    private final @NotNull NullableSynchronizedValue<@Nullable File> colorCheckerFile;
 
     public SynchronizedProjectModel(@NotNull ProjectModel baseModel)
     {
         this.baseModel = baseModel;
-        colorCheckerFile = SynchronizedValue.createFromFunctions(baseModel::getColorCheckerFile, baseModel::setColorCheckerFile);
+        colorCheckerFile = NullableSynchronizedValue.createFromFunctions(baseModel::getColorCheckerFile, baseModel::setColorCheckerFile);
     }
 
     @Override
@@ -55,7 +56,7 @@ public class SynchronizedProjectModel implements ProjectModel
     }
 
     @Override
-    public final File getColorCheckerFile()
+    public final @Nullable File getColorCheckerFile()
     {
         return colorCheckerFile.getValue();
     }
