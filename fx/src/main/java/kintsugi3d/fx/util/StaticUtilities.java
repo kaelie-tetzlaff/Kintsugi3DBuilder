@@ -223,7 +223,8 @@ public final class StaticUtilities
         else
         {
             confirm = new Alert(AlertType.CONFIRMATION, contentText,
-                Stream.concat(Stream.of(cancelButtonType),Arrays.stream(otherButtons)).toArray(ButtonType[]::new));
+                Stream.concat(Stream.of(Objects.requireNonNull(cancelButtonType, "Cancel button cannot be null when using custom buttons")),
+                    Arrays.stream(otherButtons)).toArray(ButtonType[]::new));
         }
 
         // Try to left-align the cancel button.
