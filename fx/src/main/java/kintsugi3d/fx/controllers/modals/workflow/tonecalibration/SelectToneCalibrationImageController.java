@@ -247,22 +247,22 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
 
     private boolean tryAdvanceForFile(@Nullable File imageFile)
     {
-        View view = Global.io().getLoadedViewSet().getPrimaryView();
+        View primaryView = Global.io().getLoadedViewSet().getPrimaryView();
 
         ObservableProjectModel projectModel = getState().getProjectModel();
         File oldImageFile = projectModel.getColorCheckerFile();
-        File oldEffectiveImageFile;
 
         // For tone calibration to remain valid, we need to be referencing the same image file.
-        // ALSO, if the image file is null (meaning use primary view for eyedropper task),
-        // then we also need to make sure that the primary view hasn't changed.
-        // The eyedropper page always resets tone calibration to original values when going back to this page,
-        // so we just need to make sure that the view similarly matches the original primary view from when the window was first opened.
-        // (The eyedropper page also should reset the color checker file when navigating back to this page,
-        // so behavior is consistent for either case).
-        if (Objects.equals(imageFile, projectModel.getColorCheckerFile()) && (imageFile != null || Objects.equals(view, previousPrimaryView)))
+        // We also need to cover the case for older projects where eyedropper image was not recorded if it was the primary view.
+        // We shouldn't ever need to clear the luminance encoding when the old image is null --
+        // typically there won't even be a luminance encoding in that case for new projects ("Skip"), and this also covers the "old projects" case.
+        if (oldImageFile == null || Objects.equals(imageFile, oldImageFile))
         {
-            // No change
+            // Luminance encoding did not need to be cleared.
+
+            // Might be non-null if the old image file was null
+            setColorCheckerImage(imageFile);
+
             return true;
         }
         else //noinspection VariableNotUsedInsideIf
@@ -272,23 +272,7 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
         {
             // Luminance encoding was cleared.
 
-            if (imageFile != null)
-            {
-                LOG.debug("Setting new color calibration image: {}", imageFile);
-            }
-            else
-            {
-                LOG.debug("No explicit color calibration image set.");
-            }
-
-            projectModel.setColorCheckerFile(imageFile);
-
-            //noinspection VariableNotUsedInsideIf
-            if (imageFile != null) // Make sure the user didn't select "Skip"
-            {
-                // Now create a default luminance encoding.
-                ensureLuminanceEncodingExists();
-            }
+            setColorCheckerImage(imageFile);
 
             return true;
         }
@@ -296,6 +280,27 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
         {
             // User canceled after warning.
             return false;
+        }
+    }
+
+    private void setColorCheckerImage(@Nullable File imageFile)
+    {
+        if (imageFile != null)
+        {
+            LOG.debug("Setting new color calibration image: {}", imageFile);
+        }
+        else
+        {
+            LOG.debug("No explicit color calibration image set.");
+        }
+
+        getState().getProjectModel().setColorCheckerFile(imageFile);
+
+        //noinspection VariableNotUsedInsideIf
+        if (imageFile != null) // Make sure the user didn't select "Skip"
+        {
+            // Now create a default luminance encoding.
+            ensureLuminanceEncodingExists();
         }
     }
 
