@@ -263,8 +263,7 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
         // so behavior is consistent for either case).
         if (Objects.equals(imageFile, projectModel.getColorCheckerFile()) && (imageFile != null || Objects.equals(view, previousPrimaryView)))
         {
-            // No change; just make sure there's a valid luminance encoding.
-            ensureLuminanceEncodingExists();
+            // No change
             return true;
         }
         else if (confirmAndClearLuminanceEncoding()) // Change to the image file; need to confirm luminance encoding reset.
