@@ -33,6 +33,8 @@ import kintsugi3d.fx.core.JavaFXState;
 import kintsugi3d.fx.util.StaticUtilities;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -45,6 +47,8 @@ import java.util.stream.Collectors;
  */
 abstract class PageControllerBase<T, PageType extends Page<?, ?>> implements PageController<T>
 {
+    private static final Logger LOG = LoggerFactory.getLogger(PageControllerBase.class);
+
     private PageFrameController pageFrameController;
     private PageType page;
     private final BooleanProperty canAdvanceProperty = new SimpleBooleanProperty(false);
@@ -255,11 +259,13 @@ abstract class PageControllerBase<T, PageType extends Page<?, ?>> implements Pag
     protected final void error(String title, String message)
     {
         alert(title, message, false);
+        LOG.error(message);
     }
 
     protected final void warning(String title, String message)
     {
         alert(title, message, true);
+        LOG.warn(message);
     }
 
     protected static boolean confirmCancel()

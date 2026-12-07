@@ -29,7 +29,7 @@ public class OrientationViewSelectController extends ViewSelectController
     private static final Logger LOG = LoggerFactory.getLogger(OrientationViewSelectController.class);
 
     @Override
-    public final void initCustom()
+    public final void onInit()
     {
         setCanConfirm(true);
     }

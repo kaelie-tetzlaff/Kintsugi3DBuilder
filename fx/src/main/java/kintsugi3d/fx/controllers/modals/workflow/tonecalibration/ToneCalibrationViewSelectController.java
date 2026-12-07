@@ -15,6 +15,8 @@
 
 package kintsugi3d.fx.controllers.modals.workflow.tonecalibration;
 
+import javafx.beans.binding.Bindings;
+import javafx.beans.binding.BooleanExpression;
 import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.viewset.View;
 import kintsugi3d.builder.core.viewset.ViewSet;
@@ -26,6 +28,19 @@ import org.slf4j.LoggerFactory;
 public class ToneCalibrationViewSelectController extends ViewSelectController
 {
     private static final Logger LOG = LoggerFactory.getLogger(ToneCalibrationViewSelectController.class);
+
+    @SuppressWarnings("FieldCanBeLocal")
+    private BooleanExpression selectedViewValidity;
+
+    @Override
+    public final void onInit()
+    {
+        selectedViewValidity = Bindings.createBooleanBinding(
+            () -> Global.io().getLoadedViewSet().findViewByName(getSelectedViewName()) != null,
+            selectedViewNameProperty());
+
+        getCanAdvanceObservable().bind(selectedViewNameProperty().isNotNull().and(selectedViewValidity));
+    }
 
     @Override
     public final boolean tryConfirm()
@@ -56,7 +71,7 @@ public class ToneCalibrationViewSelectController extends ViewSelectController
         }
         else
         {
-            LOG.warn("No primary view selected.");
+            warning("Cannot advance", "No primary view selected.");
             return false;
         }
     }

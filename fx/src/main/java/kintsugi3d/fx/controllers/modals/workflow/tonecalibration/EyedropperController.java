@@ -250,16 +250,15 @@ public class EyedropperController extends NonDataPageControllerBase
     @Override
     public final void refresh()
     {
-        projectSettingsManager.refresh(); // for flatfield setting
-
         ViewSet viewSet = Global.io().getLoadedViewSet();
-
-        // Initialize from loaded view set (projectSettingsManager will handle flatfieldCorrected)
-        useCurveCheckbox.setSelected(viewSet.hasCustomLuminanceEncoding());
 
         // Refresh the text fields and retrieve their new values.
         // This should happen every time this page loads (so if another page changes the luminance encoding, we'll see it here).
+        // Do this first since other updates can break if the text fields aren't valid.
         refreshToneValueTextFields(viewSet.getLuminanceEncoding().getEncodeFunction());
+
+        // Initialize from loaded view set (projectSettingsManager will handle flatfieldCorrected)
+        useCurveCheckbox.setSelected(viewSet.hasCustomLuminanceEncoding());
 
         // Refresh the visual squares in the UI.
         for (Rectangle rect : finalSelectRectangles)
@@ -267,6 +266,8 @@ public class EyedropperController extends NonDataPageControllerBase
             rect.setVisible(true);
             updateFinalSelectRect(rect);
         }
+
+        projectSettingsManager.refresh(); // for flatfield setting
 
         // Set color checker image
         setImage(getColorCheckerFile());
@@ -743,12 +744,13 @@ public class EyedropperController extends NonDataPageControllerBase
                             (byte) Integer.parseInt(txtField5.getText()),
                             (byte) Integer.parseInt(txtField6.getText())
                         });
-
-                lightIntensitiesPending.set(false);
             }
             catch (NumberFormatException e)
             {
-                applyFailed();
+                //TODO: PROBABLY CHANGE THIS VERIFICATION METHOD
+                String failMessage = "Please fill all fields and load a model before performing tone calibration.";
+                LOG.error(failMessage);
+                error("Apply failed", failMessage);
             }
         }
         else
@@ -813,6 +815,7 @@ public class EyedropperController extends NonDataPageControllerBase
                 finally
                 {
                     finishedCallback.run();
+                    lightIntensitiesPending.set(false);
                 }
             }
             else
@@ -821,15 +824,6 @@ public class EyedropperController extends NonDataPageControllerBase
                 Rendering.runLater(() -> revertLightIntensity(finishedCallback));
             }
         }
-    }
-
-    private void applyFailed()
-    {
-        //            Toolkit.getDefaultToolkit().beep();
-        //TODO: PROBABLY CHANGE THIS VERIFICATION METHOD
-        String failMessage = "Please fill all fields and load a model before performing tone calibration.";
-        LOG.error(failMessage);
-        error("Apply failed", failMessage);
     }
 
     @FXML
