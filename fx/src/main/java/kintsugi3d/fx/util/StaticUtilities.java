@@ -204,9 +204,11 @@ public final class StaticUtilities
     /**
      * Creates a confirm dialog according to Kintsugi style standards (i.e. Cancel button left-aligned)
      * @param contentText
+     * @param cancelButtonType May be null if and only if there are no otherButtons.
      * @return
      */
-    public static @NotNull Dialog<ButtonType> createConfirmDialog(String contentText, @Nullable ButtonType cancelButtonType, ButtonType @Nullable ... otherButtons)
+    public static @NotNull Dialog<ButtonType> createConfirmDialog(
+        String contentText, @Nullable ButtonType cancelButtonType, ButtonType @Nullable ... otherButtons)
     {
         Dialog<ButtonType> confirm;
         if (otherButtons == null || otherButtons.length == 0)
