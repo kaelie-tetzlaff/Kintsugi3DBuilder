@@ -169,8 +169,6 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
         }
     };
 
-    private @Nullable View previousPrimaryView;
-
     @Override
     protected final Selection getInitialSelection()
     {
@@ -191,7 +189,7 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
         // (i.e. the primary view corresponding to the last time the eyedropper task was performed, if any --
         // if using primary view as the actual image for the eyedropper task,
         // we need to reset the tone calibration if the current primary view is not the same as this.)
-        previousPrimaryView = Global.io().getLoadedViewSet().getPrimaryView();
+        @Nullable View previousPrimaryView = Global.io().getLoadedViewSet().getPrimaryView();
 
         if (selectImageFile == null)
         {
