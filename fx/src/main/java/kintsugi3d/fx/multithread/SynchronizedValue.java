@@ -25,7 +25,8 @@ import java.util.function.Supplier;
 
 public final class SynchronizedValue<T> implements WritableValue<T>
 {
-    private @Nullable T override;
+    private boolean overridePresent;
+    private @Nullable T  override;
     private final Supplier<T> getter;
     private final Consumer<T> setter;
     private final Object lock = new Object();
@@ -42,11 +43,11 @@ public final class SynchronizedValue<T> implements WritableValue<T>
     }
 
     @Override
-    public T getValue()
+    public @Nullable T getValue()
     {
         synchronized(lock)
         {
-            return override != null ? override : getter.get();
+            return overridePresent ? override : getter.get();
         }
     }
 
@@ -56,6 +57,7 @@ public final class SynchronizedValue<T> implements WritableValue<T>
         synchronized (lock)
         {
             override = value;
+            overridePresent = true;
         }
 
         Platform.runLater(() ->
@@ -73,6 +75,7 @@ public final class SynchronizedValue<T> implements WritableValue<T>
                         // Clear the override regardless of whether the setter was successful.
                         // This will effectively reset it if the setter is not supported.
                         override = null;
+                        overridePresent = false;
                     }
                 }
             }
