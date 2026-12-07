@@ -163,7 +163,9 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
         {
             // Since we're skipping the whole eyedropper page, we need to calibrate light intensity here instead so that the option has an effect.
             Global.io().recalibrateLightIntensity();
-            return true;
+
+            // Clear any previously selected color checker file and associated tone calibration.
+            return tryAdvanceForFile(null);
         }
     };
 
@@ -266,7 +268,10 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
             // No change
             return true;
         }
-        else if (confirmAndClearLuminanceEncoding()) // Change to the image file; need to confirm luminance encoding reset.
+        else //noinspection VariableNotUsedInsideIf
+            if (confirmAndClearLuminanceEncoding(imageFile == null ?
+            "Clear tone calibration image?" :
+            "Change tone calibration image?")) // Change to the image file; need to confirm luminance encoding reset.
         {
             // Luminance encoding was cleared.
 
@@ -281,8 +286,13 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
 
             projectModel.setColorCheckerFile(imageFile);
 
-            // Now create a default luminance encoding.
-            ensureLuminanceEncodingExists();
+            //noinspection VariableNotUsedInsideIf
+            if (imageFile != null) // Make sure the user didn't select "Skip"
+            {
+                // Now create a default luminance encoding.
+                ensureLuminanceEncodingExists();
+            }
+
             return true;
         }
         else
@@ -296,13 +306,16 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
      *
      * @return true if user cancelled; false otherwise (luminance encoding is cleared).
      */
-    private static boolean confirmAndClearLuminanceEncoding()
+    private static boolean confirmAndClearLuminanceEncoding(String message)
     {
         ViewSet viewSet = Global.io().getLoadedViewSet();
         if (viewSet.hasCustomLuminanceEncoding())
         {
             Dialog<ButtonType> alert = StaticUtilities.createConfirmDialog("This will clear any previous tone calibration values!");
-            alert.setHeaderText("Change tone calibration image?");
+
+            alert.setHeaderText(message);
+
+
             Optional<@NotNull ButtonType> confirmResult = alert.showAndWait();
             if (confirmResult.isEmpty() || !Objects.equals(confirmResult.get(), ButtonType.OK))
             {
