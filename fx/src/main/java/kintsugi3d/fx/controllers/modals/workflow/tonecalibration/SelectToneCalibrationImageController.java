@@ -35,6 +35,7 @@ import java.io.FileNotFoundException;
 import java.util.AbstractMap.SimpleEntry;
 import java.util.*;
 import java.util.Map.Entry;
+import java.util.concurrent.CountDownLatch;
 
 public class SelectToneCalibrationImageController extends NonDataSelectionPageController
 {
@@ -161,11 +162,36 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
         @Override
         public boolean tryAdvanceAsSelection()
         {
-            // Since we're skipping the whole eyedropper page, we need to calibrate light intensity here instead so that the option has an effect.
-            Global.io().recalibrateLightIntensity();
-
             // Clear any previously selected color checker file and associated tone calibration.
-            return tryAdvanceForFile(null);
+            if (tryAdvanceForFile(null))
+            {
+                CountDownLatch latch = new CountDownLatch(1);
+
+                // Since we're skipping the whole eyedropper page, we need to calibrate light intensity here instead so that the option has an effect.
+                Global.io().recalibrateLightIntensity(latch::countDown);
+
+                // Intentionally wait until recalibration completes:
+                // should not take long and this version wants to block the UI thread to avoid race conditions.
+                try
+                {
+                    LOG.info("Awaiting light intensity calibration.");
+                    latch.await();
+                    LOG.info("Light intensity calibration complete.");
+
+                    return true;
+                }
+                catch (InterruptedException e)
+                {
+                    String message = "Light intensity recalibration interrupted.  The project state may no longer be consistent.  Please try again.";
+                    LOG.error(message, e);
+                    error("Operation interrupted", message);
+                    return false;
+                }
+            }
+            else
+            {
+                return false;
+            }
         }
     };
 

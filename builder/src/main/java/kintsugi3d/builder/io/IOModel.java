@@ -788,20 +788,27 @@ public class IOModel implements IO
     }
 
     @Override
-    public final void recalibrateLightIntensity()
+    public final void recalibrateLightIntensity(Runnable finishedCallback)
     {
         Rendering.runLater(() ->
         {
-            IO io = Global.io();
-            ReadonlyImageBasedRenderable<?> mainRenderable = io.getMainRenderable();
-            if (mainRenderable != null)
+            try
             {
-                Vector3 lightIntensity = mainRenderable.getResources().determineGlobalLightIntensity();
-                io.getLoadedViewSet().setAllLightIntensities(lightIntensity);
+                IO io = Global.io();
+                ReadonlyImageBasedRenderable<?> mainRenderable = io.getMainRenderable();
+                if (mainRenderable != null)
+                {
+                    Vector3 lightIntensity = mainRenderable.getResources().determineGlobalLightIntensity();
+                    io.getLoadedViewSet().setAllLightIntensities(lightIntensity);
+                }
+                else
+                {
+                    LOG.error("No project loaded: light intensity calibration skipped.");
+                }
             }
-            else
+            finally
             {
-                LOG.error("No project loaded: light intensity calibration skipped.");
+                finishedCallback.run();
             }
         });
     }

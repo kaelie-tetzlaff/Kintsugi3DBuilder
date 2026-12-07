@@ -45,6 +45,7 @@ import kintsugi3d.builder.core.viewset.SampledLuminanceEncoding;
 import kintsugi3d.builder.core.viewset.View;
 import kintsugi3d.builder.core.viewset.ViewSet;
 import kintsugi3d.builder.io.RecentProjects;
+import kintsugi3d.builder.rendering.Rendering;
 import kintsugi3d.fx.controllers.modals.LiveProjectSettingsManager;
 import kintsugi3d.fx.controllers.paged.NonDataPageControllerBase;
 import kintsugi3d.fx.controllers.sidebar.ImageDetailsController;
@@ -58,6 +59,8 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.util.*;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.DoubleUnaryOperator;
 import java.util.stream.IntStream;
 
@@ -120,6 +123,8 @@ public class EyedropperController extends NonDataPageControllerBase
 
     private File prevColorCheckerImageFile;
     private Vector3[] prevLightIntensities;
+
+    private final AtomicBoolean lightIntensitiesPending = new AtomicBoolean();
 
     private double anchorX;
     private double anchorY;
@@ -212,7 +217,11 @@ public class EyedropperController extends NonDataPageControllerBase
 
         // View intensities derived from primary view.
         ViewSet viewSet = Global.io().getLoadedViewSet();
-        prevLightIntensities = IntStream.range(0, viewSet.getLightCount()).mapToObj(viewSet::getLightIntensity).toArray(Vector3[]::new);
+
+        synchronized (lightIntensitiesPending)
+        {
+            prevLightIntensities = IntStream.range(0, viewSet.getLightCount()).mapToObj(viewSet::getLightIntensity).toArray(Vector3[]::new);
+        }
 
         // Luminance encoding set on this page.
         if (viewSet.hasCustomLuminanceEncoding())
@@ -284,8 +293,31 @@ public class EyedropperController extends NonDataPageControllerBase
     @Override
     public final boolean tryConfirm()
     {
-        apply();
-        return true;
+        try
+        {
+            // light intensities depend on whether inverse-square attenuation is enabled
+            CountDownLatch latch = new CountDownLatch(1);
+
+            // For the actual confirmation, we need to make sure that no rendering thread calculations (i.e. light intensities) are pending.
+            apply(latch::countDown);
+
+            LOG.info("Awaiting light intensity calibration.");
+
+            // Intentionally wait until recalibration completes:
+            // should not take long and this version wants to block the UI thread to avoid race conditions.
+            latch.await();
+
+            LOG.info("Light intensity calibration complete.");
+
+            return true;
+        }
+        catch (InterruptedException e)
+        {
+            String message = "Tone calibration application interupted.";
+            LOG.error(message, e);
+            error(message, e.getMessage());
+            return false;
+        }
     }
 
     @Override
@@ -299,6 +331,29 @@ public class EyedropperController extends NonDataPageControllerBase
         // 4) reset the color checker image (either the actual file reference or null to indicate use of primary view).
         if (confirmCancel())
         {
+            // Try to revert light intensities first in case we're interrupted while waiting for the rendering thread.
+            // There is one edge case possibility that one (or more) light intensity calibrations are pending already.
+            // This should at least wait until the first one completes assuming it was also requested from this UI.
+            // (If not, that's an unsupported usage; avoiding a race condition with another module is out of scope.)
+            // If multiple are pending (like if the user was button mashing, or if there's automated spamming)
+            // then the Rendering.runLater requests should process in the order they were added.
+            // The next one should be able to grab the lock first and then the others have to wait in turn -- it should still be first-in, first-out.
+            // It's also possible that one might be queued after this, but that shouldn't really be possible
+            // since the UI is blocked until this finishes.  If a change does get queued, that's a problem shared by any UI element,
+            // not just the ones that wait on the rendering thread.  The edge case of UI event queued after cancel is not in scope to cover,
+            // and should be practically impossible unless the user is automating UI actions.
+            try
+            {
+                awaitRevertLightIntensity();
+            }
+            catch (InterruptedException e)
+            {
+                String message = "Tone calibration cancellation interupted.";
+                LOG.error(message, e);
+                error(message, e.getMessage());
+                return false;
+            }
+
             // For flatfield setting
             // This is the only one that isn't recorded when the window opens
             // (instead, it's recorded when we navigate to this page from the previous one)
@@ -307,22 +362,14 @@ public class EyedropperController extends NonDataPageControllerBase
             // that shouldn't be reverted by this page).
             projectSettingsManager.cancel();
 
-            ViewSet viewSet = Global.io().getLoadedViewSet();
-
-            // revert light intensity
-            for (int i = 0 ; i < prevLightIntensities.length; i++)
-            {
-                viewSet.setLightIntensity(i, prevLightIntensities[i]);
-            }
-
             // revert the tone calibration to what it was when the page was opened.
             if (prevEncodedLuminanceValues != null && prevLinearLuminanceValues != null)
             {
-                viewSet.setLuminanceEncoding(prevLinearLuminanceValues, prevEncodedLuminanceValues);
+                Global.io().getLoadedViewSet().setLuminanceEncoding(prevLinearLuminanceValues, prevEncodedLuminanceValues);
             }
             else
             {
-                viewSet.clearLuminanceEncoding();
+                Global.io().getLoadedViewSet().clearLuminanceEncoding();
             }
 
             // revert color checker image selection to what it was before.
@@ -661,11 +708,26 @@ public class EyedropperController extends NonDataPageControllerBase
         apply();
     }
 
+    /**
+     * Waits for light intensity recalibration to finish on the rendering thread.
+     * @throws InterruptedException
+     */
+    private void apply(Runnable finishedCallback)
+    {
+        applyLuminanceEncoding();
+
+        // light intensities depend on whether inverse-square attenuation is enabled
+        recalibrateLightIntensity(finishedCallback);
+    }
+
     private void apply()
     {
-        // light intensities depend on whether inverse-square attenuation is enabled
-        Global.io().recalibrateLightIntensity();
+        apply(() -> {});
+    }
 
+    private void applyLuminanceEncoding()
+    {
+        // Always safe to run this synchronously.
         if (useCurveCheckbox.selectedProperty().get())
         {
             try
@@ -673,14 +735,16 @@ public class EyedropperController extends NonDataPageControllerBase
                 Global.io().getLoadedViewSet().setLuminanceEncoding(
                     LINEAR_LUMINANCE_VALUES,
                     new byte[]
-                    {
-                        (byte) Integer.parseInt(txtField1.getText()),
-                        (byte) Integer.parseInt(txtField2.getText()),
-                        (byte) Integer.parseInt(txtField3.getText()),
-                        (byte) Integer.parseInt(txtField4.getText()),
-                        (byte) Integer.parseInt(txtField5.getText()),
-                        (byte) Integer.parseInt(txtField6.getText())
-                    });
+                        {
+                            (byte) Integer.parseInt(txtField1.getText()),
+                            (byte) Integer.parseInt(txtField2.getText()),
+                            (byte) Integer.parseInt(txtField3.getText()),
+                            (byte) Integer.parseInt(txtField4.getText()),
+                            (byte) Integer.parseInt(txtField5.getText()),
+                            (byte) Integer.parseInt(txtField6.getText())
+                        });
+
+                lightIntensitiesPending.set(false);
             }
             catch (NumberFormatException e)
             {
@@ -694,11 +758,78 @@ public class EyedropperController extends NonDataPageControllerBase
         }
     }
 
-    private static void applyFailed()
+    private void recalibrateLightIntensity(Runnable finishedCallback)
+    {
+        synchronized (lightIntensitiesPending)
+        {
+            // Make sure that we don't already have a recalibration in progress.
+            if (lightIntensitiesPending.compareAndSet(false, true))
+            {
+                Global.io().recalibrateLightIntensity(() ->
+                {
+                    finishedCallback.run();
+                    lightIntensitiesPending.set(false);
+                });
+            }
+            else
+            {
+                // Try again next time the rendering thread ticks.
+                Rendering.runLater(() -> recalibrateLightIntensity(finishedCallback));
+            }
+        }
+    }
+
+    private void awaitRevertLightIntensity() throws InterruptedException
+    {
+        CountDownLatch latch = new CountDownLatch(1);
+        revertLightIntensity(latch::countDown);
+
+        LOG.info("Reverting light intensity calibration.");
+
+        // Intentionally wait until recalibration completes:
+        // should not take long and this version wants to block the UI thread to avoid race conditions.
+        latch.await();
+
+        LOG.info("Light intensity calibration reverted.");
+    }
+
+    private void revertLightIntensity(Runnable finishedCallback)
+    {
+        synchronized (lightIntensitiesPending)
+        {
+            // Make sure that we don't already have a recalibration in progress.
+            if (lightIntensitiesPending.compareAndSet(false, true))
+            {
+                try
+                {
+                    ViewSet viewSet = Global.io().getLoadedViewSet();
+
+                    // revert light intensity
+                    for (int i = 0; i < prevLightIntensities.length; i++)
+                    {
+                        viewSet.setLightIntensity(i, prevLightIntensities[i]);
+                    }
+                }
+                finally
+                {
+                    finishedCallback.run();
+                }
+            }
+            else
+            {
+                // Try again next time the rendering thread ticks.
+                Rendering.runLater(() -> revertLightIntensity(finishedCallback));
+            }
+        }
+    }
+
+    private void applyFailed()
     {
         //            Toolkit.getDefaultToolkit().beep();
         //TODO: PROBABLY CHANGE THIS VERIFICATION METHOD
-        LOG.error("Please fill all fields and load a model before performing tone calibration.");
+        String failMessage = "Please fill all fields and load a model before performing tone calibration.";
+        LOG.error(failMessage);
+        error("Apply failed", failMessage);
     }
 
     @FXML
@@ -801,7 +932,9 @@ public class EyedropperController extends NonDataPageControllerBase
             }
             catch (RuntimeException e)
             {
-                LOG.error("Could not save file");
+                String couldNotSetFile = "Could not set file";
+                LOG.error(couldNotSetFile);
+                error("Could not set file", "The color checker image could not be selected.");
             }
         }
     }
