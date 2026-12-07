@@ -784,7 +784,12 @@ public class EyedropperController extends NonDataPageControllerBase
     private void awaitRevertLightIntensity() throws InterruptedException
     {
         CountDownLatch latch = new CountDownLatch(1);
-        revertLightIntensity(latch::countDown);
+
+        // Always run this on the rendering thread even if there doesn't appear to be an ongoing light intensity calibration,
+        // because there could theoretically be a race condition where the light intensity calculation is queued but hasn't run yet.
+        // So long as this is also running on the rendering thread we should be good since
+        // this method will block any subsequence UI interactions until the reversion completes.
+        Rendering.runLater(() -> revertLightIntensity(latch::countDown));
 
         LOG.info("Reverting light intensity calibration.");
 
