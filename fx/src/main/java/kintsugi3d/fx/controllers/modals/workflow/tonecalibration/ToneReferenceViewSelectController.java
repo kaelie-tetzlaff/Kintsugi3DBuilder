@@ -25,9 +25,9 @@ import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public class ToneCalibrationViewSelectController extends ViewSelectController
+public class ToneReferenceViewSelectController extends ViewSelectController
 {
-    private static final Logger LOG = LoggerFactory.getLogger(ToneCalibrationViewSelectController.class);
+    private static final Logger LOG = LoggerFactory.getLogger(ToneReferenceViewSelectController.class);
 
     @SuppressWarnings("FieldCanBeLocal")
     private BooleanExpression selectedViewValidity;

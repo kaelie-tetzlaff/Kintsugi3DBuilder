@@ -37,9 +37,9 @@ import java.util.*;
 import java.util.Map.Entry;
 import java.util.concurrent.CountDownLatch;
 
-public class SelectToneCalibrationImageController extends NonDataSelectionPageController
+public class EyedropperImageSelectionController extends NonDataSelectionPageController
 {
-    private static final Logger LOG = LoggerFactory.getLogger(SelectToneCalibrationImageController.class);
+    private static final Logger LOG = LoggerFactory.getLogger(EyedropperImageSelectionController.class);
 
     private final Selection primaryViewSelection = new Selection()
     {
@@ -271,16 +271,20 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
 
     private boolean tryAdvanceForFile(@Nullable File imageFile)
     {
-        View primaryView = Global.io().getLoadedViewSet().getPrimaryView();
+        ViewSet viewSet = Global.io().getLoadedViewSet();
+        View primaryView = viewSet.getPrimaryView();
 
         ObservableProjectModel projectModel = getState().getProjectModel();
         File oldImageFile = projectModel.getColorCheckerFile();
 
+        if (oldImageFile == null && viewSet.hasCustomLuminanceEncoding() && primaryView != null)
+        {
+            // Cover the case for older projects where eyedropper image was not recorded if it was the primary view.
+            oldImageFile = primaryView.tryFindFullResImageFile();
+        }
+
         // For tone calibration to remain valid, we need to be referencing the same image file.
-        // We also need to cover the case for older projects where eyedropper image was not recorded if it was the primary view.
-        // We shouldn't ever need to clear the luminance encoding when the old image is null --
-        // typically there won't even be a luminance encoding in that case for new projects ("Skip"), and this also covers the "old projects" case.
-        if (oldImageFile == null || Objects.equals(imageFile, oldImageFile))
+        if (Objects.equals(imageFile, oldImageFile))
         {
             // Luminance encoding did not need to be cleared.
 
