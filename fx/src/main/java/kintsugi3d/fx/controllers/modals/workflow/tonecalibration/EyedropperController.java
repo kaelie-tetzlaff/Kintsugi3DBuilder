@@ -115,6 +115,7 @@ public class EyedropperController extends NonDataPageControllerBase
     private final LiveProjectSettingsManager projectSettingsManager = new LiveProjectSettingsManager();
 
     // Use short to avoid sign issues
+    private double @Nullable [] prevLinearLuminanceValues;
     private byte @Nullable [] prevEncodedLuminanceValues;
 
     private File prevColorCheckerImageFile;
@@ -216,6 +217,7 @@ public class EyedropperController extends NonDataPageControllerBase
         // Luminance encoding set on this page.
         if (viewSet.hasCustomLuminanceEncoding())
         {
+            prevLinearLuminanceValues = viewSet.getLinearLuminanceValues();
             prevEncodedLuminanceValues = viewSet.getEncodedLuminanceValues();
 
             // Check if encoding is not "trivial"
@@ -223,7 +225,6 @@ public class EyedropperController extends NonDataPageControllerBase
             // but that should not be retained when cancelling)
             // If somehow a trivial encoding was previously stored, this could be considered a bit of "housekeeping"
             // as that encoding has no effect and could have a small impact on memory usage / performance
-            double[] prevLinearLuminanceValues = viewSet.getLinearLuminanceValues();
 
             assert prevEncodedLuminanceValues != null;
             assert prevLinearLuminanceValues != null;
@@ -315,9 +316,9 @@ public class EyedropperController extends NonDataPageControllerBase
             }
 
             // revert the tone calibration to what it was when the page was opened.
-            if (prevEncodedLuminanceValues != null)
+            if (prevEncodedLuminanceValues != null && prevLinearLuminanceValues != null)
             {
-                viewSet.setLuminanceEncoding(LINEAR_LUMINANCE_VALUES, prevEncodedLuminanceValues);
+                viewSet.setLuminanceEncoding(prevLinearLuminanceValues, prevEncodedLuminanceValues);
             }
             else
             {
