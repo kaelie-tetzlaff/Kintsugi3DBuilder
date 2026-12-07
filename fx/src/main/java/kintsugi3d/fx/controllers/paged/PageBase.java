@@ -45,6 +45,8 @@ abstract class PageBase<InType, OutType, ControllerType extends PageController<?
     private @Nullable Page<?, ? extends InType> prevPage;
 
     private final Map<String, Page<? super OutType,?>> fallbackPages = new LinkedHashMap<>(1);
+    private final ObjectBinding<Page<? super OutType, ?>> nextPageObservable =
+        Bindings.when(nextPageEnabled).then(nextPageProperty).otherwise((Page<? super OutType, ?>) null);;
 
     PageBase(@Nullable FXMLLoader loader)
     {
@@ -75,7 +77,7 @@ abstract class PageBase<InType, OutType, ControllerType extends PageController<?
     @Override
     public final @NotNull ObjectBinding<Page<? super OutType, ?>> getNextPageObservable()
     {
-        return Bindings.when(nextPageEnabled).then(nextPageProperty).otherwise((Page<? super OutType, ?>)null);
+        return nextPageObservable;
     }
 
     @Override
