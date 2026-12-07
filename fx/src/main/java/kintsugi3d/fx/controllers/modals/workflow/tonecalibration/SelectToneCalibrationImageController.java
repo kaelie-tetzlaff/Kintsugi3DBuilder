@@ -169,8 +169,6 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
         }
     };
 
-    private List<Entry<String, Selection>> choices;
-
     private @Nullable View previousPrimaryView;
 
     @Override
@@ -200,19 +198,6 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
             selectImageFile = new FileChooserSelection(this, this::tryAdvanceForFile, this::getInitialDirectory);
             selectImageFile.getFileChooser().setTitle("Select tone calibration image");
         }
-
-        choices = new ArrayList<>(3);
-        choices.add(new SimpleEntry<>("Use calibrated reference view", primaryViewSelection));
-        choices.add(new SimpleEntry<>("Select image from file...", selectImageFile));
-
-        if (hasPreviousColorCheckerImage())
-        {
-            choices.add(new SimpleEntry<>("Use previously chosen image", previousImageSelection));
-        }
-        else
-        {
-            choices.add(new SimpleEntry<>("Skip (no tone curve)", skip));
-        }
     }
 
     @Override
@@ -230,6 +215,18 @@ public class SelectToneCalibrationImageController extends NonDataSelectionPageCo
     @Override
     protected final @NotNull List<Entry<String, Selection>> getChoices()
     {
+        List<Entry<String, Selection>> choices = new ArrayList<>(3);
+        choices.add(new SimpleEntry<>("Use calibrated reference view", primaryViewSelection));
+        choices.add(new SimpleEntry<>("Select image from file...", selectImageFile));
+
+        if (hasPreviousColorCheckerImage())
+        {
+            choices.add(new SimpleEntry<>("Use previously chosen image", previousImageSelection));
+        }
+        else
+        {
+            choices.add(new SimpleEntry<>("Skip (no tone curve)", skip));
+        }
         return Collections.unmodifiableList(choices);
     }
 
