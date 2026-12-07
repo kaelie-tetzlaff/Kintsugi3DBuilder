@@ -287,6 +287,12 @@ public class IOModel implements IO
             return;
         }
 
+        // Close current project and then actually load the new project.
+        requestLoad(projectFile.getName(), () -> loadExistingProject(projectFile));
+    }
+
+    private void loadExistingProject(@NotNull File projectFile)
+    {
         // open the project, update the recent files list & recentDirectory, disable shaders which aren't useful until processing textures
         RecentProjects.getInstance().setMostRecentDirectory(projectFile.getParentFile());
 
@@ -311,58 +317,50 @@ public class IOModel implements IO
             }
         }
 
-        requestLoadExistingProject(projectFile, vsetFile);
-    }
-
-    private void requestLoadExistingProject(@NotNull File projectFile, @Nullable File vsetFile)
-    {
         if (vsetFile != null)
         {
-            requestLoad(projectFile.getName(), () ->
+            try
             {
-                try
-                {
-                    currentProjectFile = projectFile;
-                    currentViewSetFile = vsetFile;
+                currentProjectFile = projectFile;
+                currentViewSetFile = vsetFile;
 
-                    RecentProjects.getInstance().addToRecentFiles(projectFile.getAbsolutePath());
+                RecentProjects.getInstance().addToRecentFiles(projectFile.getAbsolutePath());
 
-                    if (Objects.equals(projectFile.getParentFile(), vsetFile.getParentFile()))
-                    {
-                        // VSET file is the project file or they're in the same directory.
-                        // Use a supporting files directory underneath by default
-                        File supportingFilesDirectory = getDefaultSupportingFilesDirectory(projectFile);
-                        handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, supportingFilesDirectory, loadOptionsModel);
-                    }
-                    else
-                    {
-                        // VSET file is presumably already in a supporting files directory, so just use that directory by default
-                        handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, vsetFile.getParentFile(), loadOptionsModel);
-                    }
-                }
-                catch (UserCancellationException e)
+                if (Objects.equals(projectFile.getParentFile(), vsetFile.getParentFile()))
                 {
-                    LOG.info("Project load cancelled", e);
-                    closeProject();
-                    progressMonitor.cancelComplete(e);
+                    // VSET file is the project file or they're in the same directory.
+                    // Use a supporting files directory underneath by default
+                    File supportingFilesDirectory = getDefaultSupportingFilesDirectory(projectFile);
+                    handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, supportingFilesDirectory, loadOptionsModel);
                 }
-                catch (Exception e)
+                else
                 {
-                    LOG.error("Error loading project", e);
-                    closeProject();
-                    progressMonitor.fail(e);
+                    // VSET file is presumably already in a supporting files directory, so just use that directory by default
+                    handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, vsetFile.getParentFile(), loadOptionsModel);
                 }
-                catch (Error e)
-                {
-                    LOG.error("Error loading project", e);
-                    progressMonitor.fail(e);
-                    //noinspection ProhibitedExceptionThrown
-                    throw e;
-                }
-            });
-
-            // TODO might be some edge case issue here if the tone calibration window was already open (based on old TODO comment)?
+            }
+            catch (UserCancellationException e)
+            {
+                LOG.info("Project load cancelled", e);
+                closeProject();
+                progressMonitor.cancelComplete(e);
+            }
+            catch (Exception e)
+            {
+                LOG.error("Error loading project", e);
+                closeProject();
+                progressMonitor.fail(e);
+            }
+            catch (Error e)
+            {
+                LOG.error("Error loading project", e);
+                progressMonitor.fail(e);
+                //noinspection ProhibitedExceptionThrown
+                throw e;
+            }
         }
+
+        // TODO might be some edge case issue here if the tone calibration window was already open (based on old TODO comment)?
     }
 
     @Override
