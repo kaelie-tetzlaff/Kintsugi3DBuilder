@@ -888,6 +888,7 @@ public abstract class CacheModelBase implements CacheModel
     {
         try
         {
+            CACHE_SIZE_FILE.getParentFile().mkdirs();
             Files.writeString(CACHE_SIZE_FILE.toPath(), Long.toString(newCacheSize));
         }
         catch (IOException e)
