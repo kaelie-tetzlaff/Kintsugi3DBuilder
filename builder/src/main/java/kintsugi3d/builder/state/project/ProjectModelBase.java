@@ -148,6 +148,10 @@ public abstract class ProjectModelBase<
         {
             setColorCheckerFile(new File(colorPickerImageNode.getTextContent()));
         }
+        else
+        {
+            setColorCheckerFile(null);
+        }
     }
 
     @Override

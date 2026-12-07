@@ -16,6 +16,7 @@
 package kintsugi3d.builder.state.project;
 
 import kintsugi3d.builder.core.texture.ImageReplacer;
+import org.jetbrains.annotations.Nullable;
 import org.w3c.dom.Document;
 import org.xml.sax.SAXException;
 
@@ -39,7 +40,7 @@ public interface ProjectModel
     Document toXMLDocument() throws ParserConfigurationException;
 
     File getColorCheckerFile();
-    void setColorCheckerFile(File colorCheckerFile);
+    void setColorCheckerFile(@Nullable File colorCheckerFile);
 
     /**
      * Logs an error immediately and asynchronously displays an alert to the user.
