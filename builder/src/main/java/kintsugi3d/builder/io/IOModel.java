@@ -335,6 +335,8 @@ public class IOModel implements IO
 
     private void loadExistingProject(@NotNull File projectFile)
     {
+        progressMonitor.start();
+
         // open the project, update the recent files list & recentDirectory, disable shaders which aren't useful until processing textures
         RecentProjects.getInstance().setMostRecentDirectory(projectFile.getParentFile());
 
