@@ -63,6 +63,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
@@ -248,12 +249,14 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
 
         newInstance.setLoadingMonitor(new BackendProgressMonitor(newInstance, progressMonitor));
 
-        CountDownLatch latch = new CountDownLatch(1);
+        CountDownLatch startLatch = new CountDownLatch(1);
+        CountDownLatch finishedLatch = new CountDownLatch(1);
         AtomicReference<Throwable> exceptionRef = new AtomicReference<>();
 
         // Use the runLater system so that the rendering loop knows that an operation that might take longer is queued.
         Rendering.runLater(() ->
         {
+            startLatch.countDown();
             try
             {
                 initializeInstance(newInstance);
@@ -275,14 +278,19 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
             }
             finally
             {
-                latch.countDown();
+                finishedLatch.countDown();
             }
         });
 
         // Keep the loading thread alive for handling exceptions until loading is finished.
         try
         {
-            latch.await();
+            // Wait up to 5 seconds for the rendering thread request to started, which should be almost instantaneous.
+            startLatch.await(5, TimeUnit.SECONDS);
+
+            // Once the render request is running it should eventually hit the countDown in the finally block.
+            // So it's safe to wait indefinitely for this one.
+            finishedLatch.await();
         }
         catch (InterruptedException e)
         {

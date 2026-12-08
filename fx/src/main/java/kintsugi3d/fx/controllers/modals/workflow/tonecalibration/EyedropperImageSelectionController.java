@@ -36,6 +36,7 @@ import java.util.AbstractMap.SimpleEntry;
 import java.util.*;
 import java.util.Map.Entry;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 public class EyedropperImageSelectionController extends NonDataSelectionPageController
 {
@@ -175,7 +176,7 @@ public class EyedropperImageSelectionController extends NonDataSelectionPageCont
                 try
                 {
                     LOG.info("Awaiting light intensity calibration.");
-                    latch.await();
+                    latch.await(5L, TimeUnit.SECONDS); // max 5 second timeout.
                     LOG.info("Light intensity calibration complete.");
 
                     return true;

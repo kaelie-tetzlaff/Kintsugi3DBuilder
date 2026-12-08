@@ -60,6 +60,7 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.util.*;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.DoubleUnaryOperator;
 import java.util.stream.IntStream;
@@ -306,7 +307,7 @@ public class EyedropperController extends NonDataPageControllerBase
 
             // Intentionally wait until recalibration completes:
             // should not take long and this version wants to block the UI thread to avoid race conditions.
-            latch.await();
+            latch.await(5L, TimeUnit.SECONDS); // max 5 second timeout.
 
             LOG.info("Light intensity calibration complete.");
 
@@ -799,7 +800,7 @@ public class EyedropperController extends NonDataPageControllerBase
 
         // Intentionally wait until recalibration completes:
         // should not take long and this version wants to block the UI thread to avoid race conditions.
-        latch.await();
+        latch.await(5L, TimeUnit.SECONDS); // max 5 second timeout.
 
         LOG.info("Light intensity calibration reverted.");
     }
