@@ -535,25 +535,25 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
                     // RefreshableCollection will just skip this one when processing its initialize queue
                     // as it sees that it is already initialized.
                     refreshable.initialize();
+
+                    // Set to use the specified shader.
+                    RenderingSubject<ContextType> subject = renderView.getSubject();
+                    subject.setExtraFragmentShaderDefinesFactory(shader::getDefines);
+                    subject.useFragmentShader(shader.getFile());
+
+                    // render views will defer actually adding it to its main list until its own refresh call
+                    // so it can safely be added here in the processing of the runLater queue.
+                    renderViews.add(refreshable);
+
+                    // Also store it in a map so that we can find it by UserShader when it needs to be removed.
+                    renderViewMap.put(shader, refreshable);
+
+                    framebufferCallback.accept(FramebufferCanvas.createUsingExistingFramebuffer(framebuffer));
                 }
                 catch (InitializationException e)
                 {
                     LOG.error("Error initialing render view for shader: {}", shader.getFullName(), e);
                 }
-
-                // Set to use the specified shader.
-                RenderingSubject<ContextType> subject = renderView.getSubject();
-                subject.setExtraFragmentShaderDefinesFactory(shader::getDefines);
-                subject.useFragmentShader(shader.getFile());
-
-                // render views will defer actually adding it to its main list until its own refresh call
-                // so it can safely be added here in the processing of the runLater queue.
-                renderViews.add(refreshable);
-
-                // Also store it in a map so that we can find it by UserShader when it needs to be removed.
-                renderViewMap.put(shader, refreshable);
-
-                framebufferCallback.accept(FramebufferCanvas.createUsingExistingFramebuffer(framebuffer));
             });
         }
     }
