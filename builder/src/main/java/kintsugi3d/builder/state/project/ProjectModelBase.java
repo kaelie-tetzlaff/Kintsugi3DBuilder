@@ -260,6 +260,11 @@ public abstract class ProjectModelBase<
         catch (@SuppressWarnings("OverlyBroadCatchBlock") RuntimeException e)
         {
             error("An error occurred while parsing the project file.", e);
+
+            reset(); // Make sure that the project model is in a valid state as a postcondition of this method.
+
+            //noinspection ProhibitedExceptionThrown
+            throw e;
         }
     }
 

@@ -364,7 +364,7 @@ public class IOModel implements IO
                     }
                 });
             }
-            catch (SAXException | IOException | ParserConfigurationException e)
+            catch (RuntimeException | SAXException | IOException | ParserConfigurationException e)
             {
                 existingProjectLoadFail(e);
             }
