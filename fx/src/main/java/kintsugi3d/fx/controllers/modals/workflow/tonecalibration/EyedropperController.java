@@ -931,7 +931,7 @@ public class EyedropperController extends NonDataPageControllerBase
             // This saves the file to the location path listed
             try
             {
-                getState().getProjectModel().setColorCheckerFile(new File(file.getPath()));
+                getState().getProjectModel().setColorCheckerFile(file == null ? null : new File(file.getPath()));
             }
             catch (RuntimeException e)
             {
