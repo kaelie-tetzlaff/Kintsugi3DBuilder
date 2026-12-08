@@ -70,7 +70,8 @@ public class IOModel implements IO
 {
     private static final Logger LOG = LoggerFactory.getLogger(IOModel.class);
 
-    public static final String OPEN_PROJECT_ERROR_MESSAGE = "An error occurred opening project";
+    private static final String OPEN_PROJECT_ERROR_MESSAGE = "An error occurred opening project";
+    private static final String LOADING_THREAD_NAME = "Loading Thread";
 
     private volatile IOHandler handler;
     private final AggregateProgressMonitor progressMonitor = new AggregateProgressMonitor();
@@ -220,7 +221,7 @@ public class IOModel implements IO
         closeProject(() ->
         {
             projectOpened.notify(new ProjectOpenedEvent(projectName));
-            new Thread(loader, "Loading Thread").start();
+            new Thread(loader, LOADING_THREAD_NAME).start();
         });
     }
 
@@ -307,12 +308,13 @@ public class IOModel implements IO
             try
             {
                 Document document = openProjectFileAsXMLDocument(projectFile);
+
                 Global.state().getProjectModel().parseXMLDocument(document, () ->
                 {
                     try
                     {
                         File vsetFile = new File(projectFile.getParent(), getViewSetFilenameFromXMLDocument(document));
-                        loadViewSetFile(projectFile, vsetFile);
+                        new Thread(() -> loadViewSetFile(projectFile, vsetFile), LOADING_THREAD_NAME).start();
                     }
                     catch (IOException e)
                     {
