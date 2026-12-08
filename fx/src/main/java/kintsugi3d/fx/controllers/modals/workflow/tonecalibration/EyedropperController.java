@@ -926,18 +926,22 @@ public class EyedropperController extends NonDataPageControllerBase
 
             Stage stage = (Stage) ((Node) actionEvent.getSource()).getScene().getWindow();
             File file = fileChooser.showOpenDialog(stage);
-            setImage(file);
 
-            // This saves the file to the location path listed
-            try
+            if (file != null)
             {
-                getState().getProjectModel().setColorCheckerFile(file == null ? null : new File(file.getPath()));
-            }
-            catch (RuntimeException e)
-            {
-                String couldNotSetFile = "Could not set file";
-                LOG.error(couldNotSetFile);
-                error("Could not set file", "The color checker image could not be selected.");
+                setImage(file);
+
+                // This saves the file to the location path listed
+                try
+                {
+                    getState().getProjectModel().setColorCheckerFile(new File(file.getPath()));
+                }
+                catch (RuntimeException e)
+                {
+                    String couldNotSetFile = "Could not set file";
+                    LOG.error(couldNotSetFile);
+                    error("Could not set file", "The color checker image could not be selected.");
+                }
             }
         }
     }
