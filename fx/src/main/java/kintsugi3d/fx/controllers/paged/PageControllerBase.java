@@ -247,7 +247,10 @@ abstract class PageControllerBase<T, PageType extends Page<?, ?>> implements Pag
                 Alert alert = new Alert(AlertType.NONE, message, ok);
                 ((ButtonBase) alert.getDialogPane().lookupButton(ok)).setOnAction(event ->
                 {
-                    close();
+                    if (!allowContinue)
+                    {
+                        close();
+                    }
                     alertShown = false;
                 });
                 alert.setTitle(title);
