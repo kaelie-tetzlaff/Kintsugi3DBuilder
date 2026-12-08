@@ -64,6 +64,7 @@ import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
@@ -249,6 +250,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
 
         newInstance.setLoadingMonitor(new BackendProgressMonitor(newInstance, progressMonitor));
 
+        AtomicBoolean startLock = new AtomicBoolean();
         CountDownLatch startLatch = new CountDownLatch(1);
         CountDownLatch finishedLatch = new CountDownLatch(1);
         AtomicReference<Throwable> exceptionRef = new AtomicReference<>();
@@ -256,7 +258,19 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
         // Use the runLater system so that the rendering loop knows that an operation that might take longer is queued.
         Rendering.runLater(() ->
         {
-            startLatch.countDown();
+            synchronized (startLock)
+            {
+                // Make sure it doesn't decide to start after the loading thread has already timed out.
+                if (startLock.compareAndSet(false, true))
+                {
+                    startLatch.countDown();
+                }
+                else
+                {
+                    LOG.warn("Loading cancelled due to timeout outside rendering thread.");
+                    return;
+                }
+            }
             try
             {
                 initializeInstance(newInstance);
@@ -294,7 +308,20 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
             }
             else
             {
-                LOG.warn("Timed out waiting for loading thread to start.");
+                synchronized (startLock)
+                {
+                    // Before we give up, set the start lock so that it doesn't decide to start loading later.
+                    if (startLock.compareAndSet(false, true))
+                    {
+                        LOG.warn("Timed out waiting for loading thread to start.");
+                        throw new UserCancellationException("Timed out waiting for loading thread to start; loading has been cancelled.");
+                    }
+                    else
+                    {
+                        // It did decide to start after all; wait for the finished latch.
+                        finishedLatch.await();
+                    }
+                }
             }
         }
         catch (InterruptedException e)
