@@ -59,98 +59,107 @@ public abstract class ProjectModelBase<
     protected abstract List<ObjectPoseType> getObjectPoseList();
 
     @Override
-    public final void parseXMLDocument(@NotNull Document document)
+    public final void parseXMLDocument(@NotNull Document document, Runnable callback)
     {
-        Node cameraListNode = document.getElementsByTagName("CameraList").item(0);
-        if (cameraListNode != null)
+        try
         {
-            NodeList cameraNodes = cameraListNode.getChildNodes();
-
-            synchronized (getCameraList())
+            Node cameraListNode = document.getElementsByTagName("CameraList").item(0);
+            if (cameraListNode != null)
             {
-                getCameraList().clear();
-                for (int i = 0; i < cameraNodes.getLength(); i++)
+                NodeList cameraNodes = cameraListNode.getChildNodes();
+
+                synchronized (getCameraList())
                 {
-                    Node cameraNode = cameraNodes.item(i);
-                    if (cameraNode instanceof Element)
+                    getCameraList().clear();
+                    for (int i = 0; i < cameraNodes.getLength(); i++)
                     {
-                        getCameraList().add(SerializableCameraSettings.fromDOMElement(
-                            (Element) cameraNode, this::constructCameraSetting));
+                        Node cameraNode = cameraNodes.item(i);
+                        if (cameraNode instanceof Element)
+                        {
+                            getCameraList().add(SerializableCameraSettings.fromDOMElement(
+                                (Element) cameraNode, this::constructCameraSetting));
+                        }
                     }
                 }
             }
-        }
 
-        Node environmentListNode = document.getElementsByTagName("EnvironmentList").item(0);
-        if (environmentListNode != null)
-        {
-            NodeList environmentNodes = environmentListNode.getChildNodes();
-
-            synchronized (getEnvironmentList())
+            Node environmentListNode = document.getElementsByTagName("EnvironmentList").item(0);
+            if (environmentListNode != null)
             {
-                getEnvironmentList().clear();
-                getEnvironmentList().add(noEnvironment);
+                NodeList environmentNodes = environmentListNode.getChildNodes();
 
-                for (int i = 0; i < environmentNodes.getLength(); i++)
+                synchronized (getEnvironmentList())
                 {
-                    Node environmentNode = environmentNodes.item(i);
-                    if (environmentNode instanceof Element)
+                    getEnvironmentList().clear();
+                    getEnvironmentList().add(noEnvironment);
+
+                    for (int i = 0; i < environmentNodes.getLength(); i++)
                     {
-                        getEnvironmentList().add(SerializableEnvironmentSettings.fromDOMElement(
-                            (Element) environmentNode, this::constructEnvironmentSetting));
+                        Node environmentNode = environmentNodes.item(i);
+                        if (environmentNode instanceof Element)
+                        {
+                            getEnvironmentList().add(SerializableEnvironmentSettings.fromDOMElement(
+                                (Element) environmentNode, this::constructEnvironmentSetting));
+                        }
                     }
                 }
             }
-        }
 
-        Node lightGroupListNode = document.getElementsByTagName("LightGroupList").item(0);
-        if (lightGroupListNode != null)
-        {
-            NodeList lightGroupNodes = lightGroupListNode.getChildNodes();
-
-            synchronized (getLightGroupList())
+            Node lightGroupListNode = document.getElementsByTagName("LightGroupList").item(0);
+            if (lightGroupListNode != null)
             {
-                getLightGroupList().clear();
-                for (int i = 0; i < lightGroupNodes.getLength(); i++)
+                NodeList lightGroupNodes = lightGroupListNode.getChildNodes();
+
+                synchronized (getLightGroupList())
                 {
-                    Node lightGroupNode = lightGroupNodes.item(i);
-                    if (lightGroupNode instanceof Element)
+                    getLightGroupList().clear();
+                    for (int i = 0; i < lightGroupNodes.getLength(); i++)
                     {
-                        getLightGroupList().add(SerializableLightGroupSettings.fromDOMElement(
-                            (Element) lightGroupNode, this::constructLightGroupSetting));
+                        Node lightGroupNode = lightGroupNodes.item(i);
+                        if (lightGroupNode instanceof Element)
+                        {
+                            getLightGroupList().add(SerializableLightGroupSettings.fromDOMElement(
+                                (Element) lightGroupNode, this::constructLightGroupSetting));
+                        }
                     }
                 }
             }
-        }
 
-        Node objectPoseListNode = document.getElementsByTagName("ObjectPoseList").item(0);
-        if (objectPoseListNode != null)
-        {
-            NodeList objectPoseNodes = objectPoseListNode.getChildNodes();
-
-            synchronized (getObjectPoseList())
+            Node objectPoseListNode = document.getElementsByTagName("ObjectPoseList").item(0);
+            if (objectPoseListNode != null)
             {
-                getObjectPoseList().clear();
-                for (int i = 0; i < objectPoseNodes.getLength(); i++)
+                NodeList objectPoseNodes = objectPoseListNode.getChildNodes();
+
+                synchronized (getObjectPoseList())
                 {
-                    Node objectPoseNode = objectPoseNodes.item(i);
-                    if (objectPoseNode instanceof Element)
+                    getObjectPoseList().clear();
+                    for (int i = 0; i < objectPoseNodes.getLength(); i++)
                     {
-                        getObjectPoseList().add(SerializableObjectPoseSettings.fromDOMElement(
-                            (Element) objectPoseNode, this::constructObjectPoseSetting));
+                        Node objectPoseNode = objectPoseNodes.item(i);
+                        if (objectPoseNode instanceof Element)
+                        {
+                            getObjectPoseList().add(SerializableObjectPoseSettings.fromDOMElement(
+                                (Element) objectPoseNode, this::constructObjectPoseSetting));
+                        }
                     }
                 }
             }
-        }
 
-        Node colorPickerImageNode = document.getElementsByTagName("ColorCheckerFile").item(0);
-        if (colorPickerImageNode != null)
-        {
-            setColorCheckerFile(new File(colorPickerImageNode.getTextContent()));
+            Node colorPickerImageNode = document.getElementsByTagName("ColorCheckerFile").item(0);
+            if (colorPickerImageNode != null)
+            {
+                setColorCheckerFile(new File(colorPickerImageNode.getTextContent()));
+            }
+            else
+            {
+                setColorCheckerFile(null);
+            }
+
+            callback.run();
         }
-        else
+        catch (@SuppressWarnings("OverlyBroadCatchBlock") RuntimeException e)
         {
-            setColorCheckerFile(null);
+            error("An error occurred while parsing the project file.", e);
         }
     }
 

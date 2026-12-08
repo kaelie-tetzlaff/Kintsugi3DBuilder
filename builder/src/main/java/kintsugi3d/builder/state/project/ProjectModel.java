@@ -18,11 +18,9 @@ package kintsugi3d.builder.state.project;
 import kintsugi3d.builder.core.texture.ImageReplacer;
 import org.jetbrains.annotations.Nullable;
 import org.w3c.dom.Document;
-import org.xml.sax.SAXException;
 
 import javax.xml.parsers.ParserConfigurationException;
 import java.io.File;
-import java.io.IOException;
 
 /**
  * Interface accessible from both the graphics thread and JavaFX for managing project state
@@ -32,7 +30,7 @@ public interface ProjectModel
     /**
      * Parses an XML document, typically read from a Kintsugi 3D Builder project file (.k3d) and sets up the lights, camera, etc.
      */
-    void parseXMLDocument(Document document) throws IOException, ParserConfigurationException, SAXException;
+    void parseXMLDocument(Document document, Runnable callback);
 
     /**
      * Converts this project to an XML document that can be saved, typically as a Kintsugi 3D Builder project file (.k3d)

@@ -21,11 +21,9 @@ import kintsugi3d.builder.state.project.ProjectModel;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.w3c.dom.Document;
-import org.xml.sax.SAXException;
 
 import javax.xml.parsers.ParserConfigurationException;
 import java.io.File;
-import java.io.IOException;
 
 /**
  * Wraps project model for thread safety when accessed from the graphics thread
@@ -44,9 +42,9 @@ public class SynchronizedProjectModel implements ProjectModel
     }
 
     @Override
-    public final void parseXMLDocument(Document document) throws IOException, ParserConfigurationException, SAXException
+    public final void parseXMLDocument(Document document, Runnable callback)
     {
-        baseModel.parseXMLDocument(document);
+        Platform.runLater(() -> baseModel.parseXMLDocument(document, callback));
     }
 
     @Override

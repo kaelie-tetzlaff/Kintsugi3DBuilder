@@ -70,6 +70,8 @@ public class IOModel implements IO
 {
     private static final Logger LOG = LoggerFactory.getLogger(IOModel.class);
 
+    public static final String OPEN_PROJECT_ERROR_MESSAGE = "An error occurred opening project";
+
     private volatile IOHandler handler;
     private final AggregateProgressMonitor progressMonitor = new AggregateProgressMonitor();
     private final CancellationMonitor cancellationMonitor = new CancellationMonitor();
@@ -296,71 +298,81 @@ public class IOModel implements IO
         // open the project, update the recent files list & recentDirectory, disable shaders which aren't useful until processing textures
         RecentProjects.getInstance().setMostRecentDirectory(projectFile.getParentFile());
 
-        @Nullable File vsetFile;
-
         if (projectFile.getName().endsWith(".vset"))
         {
-            vsetFile = projectFile;
+            loadViewSetFile(projectFile, projectFile);
         }
         else
         {
             try
             {
                 Document document = openProjectFileAsXMLDocument(projectFile);
-                Global.state().getProjectModel().parseXMLDocument(document);
-                vsetFile = new File(projectFile.getParent(), getViewSetFilenameFromXMLDocument(document));
+                Global.state().getProjectModel().parseXMLDocument(document, () ->
+                {
+                    try
+                    {
+                        File vsetFile = new File(projectFile.getParent(), getViewSetFilenameFromXMLDocument(document));
+                        loadViewSetFile(projectFile, vsetFile);
+                    }
+                    catch (IOException e)
+                    {
+                        existingProjectLoadFail(e);
+                    }
+                });
             }
-            catch (RuntimeException | IOException | SAXException | ParserConfigurationException e)
+            catch (SAXException | IOException | ParserConfigurationException e)
             {
-                Global.state().getProjectModel().error("An error occurred opening project", e);
-                vsetFile = null;
+                existingProjectLoadFail(e);
             }
         }
+    }
 
-        if (vsetFile != null)
+    private static void existingProjectLoadFail(Exception e)
+    {
+        Global.state().getProjectModel().error(OPEN_PROJECT_ERROR_MESSAGE, e);
+    }
+
+    private void loadViewSetFile(@NotNull File projectFile, @NotNull File vsetFile)
+    {
+        try
         {
-            try
-            {
-                currentProjectFile = projectFile;
-                currentViewSetFile = vsetFile;
+            currentProjectFile = projectFile;
+            currentViewSetFile = vsetFile;
 
-                RecentProjects.getInstance().addToRecentFiles(projectFile.getAbsolutePath());
+            RecentProjects.getInstance().addToRecentFiles(projectFile.getAbsolutePath());
 
-                if (Objects.equals(projectFile.getParentFile(), vsetFile.getParentFile()))
-                {
-                    // VSET file is the project file or they're in the same directory.
-                    // Use a supporting files directory underneath by default
-                    File supportingFilesDirectory = getDefaultSupportingFilesDirectory(projectFile);
-                    handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, supportingFilesDirectory, loadOptionsModel);
-                }
-                else
-                {
-                    // VSET file is presumably already in a supporting files directory, so just use that directory by default
-                    handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, vsetFile.getParentFile(), loadOptionsModel);
-                }
-            }
-            catch (UserCancellationException e)
+            if (Objects.equals(projectFile.getParentFile(), vsetFile.getParentFile()))
             {
-                LOG.info("Project load cancelled", e);
-                closeProject();
-                progressMonitor.cancelComplete(e);
+                // VSET file is the project file or they're in the same directory.
+                // Use a supporting files directory underneath by default
+                File supportingFilesDirectory = getDefaultSupportingFilesDirectory(projectFile);
+                handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, supportingFilesDirectory, loadOptionsModel);
             }
-            catch (Exception e)
+            else
             {
-                LOG.error("Error loading project", e);
-                closeProject();
-                progressMonitor.fail(e);
-            }
-            catch (Error e)
-            {
-                LOG.error("Error loading project", e);
-                progressMonitor.fail(e);
-                //noinspection ProhibitedExceptionThrown
-                throw e;
+                // VSET file is presumably already in a supporting files directory, so just use that directory by default
+                handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, vsetFile.getParentFile(), loadOptionsModel);
             }
         }
-
-        // TODO might be some edge case issue here if the tone calibration window was already open (based on old TODO comment)?
+        catch (UserCancellationException e)
+        {
+            LOG.info("Project load cancelled", e);
+            closeProject();
+            progressMonitor.cancelComplete(e);
+        }
+        catch (Exception e)
+        {
+            LOG.error("Error loading project", e);
+            closeProject();
+            progressMonitor.fail(e);
+        }
+        catch (Error e)
+        {
+            LOG.error("Error loading project", e);
+            progressMonitor.fail(e);
+            //noinspection ProhibitedExceptionThrown
+            throw e;
+        }
     }
 
     @Override
