@@ -56,12 +56,8 @@ public class RootObjectSceneController
         objectPoseListView.setItems(projectModel.getObjectPoseList());
         objectPoseListView.getSelectionModel().selectedItemProperty().addListener(settingsController.getChangeListener());
 
-        ObservableObjectPoseSettings defaultPose = new ObservableObjectPoseSettings();
-
         ObservableList<ObservableObjectPoseSettings> objectPoseList = projectModel.getObjectPoseList();
-
-        objectPoseList.add(defaultPose);
-        objectPoseListView.getSelectionModel().select(defaultPose);
+        objectPoseListView.getSelectionModel().select(0);
 
         objectPoseList.addListener((ListChangeListener<? super ObservableObjectPoseSettings>) change ->
         {

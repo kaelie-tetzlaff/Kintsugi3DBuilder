@@ -42,6 +42,18 @@ public class SynchronizedProjectModel implements ProjectModel
     }
 
     @Override
+    public final void reset(Runnable callback)
+    {
+        Platform.runLater(() -> baseModel.reset(callback));
+    }
+
+    @Override
+    public final void reset()
+    {
+        Platform.runLater(baseModel::reset);
+    }
+
+    @Override
     public final void parseXMLDocument(Document document, Runnable callback)
     {
         Platform.runLater(() -> baseModel.parseXMLDocument(document, callback));

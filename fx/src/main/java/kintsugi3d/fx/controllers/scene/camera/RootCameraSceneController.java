@@ -56,13 +56,9 @@ public class RootCameraSceneController
         cameraListView.setItems(projectModel.getCameraList());
         cameraListView.getSelectionModel().selectedItemProperty().addListener(settingsController.getChangeListener());
 
-        ObservableCameraSettings freeCam = new ObservableCameraSettings();
-        freeCam.setName("Free Camera");
+        cameraListView.getSelectionModel().select(0); // Select free camera
 
         ObservableList<ObservableCameraSettings> cameraList = projectModel.getCameraList();
-
-        cameraList.add(freeCam);
-        cameraListView.getSelectionModel().select(freeCam);
 
         cameraList.addListener((ListChangeListener<? super ObservableCameraSettings>) change ->
         {

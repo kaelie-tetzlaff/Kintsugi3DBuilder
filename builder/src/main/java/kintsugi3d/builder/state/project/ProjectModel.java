@@ -28,6 +28,17 @@ import java.io.File;
 public interface ProjectModel
 {
     /**
+     * Clears everything and populates with defaults, typically for creating a new project.
+     * @param callback
+     */
+    void reset(Runnable callback);
+
+    /**
+     * Clears everything and populates with defaults, typically for creating a new project.
+     */
+    void reset();
+
+    /**
      * Parses an XML document, typically read from a Kintsugi 3D Builder project file (.k3d) and sets up the lights, camera, etc.
      */
     void parseXMLDocument(Document document, Runnable callback);

@@ -19,6 +19,11 @@ import java.util.List;
 
 public interface LightGroupSettings<LightInstanceSettingType extends LightSettings>
 {
+    /**
+     * Light with default settings.
+     */
+    void addLight();
+
     void addLight(int index, double targetX, double targetY, double targetZ);
 
     void removeLight(int index);

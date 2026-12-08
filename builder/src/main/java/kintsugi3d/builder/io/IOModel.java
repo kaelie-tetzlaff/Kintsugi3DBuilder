@@ -71,7 +71,7 @@ public class IOModel implements IO
     private static final Logger LOG = LoggerFactory.getLogger(IOModel.class);
 
     private static final String OPEN_PROJECT_ERROR_MESSAGE = "An error occurred opening project";
-    private static final String LOADING_THREAD_NAME = "Loading Thread";
+    private static final String VIEW_SET_LOADING_THREAD_NAME = "View Set Loading Thread";
 
     private volatile IOHandler handler;
     private final AggregateProgressMonitor progressMonitor = new AggregateProgressMonitor();
@@ -221,7 +221,7 @@ public class IOModel implements IO
         closeProject(() ->
         {
             projectOpened.notify(new ProjectOpenedEvent(projectName));
-            new Thread(loader, LOADING_THREAD_NAME).start();
+            new Thread(loader, "Project Loading Thread").start();
         });
     }
 
@@ -340,7 +340,7 @@ public class IOModel implements IO
 
         if (projectFile.getName().endsWith(".vset"))
         {
-            loadViewSetFile(projectFile, projectFile);
+            requestViewSetLoad(projectFile, projectFile);
         }
         else
         {
@@ -353,7 +353,7 @@ public class IOModel implements IO
                     try
                     {
                         File vsetFile = new File(projectFile.getParent(), getViewSetFilenameFromXMLDocument(document));
-                        new Thread(() -> loadViewSetFile(projectFile, vsetFile), LOADING_THREAD_NAME).start();
+                        requestViewSetLoad(projectFile, vsetFile);
                     }
                     catch (IOException e)
                     {
@@ -366,6 +366,11 @@ public class IOModel implements IO
                 existingProjectLoadFail(e);
             }
         }
+    }
+
+    private void requestViewSetLoad(@NotNull File projectFile, File vsetFile)
+    {
+        new Thread(() -> loadViewSetFile(projectFile, vsetFile), VIEW_SET_LOADING_THREAD_NAME).start();
     }
 
     private static void existingProjectLoadFail(Exception e)
@@ -597,6 +602,7 @@ public class IOModel implements IO
             }
 
             handler.unload(onCloseComplete);
+            Global.state().getProjectModel().reset(); // clear and set up defaults for the next load.
         });
     }
 

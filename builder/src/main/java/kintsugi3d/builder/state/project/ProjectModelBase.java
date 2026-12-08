@@ -48,6 +48,8 @@ public abstract class ProjectModelBase<
 {
     protected static final String NULL_PROJECT_NAME = "No Project";
 
+    private static final boolean USE_STARTING_MAP = false;
+
     private final EnvironmentType noEnvironment = SerializableEnvironmentSettings.createNoEnvironment(this::constructEnvironmentSetting);
 
     protected abstract List<CameraType> getCameraList();
@@ -57,6 +59,75 @@ public abstract class ProjectModelBase<
     protected abstract List<LightGroupType> getLightGroupList();
 
     protected abstract List<ObjectPoseType> getObjectPoseList();
+
+    private void populateWithDefaults()
+    {
+        // Camera
+        CameraType freeCam = constructCameraSetting();
+        freeCam.setName("Free Camera");
+        getCameraList().add(freeCam);
+
+        // Environment and lights
+        List<EnvironmentType> environmentList = getEnvironmentList();
+        environmentList.add(noEnvironment);
+
+        LightGroupType lightGroup = constructLightGroupSetting();
+        getLightGroupList().add(lightGroup);
+
+        if (USE_STARTING_MAP)
+        {
+            EnvironmentType startingMap = constructEnvironmentSetting();
+            startingMap.setName("Environment 1");
+            environmentList.add(startingMap);
+        }
+        else
+        {
+            // Default spotlight if no environment map.
+            lightGroup.addLight();
+        }
+
+        // Object pose
+        ObjectPoseType defaultPose = constructObjectPoseSetting();
+        List<ObjectPoseType> objectPoseList = getObjectPoseList();
+        objectPoseList.add(defaultPose);
+    }
+
+    @Override
+    public final void reset(Runnable callback)
+    {
+        synchronized (getCameraList())
+        {
+            getCameraList().clear();
+        }
+
+        synchronized (getEnvironmentList())
+        {
+            getEnvironmentList().clear();
+        }
+
+        synchronized (getLightGroupList())
+        {
+            getLightGroupList().clear();
+        }
+
+        synchronized (getObjectPoseList())
+        {
+            getObjectPoseList().clear();
+        }
+
+        setColorCheckerFile(null);
+
+        // Reinitialize to defaults.
+        populateWithDefaults();
+
+        callback.run();
+    }
+
+    @Override
+    public final void reset()
+    {
+        reset(() -> {});
+    }
 
     @Override
     public final void parseXMLDocument(@NotNull Document document, Runnable callback)
@@ -82,6 +153,13 @@ public abstract class ProjectModelBase<
                     }
                 }
             }
+            else
+            {
+                synchronized (getCameraList())
+                {
+                    getCameraList().clear();
+                }
+            }
 
             Node environmentListNode = document.getElementsByTagName("EnvironmentList").item(0);
             if (environmentListNode != null)
@@ -104,6 +182,14 @@ public abstract class ProjectModelBase<
                     }
                 }
             }
+            else
+            {
+                synchronized (getEnvironmentList())
+                {
+                    getEnvironmentList().clear();
+                    getEnvironmentList().add(noEnvironment);
+                }
+            }
 
             Node lightGroupListNode = document.getElementsByTagName("LightGroupList").item(0);
             if (lightGroupListNode != null)
@@ -124,6 +210,13 @@ public abstract class ProjectModelBase<
                     }
                 }
             }
+            else
+            {
+                synchronized (getLightGroupList())
+                {
+                    getLightGroupList().clear();
+                }
+            }
 
             Node objectPoseListNode = document.getElementsByTagName("ObjectPoseList").item(0);
             if (objectPoseListNode != null)
@@ -142,6 +235,13 @@ public abstract class ProjectModelBase<
                                 (Element) objectPoseNode, this::constructObjectPoseSetting));
                         }
                     }
+                }
+            }
+            else
+            {
+                synchronized (getObjectPoseList())
+                {
+                    getObjectPoseList().clear();
                 }
             }
 
