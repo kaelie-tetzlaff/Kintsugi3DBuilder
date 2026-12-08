@@ -901,7 +901,7 @@ public class IOModel implements IO
         try
         {
             LOG.info("Awaiting light intensity calibration.");
-            if (latch.await(5L, TimeUnit.SECONDS)) // max 5 second timeout.
+            if (latch.await(15L, TimeUnit.SECONDS)) // max 5 second timeout.
             {
                 LOG.info("Light intensity calibration complete.");
             }
