@@ -285,7 +285,9 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
         }
         catch (UserCancellationException | RuntimeException | IOException | MeshImportException e)
         {
+            // Might be redundant for initial load but we need this for cleaning up if render views fail to initialize.
             close();
+            
             throw new InitializationException(e);
         }
     }
