@@ -373,8 +373,9 @@ public class IOModel implements IO
         new Thread(() -> loadViewSetFile(projectFile, vsetFile), VIEW_SET_LOADING_THREAD_NAME).start();
     }
 
-    private static void existingProjectLoadFail(Exception e)
+    private void existingProjectLoadFail(Exception e)
     {
+        closeProject();
         Global.state().getProjectModel().error(OPEN_PROJECT_ERROR_MESSAGE, e);
     }
 
