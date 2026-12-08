@@ -385,6 +385,7 @@ public class IOModel implements IO
     private void existingProjectLoadFail(Exception e)
     {
         closeProject();
+        progressMonitor.fail(e);
         Global.state().getProjectModel().error(OPEN_PROJECT_ERROR_MESSAGE, e);
     }
 
