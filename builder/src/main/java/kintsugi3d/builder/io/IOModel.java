@@ -904,8 +904,8 @@ public class IOModel implements IO
         Global.io().recalibrateLightIntensity(latch::countDown,
             throwable ->
             {
-                latch.countDown();
                 error.set(throwable);
+                latch.countDown();
             });
 
         // Intentionally wait until recalibration completes:

@@ -308,8 +308,8 @@ public class EyedropperController extends NonDataPageControllerBase
             apply(latch::countDown,
                 throwable ->
                 {
-                    latch.countDown();
                     error.set(throwable);
+                    latch.countDown();
                 });
 
             LOG.info("Awaiting light intensity calibration.");
