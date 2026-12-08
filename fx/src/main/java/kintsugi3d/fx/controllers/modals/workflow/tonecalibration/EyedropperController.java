@@ -852,7 +852,11 @@ public class EyedropperController extends NonDataPageControllerBase
                 throw new IllegalStateException(
                     "Light intensity reversion timed out.  The project state may no longer be consistent.  Please try again.");
             }
-            // If the lock was set to true, it apparently ran after all.
+
+            // If the lock was set to true, it apparently ran after all, go through the loop again, but await again to double-check.
+            latch.await(15L, TimeUnit.SECONDS);
+
+            // After 15 more seconds, if it's started but not finished we give up and state is just undefined.
         }
 
         LOG.info("Light intensity calibration reverted.");
@@ -887,6 +891,7 @@ public class EyedropperController extends NonDataPageControllerBase
                 else
                 {
                     LOG.warn("Light intensity reversion cancelled by timeout");
+                    lightIntensitiesPending.set(false);
                 }
             }
             else
