@@ -19,6 +19,7 @@ import kintsugi3d.app.RenderingBootstrap;
 import kintsugi3d.app.test.TestingProjectModel.ErrorMessage;
 import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.GlobalBootstrap;
+import kintsugi3d.builder.core.texture.StandardTexture;
 import kintsugi3d.builder.core.viewset.ViewSet;
 import kintsugi3d.builder.fit.SpecularFitRequest;
 import kintsugi3d.builder.fit.settings.ExportSettings;
@@ -34,11 +35,14 @@ import kintsugi3d.builder.io.metashape.MetashapeModel;
 import kintsugi3d.builder.io.usdz.USDZMetallicExporterFactory;
 import kintsugi3d.builder.io.usdz.USDZSpecularExporterFactory;
 import kintsugi3d.builder.preferences.GlobalUserPreferencesManager;
+import kintsugi3d.builder.rendering.ReadonlyImageBasedRenderable;
 import kintsugi3d.builder.rendering.Rendering;
+import kintsugi3d.builder.resources.project.texture.ReadonlyTextureResources;
 import kintsugi3d.builder.state.settings.GeneralSettingsModel;
 import kintsugi3d.builder.util.ApplicationFolders;
 import kintsugi3d.builder.util.logging.LogMessage;
 import kintsugi3d.builder.util.logging.LogMessageListener;
+import kintsugi3d.gl.core.ReadonlyTexture2D;
 import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
 import kintsugi3d.gl.vecmath.Vector3;
@@ -49,6 +53,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.event.Level;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
@@ -479,6 +485,42 @@ public class SmokeTest
             "Rodin/Processed dark 25",
             "rodinMetashape");
         verifyProject(90);
+
+        ReadonlyImageBasedRenderable<?> renderable = Global.io().getMainRenderable();
+        if (renderable != null)
+        {
+            ReadonlyTextureResources<?> textures = renderable.getResources().getTextureResources();
+            ReadonlyTexture2D<?> diffuse = textures.getTexture(StandardTexture.DIFFUSE_COLOR);
+
+            int[] actualPixels = diffuse.getColorTextureReader().readARGB();
+
+            File expectedFile = getTestResource("diffuseExpected.png");
+
+            try
+            {
+                BufferedImage expectedDiffuse = ImageIO.read(expectedFile);
+
+                int[] expectedPixels = expectedDiffuse.getRGB(0, 0, expectedDiffuse.getWidth(), expectedDiffuse.getHeight(),
+                    null, 0, expectedDiffuse.getWidth());
+
+                // TODO compare actual pixels with expected pixels
+            }
+            catch (IOException e)
+            {
+                fail(e);
+            }
+
+//            // If needed; could use to figure out expected (local only)
+//            // DON'T use saveToFile in the same run as checking expected
+//            try
+//            {
+//                diffuse.getColorTextureReader().saveToFile("PNG", expectedFile);
+//            }
+//            catch (IOException e)
+//            {
+//                fail(e);
+//            }
+        }
     }
 
     @Test
