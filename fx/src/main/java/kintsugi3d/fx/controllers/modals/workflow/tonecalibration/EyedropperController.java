@@ -327,7 +327,7 @@ public class EyedropperController extends NonDataPageControllerBase
                 {
                     String message = "Tone calibration application failed.  The project state may not be consistent.  Please try again.";
                     LOG.error(message, error.get());
-                    error(confirmationFailed, message);
+                    warning(confirmationFailed, message);
                     return false;
                 }
             }
@@ -335,7 +335,7 @@ public class EyedropperController extends NonDataPageControllerBase
             {
                 String message = "Tone calibration application timed out.  The project state may not be consistent.  Please try again.";
                 LOG.error(message);
-                error(confirmationFailed, message);
+                warning(confirmationFailed, message);
                 return false;
             }
         }
@@ -343,14 +343,14 @@ public class EyedropperController extends NonDataPageControllerBase
         {
             String failMessage = "Please ensure all fields are filled before submitting tone calibration.";
             LOG.error(failMessage);
-            error(confirmationFailed, failMessage);
+            warning(confirmationFailed, failMessage);
             return false;
         }
         catch (InterruptedException e)
         {
             String message = "Tone calibration application interrupted.";
             LOG.error(message, e);
-            error(message, e.getMessage());
+            warning(message, e.getMessage());
             return false;
         }
     }
@@ -385,14 +385,14 @@ public class EyedropperController extends NonDataPageControllerBase
             {
                 String message = "Tone calibration cancellation failed.";
                 LOG.error(message, e);
-                error(message, e.getMessage());
+                warning(message, e.getMessage());
                 return false;
             }
             catch (InterruptedException e)
             {
                 String message = "Tone calibration cancellation interrupted.";
                 LOG.error(message, e);
-                error(message, e.getMessage());
+                warning(message, e.getMessage());
                 return false;
             }
 
@@ -990,7 +990,7 @@ public class EyedropperController extends NonDataPageControllerBase
                 {
                     String couldNotSetFile = "Could not set file";
                     LOG.error(couldNotSetFile);
-                    error("Could not set file", "The color checker image could not be selected.");
+                    warning("Could not set file", "The color checker image could not be selected.");
                 }
             }
         }

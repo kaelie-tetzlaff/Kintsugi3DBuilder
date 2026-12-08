@@ -83,13 +83,13 @@ public class EyedropperImageSelectionController extends NonDataSelectionPageCont
                 }
                 catch (FileNotFoundException e)
                 {
-                    error("File not found", String.format("Could not find file: %s", view.getFullResImageFile()));
+                    warning("File not found", String.format("Could not find file: %s", view.getFullResImageFile()));
                     return false;
                 }
             }
             else
             {
-                error("No primary view selected", "No primary view selected.");
+                warning("No primary view selected", "No primary view selected.");
                 return false;
             }
         }
@@ -177,11 +177,11 @@ public class EyedropperImageSelectionController extends NonDataSelectionPageCont
                     Throwable cause = e.getCause();
                     if (cause != null)
                     {
-                        error(e.getMessage(), cause.getMessage());
+                        warning(e.getMessage(), cause.getMessage());
                     }
                     else
                     {
-                        error(message, e.getMessage());
+                        warning(message, e.getMessage());
                     }
                     return false;
                 }
