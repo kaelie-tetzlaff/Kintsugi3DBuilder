@@ -285,6 +285,7 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
         }
         catch (UserCancellationException | RuntimeException | IOException | MeshImportException e)
         {
+            close();
             throw new InitializationException(e);
         }
     }
