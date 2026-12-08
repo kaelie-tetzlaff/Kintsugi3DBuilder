@@ -65,6 +65,8 @@ import java.nio.file.StandardCopyOption;
 import java.util.Locale;
 import java.util.Map.Entry;
 import java.util.Objects;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 public class IOModel implements IO
 {
@@ -881,5 +883,38 @@ public class IOModel implements IO
                 finishedCallback.run();
             }
         });
+    }
+
+    @Override
+    public final void awaitRecalibrateLightIntensity()
+    {
+        CountDownLatch latch = new CountDownLatch(1);
+
+        // Since we're skipping the whole eyedropper page, we need to calibrate light intensity here instead so that the option has an effect.
+        Global.io().recalibrateLightIntensity(latch::countDown);
+
+        // Intentionally wait until recalibration completes:
+        // should not take long and this version wants to block the UI thread to avoid race conditions.
+        try
+        {
+            LOG.info("Awaiting light intensity calibration.");
+            if (latch.await(5L, TimeUnit.SECONDS)) // max 5 second timeout.
+            {
+                LOG.info("Light intensity calibration complete.");
+            }
+            else
+            {
+                String message = "Light intensity recalibration timed out.  The project state may not be consistent.  Please try again.";
+                LOG.error(message);
+                throw new IllegalStateException(message);
+            }
+
+        }
+        catch (InterruptedException e)
+        {
+            String message = "Light intensity recalibration interrupted.  The project state may not be consistent.  Please try again.";
+            LOG.error(message, e);
+            throw new IllegalStateException(message, e);
+        }
     }
 }

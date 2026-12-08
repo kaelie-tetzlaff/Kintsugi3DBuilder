@@ -35,8 +35,6 @@ import java.io.FileNotFoundException;
 import java.util.AbstractMap.SimpleEntry;
 import java.util.*;
 import java.util.Map.Entry;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
 public class EyedropperImageSelectionController extends NonDataSelectionPageController
 {
@@ -166,26 +164,25 @@ public class EyedropperImageSelectionController extends NonDataSelectionPageCont
             // Clear any previously selected color checker file and associated tone calibration.
             if (tryAdvanceForFile(null))
             {
-                CountDownLatch latch = new CountDownLatch(1);
-
-                // Since we're skipping the whole eyedropper page, we need to calibrate light intensity here instead so that the option has an effect.
-                Global.io().recalibrateLightIntensity(latch::countDown);
-
-                // Intentionally wait until recalibration completes:
-                // should not take long and this version wants to block the UI thread to avoid race conditions.
                 try
                 {
-                    LOG.info("Awaiting light intensity calibration.");
-                    latch.await(5L, TimeUnit.SECONDS); // max 5 second timeout.
-                    LOG.info("Light intensity calibration complete.");
-
+                    Global.io().awaitRecalibrateLightIntensity();
                     return true;
                 }
-                catch (InterruptedException e)
+                catch (RuntimeException e)
                 {
-                    String message = "Light intensity recalibration interrupted.  The project state may no longer be consistent.  Please try again.";
+                    String message = "Light intensity recalibration failed.";
                     LOG.error(message, e);
-                    error("Operation interrupted", message);
+
+                    Throwable cause = e.getCause();
+                    if (cause != null)
+                    {
+                        error(e.getMessage(), cause.getMessage());
+                    }
+                    else
+                    {
+                        error(message, e.getMessage());
+                    }
                     return false;
                 }
             }

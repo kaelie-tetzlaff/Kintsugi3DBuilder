@@ -89,6 +89,7 @@ public interface IO
     File getViewSetFileForProject(File projectFile) throws IOException;
 
     void recalibrateLightIntensity(Runnable finishedCallback);
+    void awaitRecalibrateLightIntensity();
 
     /**
      * Saves the project, including textures and glTF model.  If the project file is not a .vset, the .vset will be created in a supporting files directory.

@@ -297,34 +297,23 @@ public class EyedropperController extends NonDataPageControllerBase
     {
         try
         {
-            // light intensities depend on whether inverse-square attenuation is enabled
-            CountDownLatch latch = new CountDownLatch(1);
-
-            // For the actual confirmation, we need to make sure that no rendering thread calculations (i.e. light intensities) are pending.
-            apply(latch::countDown);
-
-            LOG.info("Awaiting light intensity calibration.");
-
-            // Intentionally wait until recalibration completes:
-            // should not take long and this version wants to block the UI thread to avoid race conditions.
-            latch.await(5L, TimeUnit.SECONDS); // max 5 second timeout.
-
-            LOG.info("Light intensity calibration complete.");
-
+            Global.io().awaitRecalibrateLightIntensity();
             return true;
         }
         catch (RuntimeException e)
         {
-            String failMessage = "Please ensure all fields are filled before submitting tone calibration.";
-            LOG.error(failMessage);
-            error("Confirmation failed", failMessage);
-            return false;
-        }
-        catch (InterruptedException e)
-        {
-            String message = "Tone calibration application interupted.";
+            String message = "Light intensity recalibration failed.";
             LOG.error(message, e);
-            error(message, e.getMessage());
+
+            Throwable cause = e.getCause();
+            if (cause != null)
+            {
+                error(e.getMessage(), cause.getMessage());
+            }
+            else
+            {
+                error(message, e.getMessage());
+            }
             return false;
         }
     }
@@ -355,9 +344,16 @@ public class EyedropperController extends NonDataPageControllerBase
             {
                 awaitRevertLightIntensity();
             }
+            catch (RuntimeException e)
+            {
+                String message = "Tone calibration cancellation failed.";
+                LOG.error(message, e);
+                error(message, e.getMessage());
+                return false;
+            }
             catch (InterruptedException e)
             {
-                String message = "Tone calibration cancellation interupted.";
+                String message = "Tone calibration cancellation interrupted.";
                 LOG.error(message, e);
                 error(message, e.getMessage());
                 return false;
@@ -800,9 +796,14 @@ public class EyedropperController extends NonDataPageControllerBase
 
         // Intentionally wait until recalibration completes:
         // should not take long and this version wants to block the UI thread to avoid race conditions.
-        latch.await(5L, TimeUnit.SECONDS); // max 5 second timeout.
-
-        LOG.info("Light intensity calibration reverted.");
+        if (latch.await(5L, TimeUnit.SECONDS)) // max 5 second timeout.
+        {
+            LOG.info("Light intensity calibration reverted.");
+        }
+        else
+        {
+            throw new IllegalStateException("Light intensity reversion timed out.  The project state may no longer be consistent.  Please try again.");
+        }
     }
 
     private void revertLightIntensity(Runnable finishedCallback)
