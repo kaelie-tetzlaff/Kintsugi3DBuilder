@@ -24,6 +24,7 @@ import org.w3c.dom.Document;
 
 import javax.xml.parsers.ParserConfigurationException;
 import java.io.File;
+import java.util.function.Consumer;
 
 /**
  * Wraps project model for thread safety when accessed from the graphics thread
@@ -54,9 +55,9 @@ public class SynchronizedProjectModel implements ProjectModel
     }
 
     @Override
-    public final void parseXMLDocument(Document document, Runnable callback)
+    public final void parseXMLDocument(Document document, Runnable callback, Consumer<RuntimeException> errorCallback)
     {
-        Platform.runLater(() -> baseModel.parseXMLDocument(document, callback));
+        Platform.runLater(() -> baseModel.parseXMLDocument(document, callback, errorCallback));
     }
 
     @Override

@@ -26,6 +26,7 @@ import javax.xml.parsers.ParserConfigurationException;
 import java.io.File;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 /**
  * Base class that primarily handles serialization in a UI-agnostic manner (no JavaFX coupling)
@@ -130,7 +131,7 @@ public abstract class ProjectModelBase<
     }
 
     @Override
-    public final void parseXMLDocument(@NotNull Document document, Runnable callback)
+    public final void parseXMLDocument(@NotNull Document document, Runnable callback, Consumer<RuntimeException> errorCallback)
     {
         try
         {
@@ -263,8 +264,7 @@ public abstract class ProjectModelBase<
 
             reset(); // Make sure that the project model is in a valid state as a postcondition of this method.
 
-            //noinspection ProhibitedExceptionThrown
-            throw e;
+            errorCallback.accept(e);
         }
     }
 

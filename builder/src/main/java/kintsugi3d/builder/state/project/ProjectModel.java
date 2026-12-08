@@ -21,6 +21,7 @@ import org.w3c.dom.Document;
 
 import javax.xml.parsers.ParserConfigurationException;
 import java.io.File;
+import java.util.function.Consumer;
 
 /**
  * Interface accessible from both the graphics thread and JavaFX for managing project state
@@ -41,7 +42,7 @@ public interface ProjectModel
     /**
      * Parses an XML document, typically read from a Kintsugi 3D Builder project file (.k3d) and sets up the lights, camera, etc.
      */
-    void parseXMLDocument(Document document, Runnable callback);
+    void parseXMLDocument(Document document, Runnable callback, Consumer<RuntimeException> errorCallback);
 
     /**
      * Converts this project to an XML document that can be saved, typically as a Kintsugi 3D Builder project file (.k3d)

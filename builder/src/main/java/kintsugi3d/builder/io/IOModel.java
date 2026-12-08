@@ -355,18 +355,20 @@ public class IOModel implements IO
             {
                 Document document = openProjectFileAsXMLDocument(projectFile);
 
-                Global.state().getProjectModel().parseXMLDocument(document, () ->
-                {
-                    try
+                Global.state().getProjectModel().parseXMLDocument(document,
+                    () ->
                     {
-                        File vsetFile = new File(projectFile.getParent(), getViewSetFilenameFromXMLDocument(document));
-                        requestViewSetLoad(projectFile, vsetFile);
-                    }
-                    catch (IOException e)
-                    {
-                        existingProjectLoadFail(e);
-                    }
-                });
+                        try
+                        {
+                            File vsetFile = new File(projectFile.getParent(), getViewSetFilenameFromXMLDocument(document));
+                            requestViewSetLoad(projectFile, vsetFile);
+                        }
+                        catch (IOException e)
+                        {
+                            existingProjectLoadFail(e);
+                        }
+                    },
+                    this::existingProjectLoadFail);
             }
             catch (RuntimeException | SAXException | IOException | ParserConfigurationException e)
             {
