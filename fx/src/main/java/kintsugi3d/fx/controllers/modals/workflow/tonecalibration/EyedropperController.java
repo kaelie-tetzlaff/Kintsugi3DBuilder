@@ -839,18 +839,7 @@ public class EyedropperController extends NonDataPageControllerBase
         // because there could theoretically be a race condition where the light intensity calculation is queued but hasn't run yet.
         // So long as this is also running on the rendering thread we should be good since
         // this method will block any subsequence UI interactions until the reversion completes.
-        Rendering.runLater(() ->
-        {
-            // If it timed out, don't try to proceed.
-            if (lock.compareAndSet(false, true))
-            {
-                revertLightIntensity(latch::countDown);
-            }
-            else
-            {
-                LOG.warn("Light intensity reversion cancelled by timeout");
-            }
-        });
+        Rendering.runLater(() -> revertLightIntensity(latch::countDown, lock));
 
         LOG.info("Reverting light intensity calibration.");
 
@@ -869,33 +858,41 @@ public class EyedropperController extends NonDataPageControllerBase
         LOG.info("Light intensity calibration reverted.");
     }
 
-    private void revertLightIntensity(Runnable finishedCallback)
+    private void revertLightIntensity(Runnable finishedCallback, AtomicBoolean lock)
     {
         synchronized (lightIntensitiesPending)
         {
             // Make sure that we don't already have a recalibration in progress.
             if (lightIntensitiesPending.compareAndSet(false, true))
             {
-                try
+                // If it timed out, don't try to proceed.
+                if (lock.compareAndSet(false, true))
                 {
-                    ViewSet viewSet = Global.io().getLoadedViewSet();
-
-                    // revert light intensity
-                    for (int i = 0; i < prevLightIntensities.length; i++)
+                    try
                     {
-                        viewSet.setLightIntensity(i, prevLightIntensities[i]);
+                        ViewSet viewSet = Global.io().getLoadedViewSet();
+
+                        // revert light intensity
+                        for (int i = 0; i < prevLightIntensities.length; i++)
+                        {
+                            viewSet.setLightIntensity(i, prevLightIntensities[i]);
+                        }
+                    }
+                    finally
+                    {
+                        finishedCallback.run();
+                        lightIntensitiesPending.set(false);
                     }
                 }
-                finally
+                else
                 {
-                    finishedCallback.run();
-                    lightIntensitiesPending.set(false);
+                    LOG.warn("Light intensity reversion cancelled by timeout");
                 }
             }
             else
             {
                 // Try again next time the rendering thread ticks.
-                Rendering.runLater(() -> revertLightIntensity(finishedCallback));
+                Rendering.runLater(() -> revertLightIntensity(finishedCallback, lock));
             }
         }
     }
