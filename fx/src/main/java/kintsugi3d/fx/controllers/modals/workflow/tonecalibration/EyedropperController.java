@@ -184,8 +184,8 @@ public class EyedropperController extends NonDataPageControllerBase
         curveValuesRoot.disableProperty().bind(useCurveCheckbox.selectedProperty().not());
         flatfieldCheckbox.disableProperty().bind(distanceCompensationCheckbox.selectedProperty().not());
 
-        useCurveCheckbox.selectedProperty().addListener(obs -> apply());
-        distanceCompensationCheckbox.selectedProperty().addListener(obs -> apply());
+        useCurveCheckbox.selectedProperty().addListener(obs -> tryApply());
+        distanceCompensationCheckbox.selectedProperty().addListener(obs -> tryApply());
 
         projectSettingsManager.bindBooleanSetting(flatfieldCheckbox, "flatfieldCorrected");
 
@@ -273,7 +273,7 @@ public class EyedropperController extends NonDataPageControllerBase
         setImage(getColorCheckerFile());
 
         // Make sure the internal view set and the rendered 3D viewport reflects the data in the UI.
-        apply();
+        tryApply();
     }
 
     private @Nullable File getColorCheckerFile()
@@ -311,6 +311,13 @@ public class EyedropperController extends NonDataPageControllerBase
             LOG.info("Light intensity calibration complete.");
 
             return true;
+        }
+        catch (RuntimeException e)
+        {
+            String failMessage = "Please ensure all fields are filled before submitting tone calibration.";
+            LOG.error(failMessage);
+            error("Confirmation failed", failMessage);
+            return false;
         }
         catch (InterruptedException e)
         {
@@ -648,7 +655,7 @@ public class EyedropperController extends NonDataPageControllerBase
             updateFinalSelectRect(partnerRectangle);
 
             // auto-apply if possible
-            apply();
+            tryApply();
 
             sourceButton.getStyleClass().remove("button-selected");
             sourceButton.setText(DEFAULT_BUTTON_TEXT);
@@ -706,7 +713,7 @@ public class EyedropperController extends NonDataPageControllerBase
         TextField sourceTxtField = (TextField) event.getSource();
         updateFinalSelectRect(rectangleForTextField.get(sourceTxtField));
 
-        apply();
+        tryApply();
     }
 
     /**
@@ -721,9 +728,16 @@ public class EyedropperController extends NonDataPageControllerBase
         recalibrateLightIntensity(finishedCallback);
     }
 
-    private void apply()
+    private void tryApply()
     {
-        apply(() -> {});
+        try
+        {
+            apply(() -> {});
+        }
+        catch (RuntimeException e)
+        {
+            LOG.error("Error occurred while auto-applying tone calibration settings.");
+        }
     }
 
     private void applyLuminanceEncoding()
@@ -731,27 +745,17 @@ public class EyedropperController extends NonDataPageControllerBase
         // Always safe to run this synchronously.
         if (useCurveCheckbox.selectedProperty().get())
         {
-            try
-            {
-                Global.io().getLoadedViewSet().setLuminanceEncoding(
-                    LINEAR_LUMINANCE_VALUES,
-                    new byte[]
-                        {
-                            (byte) Integer.parseInt(txtField1.getText()),
-                            (byte) Integer.parseInt(txtField2.getText()),
-                            (byte) Integer.parseInt(txtField3.getText()),
-                            (byte) Integer.parseInt(txtField4.getText()),
-                            (byte) Integer.parseInt(txtField5.getText()),
-                            (byte) Integer.parseInt(txtField6.getText())
-                        });
-            }
-            catch (NumberFormatException e)
-            {
-                //TODO: PROBABLY CHANGE THIS VERIFICATION METHOD
-                String failMessage = "Please fill all fields and load a model before performing tone calibration.";
-                LOG.error(failMessage);
-                error("Apply failed", failMessage);
-            }
+            Global.io().getLoadedViewSet().setLuminanceEncoding(
+                LINEAR_LUMINANCE_VALUES,
+                new byte[]
+                    {
+                        (byte) Integer.parseInt(txtField1.getText()),
+                        (byte) Integer.parseInt(txtField2.getText()),
+                        (byte) Integer.parseInt(txtField3.getText()),
+                        (byte) Integer.parseInt(txtField4.getText()),
+                        (byte) Integer.parseInt(txtField5.getText()),
+                        (byte) Integer.parseInt(txtField6.getText())
+                    });
         }
         else
         {
