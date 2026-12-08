@@ -286,11 +286,16 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
         try
         {
             // Wait up to 5 seconds for the rendering thread request to started, which should be almost instantaneous.
-            startLatch.await(5, TimeUnit.SECONDS);
-
-            // Once the render request is running it should eventually hit the countDown in the finally block.
-            // So it's safe to wait indefinitely for this one.
-            finishedLatch.await();
+            if (startLatch.await(5, TimeUnit.SECONDS))
+            {
+                // Once the render request is running it should eventually hit the countDown in the finally block.
+                // So it's safe to wait indefinitely for this one.
+                finishedLatch.await();
+            }
+            else
+            {
+                LOG.warn("Timed out waiting for loading thread to start.");
+            }
         }
         catch (InterruptedException e)
         {
