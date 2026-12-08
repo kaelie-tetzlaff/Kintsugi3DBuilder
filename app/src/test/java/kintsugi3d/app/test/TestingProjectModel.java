@@ -18,7 +18,11 @@ package kintsugi3d.app.test;
 import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.texture.ImageReplacer;
 import kintsugi3d.builder.state.project.*;
+import kintsugi3d.fx.controllers.scene.camera.ObservableCameraSettings;
 import kintsugi3d.fx.controllers.scene.environment.ObservableEnvironmentSettings;
+import kintsugi3d.fx.controllers.scene.lights.ObservableLightGroupSettings;
+import kintsugi3d.fx.controllers.scene.lights.ObservableLightSettings;
+import kintsugi3d.fx.controllers.scene.object.ObservableObjectPoseSettings;
 import kintsugi3d.gl.interactive.DefaultProgressMonitor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -31,7 +35,7 @@ import java.util.Collections;
 import java.util.List;
 
 public class TestingProjectModel extends ProjectModelBase<SerializableCameraSettings, SerializableEnvironmentSettings,
-    SerializableLightGroupSettings<SerializableLightSettings>, SerializableLightSettings, SerializableObjectPoseSettings>
+    SerializableLightGroupSettings<ObservableLightSettings>, ObservableLightSettings, SerializableObjectPoseSettings>
 {
     public static final class ErrorMessage
     {
@@ -61,7 +65,7 @@ public class TestingProjectModel extends ProjectModelBase<SerializableCameraSett
     private final List<ErrorMessage> errors = Collections.synchronizedList(new ArrayList<>(1));
     private final List<ErrorMessage> warnings = Collections.synchronizedList(new ArrayList<>(1));
     private final List<SerializableCameraSettings> cameraList = new ArrayList<>(0);
-    private final List<SerializableLightGroupSettings<SerializableLightSettings>> lightList = new ArrayList<>(0);
+    private final List<SerializableLightGroupSettings<ObservableLightSettings>> lightList = new ArrayList<>(0);
     private final List<SerializableObjectPoseSettings> objectList = new ArrayList<>(0);
     private final List<SerializableEnvironmentSettings> environmentList = new ArrayList<>(0);
 
@@ -100,7 +104,7 @@ public class TestingProjectModel extends ProjectModelBase<SerializableCameraSett
 
     @SuppressWarnings("AssignmentOrReturnOfFieldWithMutableType")
     @Override
-    public final @NotNull List<SerializableLightGroupSettings<SerializableLightSettings>> getLightGroupList()
+    public final @NotNull List<SerializableLightGroupSettings<ObservableLightSettings>> getLightGroupList()
     {
         return lightList;
     }
@@ -115,7 +119,7 @@ public class TestingProjectModel extends ProjectModelBase<SerializableCameraSett
     @Override
     protected final SerializableCameraSettings constructCameraSetting()
     {
-        throw new UnsupportedOperationException();
+        return new ObservableCameraSettings();
     }
 
     @Override
@@ -125,15 +129,15 @@ public class TestingProjectModel extends ProjectModelBase<SerializableCameraSett
     }
 
     @Override
-    protected final SerializableLightGroupSettings<SerializableLightSettings> constructLightGroupSetting()
+    protected final SerializableLightGroupSettings<ObservableLightSettings> constructLightGroupSetting()
     {
-        throw new UnsupportedOperationException();
+        return new ObservableLightGroupSettings("test");
     }
 
     @Override
     protected final SerializableObjectPoseSettings constructObjectPoseSetting()
     {
-        throw new UnsupportedOperationException();
+        return new ObservableObjectPoseSettings();
     }
 
     @Override
