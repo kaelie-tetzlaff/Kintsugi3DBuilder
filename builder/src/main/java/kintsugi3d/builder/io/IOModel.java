@@ -234,11 +234,24 @@ public class IOModel implements IO
             {
                 handler.loadFromLooseFiles(newProjectFile, internalName, xmlFile, viewSetLoadOptions, loadOptionsModel);
             }
+            catch (UserCancellationException e)
+            {
+                LOG.error("loadFromLooseFiles cancelled", e);
+                closeProject();
+                progressMonitor.cancelComplete(e);
+            }
             catch (Exception e)
             {
                 LOG.error("loadFromLooseFiles failed", e);
                 closeProject();
                 progressMonitor.fail(e);
+            }
+            catch (Error e)
+            {
+                LOG.error("Error loading project", e);
+                progressMonitor.fail(e);
+                //noinspection ProhibitedExceptionThrown
+                throw e;
             }
         });
     }
@@ -253,11 +266,24 @@ public class IOModel implements IO
                 viewSetLoadOptions.setUUID(getLoadedViewSetOrNull() != null ? getLoadedViewSetOrNull().getUUID() : null);
                 handler.loadFromLooseFiles(currentProjectFile, internalName, xmlFile, viewSetLoadOptions, loadOptionsModel);
             }
+            catch (UserCancellationException e)
+            {
+                LOG.error("hotSwapLooseFiles cancelled", e);
+                closeProject();
+                progressMonitor.cancelComplete(e);
+            }
             catch (Exception e)
             {
                 LOG.error("hotSwapLooseFiles failed", e);
                 closeProject();
                 progressMonitor.fail(e);
+            }
+            catch (Error e)
+            {
+                LOG.error("Error loading project", e);
+                progressMonitor.fail(e);
+                //noinspection ProhibitedExceptionThrown
+                throw e;
             }
         });
     }
@@ -271,11 +297,24 @@ public class IOModel implements IO
             {
                 handler.loadFromMetashapeModel(newProjectFile, model, loadOptionsModel);
             }
+            catch (UserCancellationException e)
+            {
+                LOG.error("loadFromMetashapeModel cancelled", e);
+                closeProject();
+                progressMonitor.cancelComplete(e);
+            }
             catch (Exception e)
             {
                 LOG.error("loadFromMetashapeModel failed", e);
                 closeProject();
                 progressMonitor.fail(e);
+            }
+            catch (Error e)
+            {
+                LOG.error("Error loading project", e);
+                progressMonitor.fail(e);
+                //noinspection ProhibitedExceptionThrown
+                throw e;
             }
         });
     }

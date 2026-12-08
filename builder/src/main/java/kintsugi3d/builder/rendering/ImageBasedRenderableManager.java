@@ -18,7 +18,10 @@ package kintsugi3d.builder.rendering;
 import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.viewset.ViewSet;
 import kintsugi3d.builder.fit.settings.ExportSettings;
-import kintsugi3d.builder.io.*;
+import kintsugi3d.builder.io.IOHandler;
+import kintsugi3d.builder.io.ReadonlyLoadOptionsModel;
+import kintsugi3d.builder.io.ViewSetLoadOptions;
+import kintsugi3d.builder.io.ViewSetWriterToVSET;
 import kintsugi3d.builder.io.events.ProjectLoadedEvent;
 import kintsugi3d.builder.io.events.ProjectLoadedListener;
 import kintsugi3d.builder.io.events.ProjectProcessedEvent;
@@ -59,6 +62,8 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.*;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 public class ImageBasedRenderableManager<ContextType extends Context<ContextType>>
@@ -175,7 +180,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
      * @throws UserCancellationException
      */
     private void loadInstance(@Nullable File newProjectFile, String internalName, @NotNull Builder<ContextType> builder)
-        throws UserCancellationException
+        throws UserCancellationException, InitializationException
     {
         ViewSet viewSet = Objects.requireNonNull(builder.getViewSet(), "Builder must have a view set assigned.");
         loadedViewSet = viewSet;
@@ -243,6 +248,9 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
 
         newInstance.setLoadingMonitor(new BackendProgressMonitor(newInstance, progressMonitor));
 
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<Throwable> exceptionRef = new AtomicReference<>();
+
         // Use the runLater system so that the rendering loop knows that an operation that might take longer is queued.
         Rendering.runLater(() ->
         {
@@ -250,20 +258,55 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
             {
                 initializeInstance(newInstance);
             }
-            catch (InitializationException e)
+            catch (InitializationException|RuntimeException e)
             {
                 if (e.getCause() instanceof UserCancellationException)
                 {
                     LOG.info("Cancellation occurred while initializing new instance.", e);
+                    exceptionRef.set(e.getCause());
                 }
                 else
                 {
                     LOG.error("Error occurred while initializing new instance.", e);
+                    exceptionRef.set(e);
                 }
 
                 newInstance.close();
             }
+            finally
+            {
+                latch.countDown();
+            }
         });
+
+        // Keep the loading thread alive for handling exceptions until loading is finished.
+        try
+        {
+            latch.await();
+        }
+        catch (InterruptedException e)
+        {
+            LOG.warn("Loading thread interrupted while waiting for loading to complete.", e);
+        }
+
+        Throwable exception = exceptionRef.get();
+        if (exception != null)
+        {
+            //noinspection ChainOfInstanceofChecks
+            if (exception instanceof UserCancellationException)
+            {
+                throw (UserCancellationException) exception;
+            }
+            else if (exception instanceof InitializationException)
+            {
+                throw (InitializationException) exception;
+            }
+            else // Must be RuntimeException
+            {
+                //noinspection ProhibitedExceptionThrown
+                throw (RuntimeException) exception;
+            }
+        }
     }
 
     private void initializeInstance(@NotNull ImageBasedRenderingEngine<ContextType> newInstance) throws InitializationException
@@ -338,7 +381,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     @Override
     public final void loadFromVSETFile(
         String internalName, @NotNull File vsetFile, File supportingFilesDirectory, ReadonlyLoadOptionsModel loadOptions)
-        throws UserCancellationException, MeshImportException, IOException
+        throws InitializationException, UserCancellationException, MeshImportException, IOException
     {
         progressMonitor.start();
         progressMonitor.setProcessName("Load from File");
@@ -358,11 +401,6 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
                 logMeshImportException(e);
                 throw e;
             }
-            catch (IOException|RuntimeException e)
-            {
-                logGenericException(e);
-                throw e;
-            }
 
             loadInstance(null, internalName, builder);
         }
@@ -371,11 +409,16 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
             logUserCancellation(e);
             throw e;
         }
+        catch (IOException|RuntimeException e)
+        {
+            logGenericException(e);
+            throw e;
+        }
     }
 
     @Override
     public final void loadFromMetashapeModel(File newProjectFile, @NotNull MetashapeModel model, ReadonlyLoadOptionsModel loadOptionsModel)
-        throws UserCancellationException, MissingImagesException, MeshImportException, IOException, XMLStreamException
+        throws InitializationException, UserCancellationException, MissingImagesException, MeshImportException, IOException, XMLStreamException
     {
         progressMonitor.start();
         progressMonitor.setProcessName("Load from Agisoft Project");

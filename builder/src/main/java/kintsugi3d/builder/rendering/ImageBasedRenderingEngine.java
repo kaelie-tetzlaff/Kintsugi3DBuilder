@@ -34,7 +34,6 @@ import kintsugi3d.builder.rendering.components.snap.ViewSelection;
 import kintsugi3d.builder.rendering.components.snap.ViewSelectionImpl;
 import kintsugi3d.builder.rendering.components.split.SplitScreenComponent;
 import kintsugi3d.builder.resources.DynamicResourceLoader;
-import kintsugi3d.builder.resources.DynamicResourceManager;
 import kintsugi3d.builder.resources.project.GraphicsResourcesImageSpace;
 import kintsugi3d.builder.resources.project.GraphicsResourcesImageSpace.Builder;
 import kintsugi3d.builder.resources.project.MeshImportException;
@@ -71,6 +70,8 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
 {
     private static final Logger LOG = LoggerFactory.getLogger(ImageBasedRenderingEngine.class);
 
+    public static final String NOT_INITIALIZED_MESSAGE = "Renderable has not been initialized.";
+
     private final ContextType context;
 
     private volatile @NotNull ProgressMonitor loadingMonitor = new DefaultProgressMonitor();
@@ -80,23 +81,23 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
     private @Nullable GraphicsResourcesImageSpace<ContextType> resources;
     private final boolean managedResources;
 
-    private VertexBuffer<ContextType> rectangleVertices;
+    private @Nullable VertexBuffer<ContextType> rectangleVertices;
 
     private final String internalName;
 
     private final @NotNull SceneModel sceneModel;
 
-    private ProgramObject<ContextType> simpleTexProgram;
-    private DrawableResource<ContextType> simpleTexDrawable;
+    private @Nullable ProgramObject<ContextType> simpleTexProgram;
+    private @Nullable DrawableResource<ContextType> simpleTexDrawable;
 
-    private SplitScreenComponent<ContextType> lightCalibrationSplitScreen;
-    private LightCalibrationRoot<ContextType> lightCalibration;
-    private LitRoot<ContextType> litRoot;
-    private LitRoot<ContextType> lightCalibration3DRoot;
+    private @Nullable SplitScreenComponent<ContextType> lightCalibrationSplitScreen;
+    private @Nullable LightCalibrationRoot<ContextType> lightCalibration;
+    private @Nullable LitRoot<ContextType> litRoot;
+    private @Nullable LitRoot<ContextType> lightCalibration3DRoot;
 
-    private RenderingSubject<ContextType> subject;
+    private @Nullable RenderingSubject<ContextType> subject;
 
-    private DynamicResourceLoader<ContextType> dynamicResourceLoader;
+    private @Nullable DynamicResourceLoader<ContextType> dynamicResourceLoader;
     private final @NotNull SceneViewportModel sceneViewportModel;
 
     private static final int SHADING_FRAMEBUFFER_COUNT = 2;
@@ -185,15 +186,15 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
         return projectLoaded;
     }
 
-    public final RenderingSubject<ContextType> getSubject()
+    public final @NotNull RenderingSubject<ContextType> getSubject()
     {
-        return subject;
+        return Objects.requireNonNull(subject, NOT_INITIALIZED_MESSAGE);
     }
 
     @Override
     public final @NotNull GraphicsResourcesImageSpace<ContextType> getResources()
     {
-        return Objects.requireNonNull(resources, "Renderable has not been initialized.");
+        return Objects.requireNonNull(resources, NOT_INITIALIZED_MESSAGE);
     }
 
     public final @Nullable GraphicsResourcesImageSpace<ContextType> getResourcesOrNull()
@@ -202,9 +203,9 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
     }
 
     @Override
-    public final DynamicResourceManager getDynamicResourceManager()
+    public final @NotNull DynamicResourceLoader<ContextType> getDynamicResourceManager()
     {
-        return dynamicResourceLoader;
+        return Objects.requireNonNull(dynamicResourceLoader, NOT_INITIALIZED_MESSAGE);
     }
 
     @Override
@@ -212,12 +213,14 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
     {
         try
         {
-            simpleTexProgram = context.getShaderProgramBuilder()
-                    .addShader(ShaderType.VERTEX, new File(new File(new File("shaders"), "common"), "texture.vert"))
-                    .addShader(ShaderType.FRAGMENT, new File(new File(new File("shaders"), "common"), "texture.frag"))
-                    .createProgram();
+            ProgramObject<ContextType> newProgram = context.getShaderProgramBuilder()
+                .addShader(ShaderType.VERTEX, new File(new File(new File("shaders"), "common"), "texture.vert"))
+                .addShader(ShaderType.FRAGMENT, new File(new File(new File("shaders"), "common"), "texture.frag"))
+                .createProgram();
+            simpleTexProgram = newProgram;
 
-            rectangleVertices = context.createRectangle();
+            VertexBuffer<ContextType> newVertices = context.createRectangle();
+            rectangleVertices = newVertices;
 
             if (resourceBuilder != null)
             {
@@ -231,8 +234,8 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
 
             assert resources != null;
 
-            simpleTexDrawable = context.createDrawable(simpleTexProgram);
-            simpleTexDrawable.addVertexBuffer("position", rectangleVertices);
+            simpleTexDrawable = context.createDrawable(newProgram);
+            simpleTexDrawable.addVertexBuffer("position", newVertices);
 
             ViewSelection viewSelection = new ViewSelectionImpl(getViewSet(), sceneModel);
 
@@ -280,18 +283,8 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
 //            // Flush to prevent timeout
 //            context.flush();
         }
-        catch (UserCancellationException e)
+        catch (UserCancellationException | RuntimeException | IOException | MeshImportException e)
         {
-            LOG.info("User cancelled operation while initializing ProjectRenderingEngine:", e);
-            close();
-            loadingMonitor.cancelComplete(e);
-            throw new InitializationException(e);
-        }
-        catch (RuntimeException|IOException|MeshImportException e)
-        {
-            LOG.error("Error occurred initializing ProjectRenderingEngine:", e);
-            close();
-            loadingMonitor.fail(e);
             throw new InitializationException(e);
         }
     }
@@ -329,10 +322,10 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
     {
         try
         {
-            dynamicResourceLoader.update();
-            litRoot.update();
-            lightCalibration.update();
-            lightCalibration3DRoot.update();
+            getDynamicResourceManager().update();
+            validateLitRoot().update();
+            validateLightCalibration().update();
+            validateLightCalibration3DRoot().update();
         }
         catch (RuntimeException e)
         {
@@ -340,6 +333,21 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
         }
 
         updateWorldSpaceDefinition();
+    }
+
+    private @NotNull LitRoot<ContextType> validateLightCalibration3DRoot()
+    {
+        return Objects.requireNonNull(lightCalibration3DRoot, NOT_INITIALIZED_MESSAGE);
+    }
+
+    private @NotNull LightCalibrationRoot<ContextType> validateLightCalibration()
+    {
+        return Objects.requireNonNull(lightCalibration, NOT_INITIALIZED_MESSAGE);
+    }
+
+    private @NotNull LitRoot<ContextType> validateLitRoot()
+    {
+        return Objects.requireNonNull(litRoot, NOT_INITIALIZED_MESSAGE);
     }
 
     private void updateWorldSpaceDefinition()
@@ -499,19 +507,21 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
                 if (sceneModel.getSettingsModel().getBoolean("lightCalibrationMode"))
                 {
                     // Split needs to be updated every time as FBO width may have changed.
-                    lightCalibrationSplitScreen.setSplit(0.5f, fboWidth);
-                    lightCalibrationSplitScreen.drawInSubdivisions(offscreenFBO, subdivWidth, subdivHeight, view, projection);
+                    SplitScreenComponent<ContextType> validatedSplitScreen = validateLightCalibrationSplitScreen();
+                    validatedSplitScreen .setSplit(0.5f, fboWidth);
+                    validatedSplitScreen .drawInSubdivisions(offscreenFBO, subdivWidth, subdivHeight, view, projection);
                 }
                 else
                 {
-                    litRoot.drawInSubdivisions(offscreenFBO, subdivWidth, subdivHeight, view, projection);
+                    validateLitRoot().drawInSubdivisions(offscreenFBO, subdivWidth, subdivHeight, view, projection);
                 }
 
                 // Second pass at full resolution to default framebuffer
-                simpleTexDrawable.program().setTexture("tex", offscreenFBO.getColorAttachmentTexture(0));
+                DrawableResource<ContextType> validatedSimpleTexDrawable = validateSimpleTexDrawable();
+                validatedSimpleTexDrawable.program().setTexture("tex", offscreenFBO.getColorAttachmentTexture(0));
 
                 framebuffer.clearDepthBuffer();
-                simpleTexDrawable.draw(PrimitiveMode.TRIANGLE_FAN, framebuffer);
+                validatedSimpleTexDrawable.draw(PrimitiveMode.TRIANGLE_FAN, framebuffer);
 
                 context.flush();
 
@@ -550,6 +560,16 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
         }
     }
 
+    private @NotNull SplitScreenComponent<ContextType> validateLightCalibrationSplitScreen()
+    {
+        return Objects.requireNonNull(lightCalibrationSplitScreen, NOT_INITIALIZED_MESSAGE);
+    }
+
+    private @NotNull DrawableResource<ContextType> validateSimpleTexDrawable()
+    {
+        return Objects.requireNonNull(simpleTexDrawable, NOT_INITIALIZED_MESSAGE);
+    }
+
     @Override
     public final void close()
     {
@@ -560,12 +580,35 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
                 resources.close();
             }
 
-            rectangleVertices.close();
-            simpleTexProgram.close();
-            simpleTexDrawable.close();
-            lightCalibration.close();
-            litRoot.close();
-            lightCalibration3DRoot.close();
+            if (rectangleVertices != null)
+            {
+                rectangleVertices.close();
+            }
+
+            if (simpleTexProgram != null)
+            {
+                simpleTexProgram.close();
+            }
+
+            if (simpleTexDrawable != null)
+            {
+                simpleTexDrawable.close();
+            }
+
+            if (lightCalibration != null)
+            {
+                lightCalibration.close();
+            }
+
+            if (litRoot != null)
+            {
+                litRoot.close();
+            }
+
+            if (lightCalibration3DRoot != null)
+            {
+                lightCalibration3DRoot.close();
+            }
 
             for (FramebufferObject<ContextType> fbo : shadingFramebuffers)
             {
@@ -610,9 +653,9 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
     {
         try
         {
-            litRoot.reloadShaders();
-            lightCalibration.reloadShaders();
-            lightCalibration3DRoot.reloadShaders();
+            validateLitRoot().reloadShaders();
+            validateLightCalibration().reloadShaders();
+            validateLightCalibration3DRoot().reloadShaders();
 
             logErrors = true;
         }
