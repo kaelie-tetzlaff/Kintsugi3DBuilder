@@ -594,13 +594,12 @@ public class IOModel implements IO
         Rendering.clearQueue();
         cancellationMonitor.requestCancellation(() ->
         {
-            // Don't bother notifying if there wasn't something open to begin with.
-            if (currentViewSetFile != null || currentProjectFile != null)
-            {
-                currentViewSetFile = null;
-                currentProjectFile = null;
-                projectClosed.notify(new ProjectClosedEvent());
-            }
+            currentViewSetFile = null;
+            currentProjectFile = null;
+
+            // A "project opened" event might have fired even if no view set or project file have been set yet.
+            // Because of this, project closed needs to fire even if no project is open.
+            projectClosed.notify(new ProjectClosedEvent());
 
             handler.unload(onCloseComplete);
             Global.state().getProjectModel().reset(); // clear and set up defaults for the next load.
