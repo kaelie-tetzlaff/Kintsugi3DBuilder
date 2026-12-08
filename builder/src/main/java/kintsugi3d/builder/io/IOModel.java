@@ -219,11 +219,17 @@ public class IOModel implements IO
         }
 
         closeProject(() ->
+        {
+            // Start the progress monitor immediately to reduce the risk of race conditions.
+            progressMonitor.start();
+
             new Thread(() ->
             {
+                // Wait to notify that the project is opened until we're actually ready to start loading.
                 projectOpened.notify(new ProjectOpenedEvent(projectName));
                 loader.run();
-            }, "Project Loading Thread").start());
+            }, "Project Loading Thread").start();
+        });
     }
 
     @Override
@@ -336,8 +342,6 @@ public class IOModel implements IO
 
     private void loadExistingProject(@NotNull File projectFile)
     {
-        progressMonitor.start();
-
         // open the project, update the recent files list & recentDirectory, disable shaders which aren't useful until processing textures
         RecentProjects.getInstance().setMostRecentDirectory(projectFile.getParentFile());
 
@@ -604,8 +608,11 @@ public class IOModel implements IO
             // Because of this, project closed needs to fire even if no project is open.
             projectClosed.notify(new ProjectClosedEvent());
 
-            handler.unload(onCloseComplete);
-            Global.state().getProjectModel().reset(); // clear and set up defaults for the next load.
+            handler.unload(() ->
+            {
+                Global.state().getProjectModel().reset(); // clear and set up defaults for the next load.
+                onCloseComplete.run();
+            });
         });
     }
 
