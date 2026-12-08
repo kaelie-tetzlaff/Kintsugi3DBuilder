@@ -600,6 +600,10 @@ public class IOModel implements IO
         closeProject(() -> {});
     }
 
+    /**
+     *
+     * @param onCloseComplete May block the UI thread.
+     */
     @Override
     public final void closeProject(Runnable onCloseComplete)
     {
@@ -615,8 +619,7 @@ public class IOModel implements IO
 
             handler.unload(() ->
             {
-                Global.state().getProjectModel().reset(); // clear and set up defaults for the next load.
-                onCloseComplete.run();
+                Global.state().getProjectModel().reset(onCloseComplete); // clear and set up defaults for the next load.
             });
         });
     }
