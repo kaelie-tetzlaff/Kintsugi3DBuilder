@@ -833,25 +833,40 @@ public class EyedropperController extends NonDataPageControllerBase
     private void awaitRevertLightIntensity() throws InterruptedException
     {
         CountDownLatch latch = new CountDownLatch(1);
+        AtomicBoolean lock = new AtomicBoolean(false);
 
         // Always run this on the rendering thread even if there doesn't appear to be an ongoing light intensity calibration,
         // because there could theoretically be a race condition where the light intensity calculation is queued but hasn't run yet.
         // So long as this is also running on the rendering thread we should be good since
         // this method will block any subsequence UI interactions until the reversion completes.
-        Rendering.runLater(() -> revertLightIntensity(latch::countDown));
+        Rendering.runLater(() ->
+        {
+            // If it timed out, don't try to proceed.
+            if (lock.compareAndSet(false, true))
+            {
+                revertLightIntensity(latch::countDown);
+            }
+            else
+            {
+                LOG.warn("Light intensity reversion cancelled by timeout");
+            }
+        });
 
         LOG.info("Reverting light intensity calibration.");
 
         // Intentionally wait until recalibration completes:
         // should not take long and this version wants to block the UI thread to avoid race conditions.
-        if (latch.await(15L, TimeUnit.SECONDS)) // max 15 second timeout.
+        if (!latch.await(15L, TimeUnit.SECONDS)) // max 15 second timeout.
         {
-            LOG.info("Light intensity calibration reverted.");
+            if (lock.compareAndSet(false, true))
+            {
+                throw new IllegalStateException(
+                    "Light intensity reversion timed out.  The project state may no longer be consistent.  Please try again.");
+            }
+            // If the lock was set to true, it apparently ran after all.
         }
-        else
-        {
-            throw new IllegalStateException("Light intensity reversion timed out.  The project state may no longer be consistent.  Please try again.");
-        }
+
+        LOG.info("Light intensity calibration reverted.");
     }
 
     private void revertLightIntensity(Runnable finishedCallback)

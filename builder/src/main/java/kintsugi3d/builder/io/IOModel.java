@@ -871,12 +871,11 @@ public class IOModel implements IO
         {
             try
             {
-                IO io = Global.io();
-                ReadonlyImageBasedRenderable<?> mainRenderable = io.getMainRenderable();
+                ReadonlyImageBasedRenderable<?> mainRenderable = getMainRenderable();
                 if (mainRenderable != null)
                 {
                     Vector3 lightIntensity = mainRenderable.getResources().determineGlobalLightIntensity();
-                    io.getLoadedViewSet().setAllLightIntensities(lightIntensity);
+                    getLoadedViewSet().setAllLightIntensities(lightIntensity);
                 }
                 else
                 {
@@ -901,7 +900,7 @@ public class IOModel implements IO
         AtomicReference<Throwable> error = new AtomicReference<>();
 
         // Since we're skipping the whole eyedropper page, we need to calibrate light intensity here instead so that the option has an effect.
-        Global.io().recalibrateLightIntensity(latch::countDown,
+        recalibrateLightIntensity(latch::countDown,
             throwable ->
             {
                 error.set(throwable);
