@@ -219,10 +219,11 @@ public class IOModel implements IO
         }
 
         closeProject(() ->
-        {
-            projectOpened.notify(new ProjectOpenedEvent(projectName));
-            new Thread(loader, "Project Loading Thread").start();
-        });
+            new Thread(() ->
+            {
+                projectOpened.notify(new ProjectOpenedEvent(projectName));
+                loader.run();
+            }, "Project Loading Thread").start());
     }
 
     @Override
