@@ -295,25 +295,44 @@ public class EyedropperController extends NonDataPageControllerBase
     @Override
     public final boolean tryConfirm()
     {
+        String confirmationFailed = "Confirmation failed";
         try
         {
-            Global.io().awaitRecalibrateLightIntensity();
-            return true;
-        }
-        catch (RuntimeException e)
-        {
-            String message = "Light intensity recalibration failed.";
-            LOG.error(message, e);
+            // light intensities depend on whether inverse-square attenuation is enabled
+            CountDownLatch latch = new CountDownLatch(1);
 
-            Throwable cause = e.getCause();
-            if (cause != null)
+            // For the actual confirmation, we need to make sure that no rendering thread calculations (i.e. light intensities) are pending.
+            apply(latch::countDown);
+
+            LOG.info("Awaiting light intensity calibration.");
+
+            // Intentionally wait until recalibration completes:
+            // should not take long and this version wants to block the UI thread to avoid race conditions.
+            if (latch.await(15L, TimeUnit.SECONDS)) // max 5 second timeout.
             {
-                error(e.getMessage(), cause.getMessage());
+                LOG.info("Light intensity calibration complete.");
+                return true;
             }
             else
             {
-                error(message, e.getMessage());
+                String message = "Tone calibration application timed out.  The project state may not be consistent.  Please try again.";
+                LOG.error(message);
+                error(confirmationFailed, message);
+                return false;
             }
+        }
+        catch (RuntimeException e)
+        {
+            String failMessage = "Please ensure all fields are filled before submitting tone calibration.";
+            LOG.error(failMessage);
+            error(confirmationFailed, failMessage);
+            return false;
+        }
+        catch (InterruptedException e)
+        {
+            String message = "Tone calibration application interrupted.";
+            LOG.error(message, e);
+            error(message, e.getMessage());
             return false;
         }
     }
