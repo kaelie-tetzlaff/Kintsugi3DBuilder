@@ -299,8 +299,8 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
         // Keep the loading thread alive for handling exceptions until loading is finished.
         try
         {
-            // Wait up to 5 seconds for the rendering thread request to started, which should be almost instantaneous.
-            if (startLatch.await(5, TimeUnit.SECONDS))
+            // Wait up to 15 seconds for the rendering thread request to started, which should be almost instantaneous.
+            if (startLatch.await(15, TimeUnit.SECONDS))
             {
                 // Once the render request is running it should eventually hit the countDown in the finally block.
                 // So it's safe to wait indefinitely for this one.

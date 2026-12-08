@@ -316,7 +316,7 @@ public class EyedropperController extends NonDataPageControllerBase
 
             // Intentionally wait until recalibration completes:
             // should not take long and this version wants to block the UI thread to avoid race conditions.
-            if (latch.await(15L, TimeUnit.SECONDS)) // max 5 second timeout.
+            if (latch.await(15L, TimeUnit.SECONDS)) // max 15 second timeout.
             {
                 if (error.get() == null)
                 {
@@ -844,7 +844,7 @@ public class EyedropperController extends NonDataPageControllerBase
 
         // Intentionally wait until recalibration completes:
         // should not take long and this version wants to block the UI thread to avoid race conditions.
-        if (latch.await(15L, TimeUnit.SECONDS)) // max 5 second timeout.
+        if (latch.await(15L, TimeUnit.SECONDS)) // max 15 second timeout.
         {
             LOG.info("Light intensity calibration reverted.");
         }

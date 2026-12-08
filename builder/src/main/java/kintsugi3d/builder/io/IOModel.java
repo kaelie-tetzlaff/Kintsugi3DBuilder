@@ -887,6 +887,8 @@ public class IOModel implements IO
             catch (RuntimeException e)
             {
                 errorCallback.accept(e);
+
+                //noinspection ProhibitedExceptionThrown
                 throw e;
             }
         });
@@ -911,7 +913,7 @@ public class IOModel implements IO
         try
         {
             LOG.info("Awaiting light intensity calibration.");
-            if (latch.await(15L, TimeUnit.SECONDS)) // max 5 second timeout.
+            if (latch.await(15L, TimeUnit.SECONDS)) // max 15 second timeout.
             {
                 if (error.get() == null)
                 {
