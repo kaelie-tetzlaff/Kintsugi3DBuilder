@@ -17,8 +17,9 @@ package kintsugi3d.builder.fit;
 
 import kintsugi3d.builder.fit.decomposition.SpecularDecomposition;
 import kintsugi3d.builder.fit.settings.ReadonlyBasisSettings;
-import kintsugi3d.gl.interactive.ShaderResources;
+import kintsugi3d.builder.util.RandomFactory;
 import kintsugi3d.gl.core.*;
+import kintsugi3d.gl.interactive.ShaderResources;
 import kintsugi3d.gl.util.ColorArrayList;
 import kintsugi3d.gl.vecmath.Vector3;
 import kintsugi3d.optimization.KMeansClustering;
@@ -32,6 +33,7 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
+import java.util.Random;
 import java.util.stream.IntStream;
 
 public class SpecularFitInitializer<ContextType extends Context<ContextType>>
@@ -83,7 +85,8 @@ public class SpecularFitInitializer<ContextType extends Context<ContextType>>
 
             float[] averages = framebuffer.getTextureReaderForColorAttachment(0).readFloatingPointRGBA();
 
-            List<Vector3> centers = new KMeansClustering(new ColorArrayList(averages)).makeClusters(solution.getWeightsList());
+            List<Vector3> centers = new KMeansClustering(new ColorArrayList(averages)).
+                makeClusters(getRandom(), solution.getWeightsList());
 
             // Initialize weight validity.
             IntStream.range(0, averages.length / 4)
@@ -101,6 +104,12 @@ public class SpecularFitInitializer<ContextType extends Context<ContextType>>
         {
             LOG.error("Error occurred while initializing specular fit:", e);
         }
+    }
+
+    private static @NotNull Random getRandom()
+    {
+        // The usage name "ImageCache" MUST NOT BE CHANGED or reproducibility will be broken.
+        return RandomFactory.createRandom("SpecularFitKMeans");
     }
 
     public final void saveDebugImage(@NotNull SpecularDecomposition solution, File outputDirectory)

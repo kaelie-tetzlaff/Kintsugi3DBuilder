@@ -23,7 +23,6 @@ import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
@@ -43,10 +42,9 @@ public class KMeansClustering
         this.colorMap = colorMap;
     }
 
-    public final @NotNull List<Vector3> makeClusters(@NotNull List<SimpleMatrix> solutionOut)
+    public final @NotNull List<Vector3> makeClusters(Random random, @NotNull List<SimpleMatrix> solutionOut)
     {
         // k-means++ initialization
-        Random random = new SecureRandom();
 
         // Randomly choose the first center.
         int firstCenterIndex;

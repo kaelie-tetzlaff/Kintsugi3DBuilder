@@ -21,6 +21,7 @@ import kintsugi3d.builder.core.viewset.View;
 import kintsugi3d.builder.io.LoadOptionsModel;
 import kintsugi3d.builder.io.SimpleLoadOptionsModel;
 import kintsugi3d.builder.io.TextureLoadOptions;
+import kintsugi3d.builder.util.RandomFactory;
 import kintsugi3d.gl.core.*;
 import kintsugi3d.gl.geometry.GeometryFramebuffer;
 import kintsugi3d.gl.geometry.GeometryTextures;
@@ -47,7 +48,6 @@ import java.io.File;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
 import java.text.MessageFormat;
 import java.util.Arrays;
 import java.util.Locale;
@@ -207,7 +207,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
                 .flipVertical()
                 .create();
 
-            Random random = new SecureRandom();
+            Random random = getRandom();
 
             // Somewhat arbitrary heuristic
             int maxAttempts = 3 + settings.getTextureWidth() * settings.getTextureHeight() / (settings.getSampledSize() * settings.getSampledSize());
@@ -243,6 +243,12 @@ public class ImageCache<ContextType extends Context<ContextType>>
 
             writeSampleLocationsToFile();
         }
+    }
+
+    private static @NotNull Random getRandom()
+    {
+        // The usage name "ImageCache" MUST NOT BE CHANGED or reproducibility will be broken.
+        return RandomFactory.createRandom("ImageCache");
     }
 
     private @NotNull File getSampleLocationsFile()

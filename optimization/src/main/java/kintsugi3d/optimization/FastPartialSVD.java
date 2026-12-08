@@ -20,7 +20,6 @@ import org.ejml.data.FMatrixRMaj;
 import org.ejml.simple.SimpleMatrix;
 import org.jetbrains.annotations.NotNull;
 
-import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Random;
 
@@ -44,15 +43,16 @@ public final class FastPartialSVD
     private final @NotNull SimpleMatrix v;
     private final float @NotNull [] singularValues;
 
-    public static @NotNull FastPartialSVD compute(@NotNull SimpleMatrix matrix, int singularValueCount)
+    public static @NotNull FastPartialSVD compute(@NotNull SimpleMatrix matrix, int singularValueCount, Random random)
     {
-        return compute(matrix, singularValueCount, Math.ulp(1.0f), 1000, 3);
+        return compute(matrix, singularValueCount, Math.ulp(1.0f), 1000, 3, random);
     }
 
-    public static @NotNull FastPartialSVD compute(@NotNull SimpleMatrix matrix, int singularValueCount, float tolerance, int maxIterations, int maxAttempts)
+    public static @NotNull FastPartialSVD compute(
+        @NotNull SimpleMatrix matrix, int singularValueCount, float tolerance, int maxIterations, int maxAttempts, Random random)
     {
         FastPartialSVD svd = new FastPartialSVD(matrix, singularValueCount, tolerance, maxIterations, maxAttempts);
-        svd.compute();
+        svd.compute(random);
         return svd;
     }
 
@@ -92,9 +92,8 @@ public final class FastPartialSVD
         singularValues = new float[singularValueCount];
     }
 
-    private void compute()
+    private void compute(Random random)
     {
-        Random random = new SecureRandom();
         //SimpleMatrix a = new SimpleMatrix(this.matrix.numCols(), this.matrix.numCols(), FMatrixRMaj.class);
         double toleranceSq = tolerance * tolerance;
 
