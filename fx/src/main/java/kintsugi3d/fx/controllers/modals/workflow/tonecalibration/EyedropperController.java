@@ -62,6 +62,8 @@ import java.util.*;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.function.DoubleUnaryOperator;
 import java.util.stream.IntStream;
 
@@ -300,9 +302,15 @@ public class EyedropperController extends NonDataPageControllerBase
         {
             // light intensities depend on whether inverse-square attenuation is enabled
             CountDownLatch latch = new CountDownLatch(1);
+            AtomicReference<Throwable> error = new AtomicReference<>();
 
             // For the actual confirmation, we need to make sure that no rendering thread calculations (i.e. light intensities) are pending.
-            apply(latch::countDown);
+            apply(latch::countDown,
+                throwable ->
+                {
+                    latch.countDown();
+                    error.set(throwable);
+                });
 
             LOG.info("Awaiting light intensity calibration.");
 
@@ -310,8 +318,18 @@ public class EyedropperController extends NonDataPageControllerBase
             // should not take long and this version wants to block the UI thread to avoid race conditions.
             if (latch.await(15L, TimeUnit.SECONDS)) // max 5 second timeout.
             {
-                LOG.info("Light intensity calibration complete.");
-                return true;
+                if (error.get() == null)
+                {
+                    LOG.info("Light intensity calibration complete.");
+                    return true;
+                }
+                else
+                {
+                    String message = "Tone calibration application failed.  The project state may not be consistent.  Please try again.";
+                    LOG.error(message, error.get());
+                    error(confirmationFailed, message);
+                    return false;
+                }
             }
             else
             {
@@ -736,24 +754,29 @@ public class EyedropperController extends NonDataPageControllerBase
      * Waits for light intensity recalibration to finish on the rendering thread.
      * @throws InterruptedException
      */
-    private void apply(Runnable finishedCallback)
+    private void apply(Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
         applyLuminanceEncoding();
 
         // light intensities depend on whether inverse-square attenuation is enabled
-        recalibrateLightIntensity(finishedCallback);
+        recalibrateLightIntensity(finishedCallback, errorCallback);
     }
 
     private void tryApply()
     {
         try
         {
-            apply(() -> {});
+            apply(() -> {}, EyedropperController::logApplyError);
         }
         catch (RuntimeException e)
         {
-            LOG.error("Error occurred while auto-applying tone calibration settings.");
+            logApplyError(e);
         }
+    }
+
+    private static void logApplyError(Throwable e)
+    {
+        LOG.error("Error occurred while auto-applying tone calibration settings.", e);
     }
 
     private void applyLuminanceEncoding()
@@ -780,23 +803,29 @@ public class EyedropperController extends NonDataPageControllerBase
         }
     }
 
-    private void recalibrateLightIntensity(Runnable finishedCallback)
+    private void recalibrateLightIntensity(Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
         synchronized (lightIntensitiesPending)
         {
             // Make sure that we don't already have a recalibration in progress.
             if (lightIntensitiesPending.compareAndSet(false, true))
             {
-                Global.io().recalibrateLightIntensity(() ->
-                {
-                    finishedCallback.run();
-                    lightIntensitiesPending.set(false);
-                });
+                Global.io().recalibrateLightIntensity(
+                    () ->
+                    {
+                        finishedCallback.run();
+                        lightIntensitiesPending.set(false);
+                    },
+                    throwable ->
+                    {
+                        errorCallback.accept(throwable);
+                        lightIntensitiesPending.set(false);
+                    });
             }
             else
             {
                 // Try again next time the rendering thread ticks.
-                Rendering.runLater(() -> recalibrateLightIntensity(finishedCallback));
+                Rendering.runLater(() -> recalibrateLightIntensity(finishedCallback, errorCallback));
             }
         }
     }

@@ -31,6 +31,7 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 public interface IO
 {
@@ -88,7 +89,8 @@ public interface IO
     void requestLoadExistingProject(File projectFile);
     File getViewSetFileForProject(File projectFile) throws IOException;
 
-    void recalibrateLightIntensity(Runnable finishedCallback);
+    void recalibrateLightIntensity(Runnable finishedCallback, Consumer<Throwable> errorCallback);
+
     void awaitRecalibrateLightIntensity();
 
     /**

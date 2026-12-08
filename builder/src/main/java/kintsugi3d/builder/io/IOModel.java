@@ -67,6 +67,8 @@ import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 public class IOModel implements IO
 {
@@ -863,7 +865,7 @@ public class IOModel implements IO
     }
 
     @Override
-    public final void recalibrateLightIntensity(Runnable finishedCallback)
+    public final void recalibrateLightIntensity(Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
         Rendering.runLater(() ->
         {
@@ -880,10 +882,12 @@ public class IOModel implements IO
                 {
                     LOG.error("No project loaded: light intensity calibration skipped.");
                 }
-            }
-            finally
-            {
                 finishedCallback.run();
+            }
+            catch (RuntimeException e)
+            {
+                errorCallback.accept(e);
+                throw e;
             }
         });
     }
@@ -892,9 +896,15 @@ public class IOModel implements IO
     public final void awaitRecalibrateLightIntensity()
     {
         CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<Throwable> error = new AtomicReference<>();
 
         // Since we're skipping the whole eyedropper page, we need to calibrate light intensity here instead so that the option has an effect.
-        Global.io().recalibrateLightIntensity(latch::countDown);
+        Global.io().recalibrateLightIntensity(latch::countDown,
+            throwable ->
+            {
+                latch.countDown();
+                error.set(throwable);
+            });
 
         // Intentionally wait until recalibration completes:
         // should not take long and this version wants to block the UI thread to avoid race conditions.
@@ -903,7 +913,16 @@ public class IOModel implements IO
             LOG.info("Awaiting light intensity calibration.");
             if (latch.await(15L, TimeUnit.SECONDS)) // max 5 second timeout.
             {
-                LOG.info("Light intensity calibration complete.");
+                if (error.get() == null)
+                {
+                    LOG.info("Light intensity calibration complete.");
+                }
+                else
+                {
+                    String message = "Light intensity recalibration failed.  The project state may not be consistent.  Please try again.";
+                    LOG.error(message, error.get());
+                    throw new IllegalStateException(message, error.get());
+                }
             }
             else
             {
