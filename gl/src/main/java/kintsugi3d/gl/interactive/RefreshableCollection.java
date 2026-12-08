@@ -65,6 +65,14 @@ public class RefreshableCollection<RefreshableType extends Refreshable> implemen
             catch (InitializationException|RuntimeException e)
             {
                 LOG.error("Error initializing refreshable object", e);
+                try
+                {
+                    r.terminate();
+                }
+                catch (RuntimeException e2)
+                {
+                    LOG.error("Error terminating refreshable object", e2);
+                }
             }
         }
 

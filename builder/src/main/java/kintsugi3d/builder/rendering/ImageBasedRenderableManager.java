@@ -592,6 +592,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
                 }
                 catch (InitializationException e)
                 {
+                    refreshable.terminate();
                     LOG.error("Error initialing render view for shader: {}", shader.getFullName(), e);
                 }
             });
