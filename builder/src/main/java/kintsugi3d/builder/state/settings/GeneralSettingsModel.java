@@ -28,8 +28,7 @@ import java.util.Collection;
 @JsonDeserialize(as = GeneralSettingsModel.class, using = SettingsModelDeserializer.class)
 public interface GeneralSettingsModel extends ReadonlyGeneralSettingsModel
 {
-    <T> void set(String name, T value);
-
+    <T> void set(String name, @Nullable T value);
     void copyAllFrom(ReadonlyGeneralSettingsModel other);
 
     void createSetting(String name, Class<?> type, @Nullable Object initialValue, boolean serialize);

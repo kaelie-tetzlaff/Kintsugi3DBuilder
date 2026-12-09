@@ -397,21 +397,19 @@
     -fx-background-insets: 0;
 }
 
-.list-view, .list-cell,
-.table-view .cell, .table-row-cell {
-    -fx-text-fill: -kintsugi3d-palette-1;
+/* Want odd/even to be overridden by selected (expanded:odd / expanded:even will always win with higher qualification) so place before */
+.list-cell:odd,
+.table-row-cell:odd,
+.tree-cell:odd,
+.tree-cell:expanded:odd, .tree-cell:sub-tree-item:odd {
+    -fx-background-color: -kintsugi3d-palette-4;
 }
 
 .list-cell:even,
 .table-row-cell:even,
-.tree-cell:even {
+.tree-cell:even,
+.tree-cell:expanded:even, .tree-cell:sub-tree-item:even {
     -fx-background-color: -kintsugi3d-palette-3;
-}
-
-.list-cell:odd,
-.table-row-cell:odd,
-.tree-cell:odd {
-    -fx-background-color: -kintsugi3d-palette-4;
 }
 
 .list-cell:selected,
@@ -433,6 +431,15 @@
 .table-row-cell:selected .label,
 .tree-cell:selected .label {
     -fx-text-fill: -kintsugi3d-palette-3;
+}
+
+/* Want expanded/sub-tree-item to override selected, so place after. */
+.list-view, .list-cell,
+.table-view .cell, .table-row-cell,
+.tree-cell:expanded, .tree-cell:sub-tree-item,
+.tree-cell:expanded .label,
+.tree-cell:sub-tree-item .label {
+    -fx-text-fill: -kintsugi3d-palette-1;
 }
 
 .table-view {
@@ -464,10 +471,6 @@
 
 .tree-cell:empty {
     -fx-background-color: -kintsugi3d-palette-4;
-}
-
-.tree-cell:expanded, .tree-cell:sub-tree-item {
-    -fx-background-color: -kintsugi3d-palette-3;
 }
 
 .tree-cell:selected {

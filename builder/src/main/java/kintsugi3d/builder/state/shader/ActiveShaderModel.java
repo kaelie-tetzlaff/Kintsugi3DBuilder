@@ -15,9 +15,9 @@
 
 package kintsugi3d.builder.state.shader;
 
-import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
 
 public interface ActiveShaderModel extends ReadonlyActiveShaderModel
 {
-    void setActiveShader(@Nullable ShaderInfo shaderInfo);
+    void setActiveShader(@NotNull ShaderInfo shaderInfo);
 }

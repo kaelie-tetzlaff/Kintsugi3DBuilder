@@ -62,9 +62,17 @@ public class InteractiveApplication
 
     public final void run() throws InitializationException
     {
-        for (Refreshable refreshable : refreshables)
+        try
         {
-            refreshable.initialize();
+            for (Refreshable refreshable : refreshables)
+            {
+                refreshable.initialize();
+            }
+        }
+        catch (InitializationException e)
+        {
+            terminateAllRefreshables();
+            throw e;
         }
 
         Date startTimestamp = new Date();
@@ -157,6 +165,11 @@ public class InteractiveApplication
         LOG.info("Time spent polling for events: {} milliseconds", pollingTime);
         LOG.info("Time spent on refreshes: {} milliseconds", refreshTime);
 
+        terminateAllRefreshables();
+    }
+
+    private void terminateAllRefreshables()
+    {
         for (Refreshable refreshable : refreshables)
         {
             try
@@ -179,13 +192,25 @@ public class InteractiveApplication
     public static void runSimultaneous(@NotNull Iterable<InteractiveApplication> apps) throws InitializationException
     {
         Collection<InteractiveApplication> activeApps = new ArrayList<>(16);
-        for (InteractiveApplication app : apps)
+
+        try
         {
-            for (Refreshable refreshable : app.refreshables)
+            for (InteractiveApplication app : apps)
             {
-                refreshable.initialize();
+                for (Refreshable refreshable : app.refreshables)
+                {
+                    refreshable.initialize();
+                }
+                activeApps.add(app);
             }
-            activeApps.add(app);
+        }
+        catch (InitializationException e)
+        {
+            for (InteractiveApplication app : apps)
+            {
+                app.terminateAllRefreshables();
+            }
+            throw e;
         }
 
         while(!activeApps.isEmpty())

@@ -62,13 +62,13 @@ public class SimpleGeneralSettingsModel extends GeneralSettingsModelBase
     }
 
     @Override
-    protected final Object getUnchecked(String name)
+    protected final @Nullable Object getUnchecked(String name)
     {
         return settingMap.get(name).getValue();
     }
 
     @Override
-    protected final void setUnchecked(String name, Object value)
+    protected final void setUnchecked(String name, @Nullable Object value)
     {
         //noinspection DataFlowIssue
         settingMap.compute(name, (n, old) ->

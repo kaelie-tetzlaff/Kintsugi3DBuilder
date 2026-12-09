@@ -23,11 +23,11 @@ import java.util.NoSuchElementException;
 
 public abstract class GeneralSettingsModelBase implements GeneralSettingsModel
 {
-    protected abstract Object getUnchecked(String name);
+    protected abstract @Nullable Object getUnchecked(String name);
     protected abstract void setUnchecked(String name, @Nullable Object value);
 
     @Override
-    public final Object getObject(String name)
+    public final @Nullable Object getObject(String name)
     {
         if (exists(name))
         {
@@ -46,7 +46,7 @@ public abstract class GeneralSettingsModelBase implements GeneralSettingsModel
         if (exists(name))
         {
             Object value = getUnchecked(name);
-            if (settingType.isAssignableFrom(value.getClass()))
+            if (value != null && settingType.isAssignableFrom(value.getClass()))
             {
                 return (T) value;
             }
@@ -117,7 +117,7 @@ public abstract class GeneralSettingsModelBase implements GeneralSettingsModel
     {
         private final String name;
         private final Class<?> type;
-        private final Object initialValue;
+        private final @Nullable Object initialValue;
         private final boolean serialize;
 
         public GeneralSetting(String name, Class<?> type, @Nullable Object value, boolean serialize)

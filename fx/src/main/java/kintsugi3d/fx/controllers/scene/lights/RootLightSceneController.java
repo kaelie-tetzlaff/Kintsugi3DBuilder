@@ -195,10 +195,9 @@ public class RootLightSceneController implements Initializable
         ObservableValue<ObservableLightGroupSettings> observableValue = tableView.getSelectionModel().selectedItemProperty();
         lightingModel.setSelectedLightGroupSetting(observableValue );
 
-        // Setup an initial light group with a single light source.
-        // TODO don't do this if a default environment map is available.
-        newGroup();
-        newLight();
+        // Select an initial light group / light source.
+        selectLastLightGroup();
+        selectLastLight();
     }
 
     @FXML
@@ -206,11 +205,13 @@ public class RootLightSceneController implements Initializable
     {
         //for now we will create a blank group
         //in the future we may want to duplicate the previous group instead
-        ObservableLightGroupSettings newGroup = new ObservableLightGroupSettings();
-        List<ObservableLightGroupSettings> lightGroupList = projectModel.getLightGroupList();
-        lightGroupList.add(newGroup);
+        projectModel.getLightGroupList().add(new ObservableLightGroupSettings());
+        selectLastLightGroup();
+    }
 
-        int newRowIndex = lightGroupList.size() - 1;
+    private void selectLastLightGroup()
+    {
+        int newRowIndex = projectModel.getLightGroupList().size() - 1;
         tableView.getSelectionModel().clearAndSelect(newRowIndex, tableView.getColumns().get(0));
     }
 
@@ -383,9 +384,19 @@ public class RootLightSceneController implements Initializable
                 selectedLightGroup.addLight();
             }
 
-            tableView.refresh();
+            selectLastLight();
+        }
+    }
+
+    private void selectLastLight()
+    {
+        tableView.refresh();
+
+        int lightCount = getSelectedLightGroup().getLightCount();
+        if (lightCount > 0)
+        {
             tableView.getSelectionModel().clearAndSelect(tableView.getSelectionModel().getSelectedIndex(),
-                tableView.getColumns().get(selectedLightGroup.getLightCount()));
+                tableView.getColumns().get(lightCount));
         }
     }
 

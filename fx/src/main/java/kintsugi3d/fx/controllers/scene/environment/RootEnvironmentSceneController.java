@@ -48,8 +48,6 @@ public class RootEnvironmentSceneController
     @FXML
     private Button theRenameButton;
 
-    private static final boolean USE_STARTING_MAP = false;
-
     private ObservableProjectModel projectModel;
 
     public final void injectDependencies(@NotNull ObservableEnvironmentModel environmentMapModel, ObservableProjectModel injectedProjectModel)
@@ -62,20 +60,7 @@ public class RootEnvironmentSceneController
         settingsController.setEnvironmentMapModel(environmentMapModel);
 
         ObservableList<ObservableEnvironmentSettings> environmentList = projectModel.getEnvironmentList();
-
-        projectModel.getEnvironmentList().add(projectModel.getNoEnvironment());
-
-        if (USE_STARTING_MAP)
-        {
-            ObservableEnvironmentSettings startingMap = new ObservableEnvironmentSettings();
-            startingMap.setName("Environment 1");
-            projectModel.getEnvironmentList().add(startingMap);
-            environmentListView.getSelectionModel().select(1);
-        }
-        else
-        {
-            environmentListView.getSelectionModel().select(0);
-        }
+        environmentListView.getSelectionModel().select(environmentListView.getItems().size() - 1);
 
         environmentList.addListener((ListChangeListener<? super ObservableEnvironmentSettings>) change ->
         {

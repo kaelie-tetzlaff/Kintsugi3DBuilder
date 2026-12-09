@@ -15,6 +15,9 @@
 
 package kintsugi3d.fx.controllers.modals.viewselect;
 
+import javafx.beans.binding.Bindings;
+import javafx.beans.binding.StringBinding;
+import javafx.beans.binding.StringExpression;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
@@ -60,8 +63,10 @@ public abstract class ViewSelectController extends DataReceiverPageControllerBas
     @FXML private Label hintTextLabel;
     @FXML private Pane hostPane;
 
-    private ViewSelectable newData;
+    private @Nullable ViewSelectable newData;
     private @Nullable ViewSelectable data;
+
+    private StringBinding selectedViewName;
 
     protected abstract String getHintText();
 
@@ -103,17 +108,32 @@ public abstract class ViewSelectController extends DataReceiverPageControllerBas
         chunkTreeView.getSelectionModel().selectedIndexProperty()
             .addListener((a, b, c) -> selectImageInTreeView());
 
+        selectedViewName = Bindings.createStringBinding(() ->
+            {
+                var selection = chunkTreeView.getSelectionModel().getSelectedItem();
+                if (selection != null && !NONE_ITEM.equals(selection))
+                {
+                    return selection.getValue();
+                }
+                else
+                {
+                    //noinspection ReturnOfNull
+                    return null;
+                }
+            },
+            chunkTreeView.getSelectionModel().selectedItemProperty());
+
         setCanAdvance(true);
         ScrollBarHelper.scrollbarFix(chunkTreeView);
 
-        initCustom();
+        onInit();
     }
 
     /**
      * Override in a subclass to implement additional initialization.
      */
     @SuppressWarnings("NoopMethodInAbstractClass")
-    protected void initCustom()
+    protected void onInit()
     {
     }
 
@@ -337,14 +357,12 @@ public abstract class ViewSelectController extends DataReceiverPageControllerBas
 
     protected final @Nullable String getSelectedViewName()
     {
-        TreeItem<String> selection = chunkTreeView.getSelectionModel().getSelectedItem();
+        return selectedViewNameProperty().get();
+    }
 
-        if (selection != null && !Objects.equals(selection, NONE_ITEM))
-        {
-            return selection.getValue();
-        }
-
-        return null;
+    protected final @NotNull StringExpression selectedViewNameProperty()
+    {
+        return selectedViewName;
     }
 
     protected final @Nullable ViewSelectable getData()
@@ -353,7 +371,7 @@ public abstract class ViewSelectController extends DataReceiverPageControllerBas
     }
 
     @Override
-    public final void receiveData(ViewSelectable dataReceived)
+    public final void receiveData(@Nullable ViewSelectable dataReceived)
     {
         newData = dataReceived;
     }

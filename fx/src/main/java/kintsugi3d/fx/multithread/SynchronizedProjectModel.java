@@ -19,12 +19,12 @@ import javafx.application.Platform;
 import kintsugi3d.builder.core.texture.ImageReplacer;
 import kintsugi3d.builder.state.project.ProjectModel;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.w3c.dom.Document;
-import org.xml.sax.SAXException;
 
 import javax.xml.parsers.ParserConfigurationException;
 import java.io.File;
-import java.io.IOException;
+import java.util.function.Consumer;
 
 /**
  * Wraps project model for thread safety when accessed from the graphics thread
@@ -34,18 +34,30 @@ public class SynchronizedProjectModel implements ProjectModel
 {
     public static final String NULL_PROJECT_NAME = "No Project";
     private final @NotNull ProjectModel baseModel;
-    private final @NotNull SynchronizedValue<File> colorCheckerFile;
+    private final @NotNull NullableSynchronizedValue<@Nullable File> colorCheckerFile;
 
     public SynchronizedProjectModel(@NotNull ProjectModel baseModel)
     {
         this.baseModel = baseModel;
-        colorCheckerFile = SynchronizedValue.createFromFunctions(baseModel::getColorCheckerFile, baseModel::setColorCheckerFile);
+        colorCheckerFile = NullableSynchronizedValue.createFromFunctions(baseModel::getColorCheckerFile, baseModel::setColorCheckerFile);
     }
 
     @Override
-    public final void parseXMLDocument(Document document) throws IOException, ParserConfigurationException, SAXException
+    public final void reset(Runnable callback)
     {
-        baseModel.parseXMLDocument(document);
+        Platform.runLater(() -> baseModel.reset(callback));
+    }
+
+    @Override
+    public final void reset()
+    {
+        Platform.runLater(baseModel::reset);
+    }
+
+    @Override
+    public final void parseXMLDocument(Document document, Runnable callback, Consumer<RuntimeException> errorCallback)
+    {
+        Platform.runLater(() -> baseModel.parseXMLDocument(document, callback, errorCallback));
     }
 
     @Override
@@ -55,7 +67,7 @@ public class SynchronizedProjectModel implements ProjectModel
     }
 
     @Override
-    public final File getColorCheckerFile()
+    public final @Nullable File getColorCheckerFile()
     {
         return colorCheckerFile.getValue();
     }

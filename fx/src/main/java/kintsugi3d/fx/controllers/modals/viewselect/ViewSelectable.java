@@ -24,7 +24,7 @@ public interface ViewSelectable
 
     ImageSetInfo getImageSetInfo();
 
-    String getViewSelection();
+    @Nullable String getViewSelection();
     double getViewRotation();
     void selectView(@Nullable String viewName, double viewRotation);
 

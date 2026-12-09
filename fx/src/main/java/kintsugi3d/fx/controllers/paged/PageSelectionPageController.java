@@ -18,25 +18,36 @@ package kintsugi3d.fx.controllers.paged;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.function.Supplier;
+import java.util.AbstractMap.SimpleEntry;
+import java.util.List;
+import java.util.Map.Entry;
+import java.util.stream.Collectors;
 
-class DataSelectionPageBuilder<T, FinishType> extends SelectionPageBuilder<T, FinishType>
+public class PageSelectionPageController<T> extends SelectionPageController<T, PageSelectionPage<T>>
 {
-    DataSelectionPageBuilder(SelectionPage<T> page, PageFrameController frameController, Supplier<FinishType> finisher)
+    @Override
+    protected final String getPrompt()
     {
-        super(page, frameController, finisher);
+        return getPage().getPrompt();
     }
 
     @Override
-    public final <ControllerType extends SelectionPageController<T>>
-    @NotNull SelectionPageBuilder<T, FinishType> choiceSubSelect(String choiceLabel, String subprompt, @Nullable Supplier<ControllerType> controllerConstructorOverride)
+    protected final @NotNull List<Entry<String, Selection>> getChoices()
     {
-        return choiceSubSelect(choiceLabel, subprompt, SimpleSelectionPage<T, ControllerType>::new, controllerConstructorOverride);
+        return getPage().getChoices().stream()
+            .map(entry -> new SimpleEntry<String, Selection>(entry.getKey(),
+                new PageSelection<>(this, entry.getValue())))
+            .collect(Collectors.<Entry<String, Selection>>toUnmodifiableList());
     }
 
     @Override
-    public final @NotNull SelectionPageBuilder<T, FinishType> choiceSubSelect(String choiceLabel, String subprompt)
+    protected final void onDeselect()
     {
-        return this.<SelectionPageController<T>>choiceSubSelect(choiceLabel, subprompt, null);
+        getPage().setNextPage(null);
+    }
+
+    @Override
+    public void receiveData(@Nullable T data)
+    {
     }
 }

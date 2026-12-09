@@ -26,16 +26,16 @@ public class SynchronizedActiveShaderModel implements ActiveShaderModel
 {
     private final @NotNull ActiveShaderModel base;
 
-    private final @NotNull SynchronizedValue<ShaderInfo> activeShader;
+    private final @NotNull NotNullSynchronizedValue<@NotNull ShaderInfo> activeShader;
 
     public SynchronizedActiveShaderModel(@NotNull ActiveShaderModel base)
     {
         this.base = base;
-        activeShader = SynchronizedValue.createFromFunctions(base::getActiveShader, base::setActiveShader);
+        activeShader = NotNullSynchronizedValue.createFromFunctions(base::getActiveShader, base::setActiveShader);
     }
 
     @Override
-    public final ShaderInfo getActiveShader()
+    public final @NotNull ShaderInfo getActiveShader()
     {
         return activeShader.getValue();
     }
@@ -47,7 +47,7 @@ public class SynchronizedActiveShaderModel implements ActiveShaderModel
     }
 
     @Override
-    public final void setActiveShader(ShaderInfo shaderInfo)
+    public final void setActiveShader(@NotNull ShaderInfo shaderInfo)
     {
         activeShader.setValue(shaderInfo);
     }

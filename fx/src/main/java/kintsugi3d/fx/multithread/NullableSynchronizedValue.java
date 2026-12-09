@@ -23,46 +23,49 @@ import org.jetbrains.annotations.Nullable;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-public final class SynchronizedValue<T> implements WritableValue<T>
+public final class NullableSynchronizedValue<T> implements WritableValue<@Nullable T>
 {
+    private boolean overridePresent;
     private @Nullable T override;
-    private final Supplier<T> getter;
-    private final Consumer<T> setter;
-    private final Object lock = new Object();
+    private final @NotNull Supplier<@Nullable T> getter;
+    private final @NotNull Consumer<@Nullable T> setter;
+    private final @NotNull Object lock = new Object();
 
-    public static <T> @NotNull SynchronizedValue<T> createFromFunctions(Supplier<T> getter, Consumer<T> setter)
+    public static <T> @NotNull NullableSynchronizedValue<@Nullable T> createFromFunctions(
+        @NotNull Supplier<@Nullable T> getter, @NotNull Consumer<@Nullable T> setter)
     {
-        return new SynchronizedValue<>(getter, setter);
+        return new NullableSynchronizedValue<>(getter, setter);
     }
 
-    private SynchronizedValue(Supplier<T> getter, Consumer<T> setter)
+    private NullableSynchronizedValue(@NotNull Supplier<@Nullable T> getter, @NotNull Consumer<@Nullable T> setter)
     {
         this.getter = getter;
         this.setter = setter;
     }
 
     @Override
-    public T getValue()
+    public @Nullable T getValue()
     {
         synchronized(lock)
         {
-            return override != null ? override : getter.get();
+            return overridePresent ? override : getter.get();
         }
     }
 
     @Override
-    public void setValue(T value)
+    public void setValue(@Nullable T value)
     {
         synchronized (lock)
         {
             override = value;
+            overridePresent = true;
         }
 
         Platform.runLater(() ->
         {
             synchronized(lock)
             {
-                if (override != null)
+                if (overridePresent)
                 {
                     try
                     {
@@ -73,6 +76,7 @@ public final class SynchronizedValue<T> implements WritableValue<T>
                         // Clear the override regardless of whether the setter was successful.
                         // This will effectively reset it if the setter is not supported.
                         override = null;
+                        overridePresent = false;
                     }
                 }
             }

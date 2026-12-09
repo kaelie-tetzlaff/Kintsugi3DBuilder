@@ -392,6 +392,8 @@ public class ProgressBarsController
 
     private class Monitor implements ProgressMonitor
     {
+        private final AtomicBoolean started = new AtomicBoolean();
+
         private double maximum = 0.0;
         private double localProgress = 0.0;
 
@@ -431,47 +433,51 @@ public class ProgressBarsController
         @Override
         public final void start()
         {
-            cancelRequested.set(false);
-
-            localProgress = 0.0;
-            currentStage = 0;
-
-            Platform.runLater(() ->
+            // Allow start to be called multiple times with no ill effects.
+            if (started.compareAndSet(false, true))
             {
-                stageCountProperty.setValue(0);
-                currentStageProperty.setValue(0);
-                localProgressBar.setProgress(maximum == 0.0 ? ProgressIndicator.INDETERMINATE_PROGRESS : 0.0);
-                overallProgressBar.setProgress(maximum == 0.0 ? ProgressIndicator.INDETERMINATE_PROGRESS : 0.0);
+                cancelRequested.set(false);
 
-                resetText();
-                showStage();
-                startStopwatches();
+                localProgress = 0.0;
+                currentStage = 0;
 
-                MainWindowController mainWindow = MainWindowController.getInstance();
-                mainWindow.resetMiniProgressBar(overallProgressBar.progressProperty(),
-                    Bindings.createStringBinding(() ->
-                        {
-                            String currProcessTxt = overallTextLabel.textProperty().getValue();
+                Platform.runLater(() ->
+                {
+                    stageCountProperty.setValue(0);
+                    currentStageProperty.setValue(0);
+                    localProgressBar.setProgress(maximum == 0.0 ? ProgressIndicator.INDETERMINATE_PROGRESS : 0.0);
+                    overallProgressBar.setProgress(maximum == 0.0 ? ProgressIndicator.INDETERMINATE_PROGRESS : 0.0);
 
-                            // Display "Finishing up..." or something similar
-                            if (currentStageProperty.getValue() > stageCountProperty.getValue() && isProcessing())
+                    resetText();
+                    showStage();
+                    startStopwatches();
+
+                    MainWindowController mainWindow = MainWindowController.getInstance();
+                    mainWindow.resetMiniProgressBar(overallProgressBar.progressProperty(),
+                        Bindings.createStringBinding(() ->
                             {
-                                return localTextLabel.getText();
-                            }
+                                String currProcessTxt = overallTextLabel.textProperty().getValue();
 
-                            // Display "Working..." or some end message (ex. "Finished loading images")
-                            // or just remove redundant "Stage 1/1"
-                            if (!isProcessing() || stageCountProperty.getValue() <= 1)
-                            {
-                                return currProcessTxt;
-                            }
+                                // Display "Finishing up..." or something similar
+                                if (currentStageProperty.getValue() > stageCountProperty.getValue() && isProcessing())
+                                {
+                                    return localTextLabel.getText();
+                                }
 
-                            return String.format("%s (Stage %s/%s)",
-                                currProcessTxt, currentStageProperty.getValue(), stageCountProperty.getValue());
-                        },
-                        overallTextLabel.textProperty(), currentStageProperty, stageCountProperty,
-                        localTextLabel.textProperty())); // pass localTextLabel text property so this binding updates more often
-            });
+                                // Display "Working..." or some end message (ex. "Finished loading images")
+                                // or just remove redundant "Stage 1/1"
+                                if (!isProcessing() || stageCountProperty.getValue() <= 1)
+                                {
+                                    return currProcessTxt;
+                                }
+
+                                return String.format("%s (Stage %s/%s)",
+                                    currProcessTxt, currentStageProperty.getValue(), stageCountProperty.getValue());
+                            },
+                            overallTextLabel.textProperty(), currentStageProperty, stageCountProperty,
+                            localTextLabel.textProperty())); // pass localTextLabel text property so this binding updates more often
+                });
+            }
         }
 
         @Override
@@ -636,6 +642,8 @@ public class ProgressBarsController
 
                 cancelButton.setText("Cancel");
             });
+
+            started.set(false);
         }
 
         @Override

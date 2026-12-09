@@ -16,6 +16,7 @@
 package kintsugi3d.fx.controllers.paged;
 
 import javafx.fxml.FXMLLoader;
+import org.jetbrains.annotations.Nullable;
 
 public final class SimpleDataTransformerPage<InType, OutType, ControllerType extends DataSupplierPageController<? super InType, OutType>>
     extends DataSupplierPageBase<InType, OutType, ControllerType>
@@ -26,7 +27,7 @@ public final class SimpleDataTransformerPage<InType, OutType, ControllerType ext
     }
 
     @Override
-    public void receiveData(InType inData)
+    public void receiveData(@Nullable InType inData)
     {
         sendDataToController(inData);
     }

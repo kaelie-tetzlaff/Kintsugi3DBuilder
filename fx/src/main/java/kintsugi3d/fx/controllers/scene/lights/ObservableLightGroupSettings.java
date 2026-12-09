@@ -49,6 +49,7 @@ public class ObservableLightGroupSettings extends SerializableLightGroupSettings
         return new ObservableLightSettings(locked);
     }
 
+    @Override
     public final void addLight()
     {
         if (lightList.size() < LIGHT_LIMIT)

@@ -29,6 +29,7 @@ import kintsugi3d.builder.state.cards.ProjectDataCard;
 import kintsugi3d.builder.state.cards.ProjectDataCardFactory;
 import kintsugi3d.builder.state.cards.RefreshFunction;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.Predicate;
@@ -41,7 +42,7 @@ import java.util.stream.Collectors;
 public class ObservableCardsModel<T> implements CardsModel<T>
 {
     private final String label;
-    private final String path;
+    private final @Nullable String path;
 
     private final UUIDSelectionModel selectedCardsModel = new UUIDSelectionModel();
     private final UUIDSelectionModel expandedCardsModel = new UUIDSelectionModel();
@@ -57,7 +58,7 @@ public class ObservableCardsModel<T> implements CardsModel<T>
     private final ProjectDataCardFactory<T> cardFactory;
     private final ObservableCarouselModel carouselModel;
 
-    public ObservableCardsModel(String label, String path, ProjectDataCardFactory<T> cardFactory,
+    public ObservableCardsModel(String label, @Nullable String path, ProjectDataCardFactory<T> cardFactory,
                                 ObservableCarouselModel carouselModel)
     {
         this.label = label;
@@ -124,7 +125,7 @@ public class ObservableCardsModel<T> implements CardsModel<T>
         return label;
     }
 
-    public final String getPath()
+    public final @Nullable String getPath()
     {
         return path;
     }

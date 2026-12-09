@@ -19,8 +19,8 @@ import kintsugi3d.builder.core.viewset.ViewSet;
 import kintsugi3d.fx.controllers.modals.viewselect.CurrentProjectViewSelectable;
 import kintsugi3d.fx.controllers.modals.viewselect.ViewSelectable;
 import kintsugi3d.fx.controllers.modals.workflow.tonecalibration.EyedropperController;
-import kintsugi3d.fx.controllers.modals.workflow.tonecalibration.SelectToneCalibrationImageController;
-import kintsugi3d.fx.controllers.modals.workflow.tonecalibration.ToneCalibrationViewSelectController;
+import kintsugi3d.fx.controllers.modals.workflow.tonecalibration.EyedropperImageSelectionController;
+import kintsugi3d.fx.controllers.modals.workflow.tonecalibration.ToneReferenceViewSelectController;
 import kintsugi3d.fx.controllers.paged.SimpleDataReceiverPage;
 import org.jetbrains.annotations.NotNull;
 
@@ -30,7 +30,6 @@ public class ToneCalibration extends ExperienceBase
 {
 
     public static final String PRIMARY_VIEW_SELECT = "/fxml/modals/createnewproject/ViewSelect.fxml";
-    public static final String SELECT_TONE_CALIBRATION_IMAGE = "/fxml/modals/workflow/SelectToneCalibrationImage.fxml";
     public static final String EYEDROPPER = "/fxml/modals/workflow/EyedropperColorChecker.fxml";
 
     @Override
@@ -44,9 +43,9 @@ public class ToneCalibration extends ExperienceBase
     {
         buildPagedModal(new CurrentProjectViewSelectable(ViewSet::getPrimaryView))
             .then(PRIMARY_VIEW_SELECT,
-                SimpleDataReceiverPage<ViewSelectable, ToneCalibrationViewSelectController>::new,
-                ToneCalibrationViewSelectController::new)
-            .<SelectToneCalibrationImageController>thenNonData(SELECT_TONE_CALIBRATION_IMAGE)
+                SimpleDataReceiverPage<ViewSelectable, ToneReferenceViewSelectController>::new,
+                ToneReferenceViewSelectController::new)
+            .thenNonDataSelectionPage(EyedropperImageSelectionController::new)
             .<EyedropperController>then(EYEDROPPER)
             .finish()
             .setMinContentWidth(840)

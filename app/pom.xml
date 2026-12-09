@@ -49,6 +49,8 @@
                         <configuration>
                             <name>current.year</name>
                             <pattern>yyyy</pattern>
+                            <locale>en_US</locale>
+                            <timeZone>UTC</timeZone>
                         </configuration>
                     </execution>
                 </executions>

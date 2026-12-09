@@ -28,7 +28,7 @@ public interface Page<InType, OutType>
 
     void initController();
 
-    Page<?, ? extends InType> getPrevPage();
+    @Nullable Page<?, ? extends InType> getPrevPage();
     boolean hasPrevPage();
     void setPrevPage(@Nullable Page<?, ? extends InType> page);
 
@@ -36,6 +36,14 @@ public interface Page<InType, OutType>
     Page<? super OutType, ?> getNextPage();
     boolean hasNextPage();
     void setNextPage(@Nullable Page<? super OutType, ?> page);
+
+    boolean isNextPageEnabled();
+
+    /**
+     * To be used by controllers to dynamically change whether the next page is used, or the flow ends here.
+     * @param enabled
+     */
+    void setNextPageEnabled(boolean enabled);
 
     Map<String, Page<? super OutType, ?>> getFallbackPages();
     boolean hasFallbackPage();

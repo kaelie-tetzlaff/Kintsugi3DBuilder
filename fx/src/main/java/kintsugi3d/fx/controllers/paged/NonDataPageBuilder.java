@@ -42,15 +42,15 @@ public class NonDataPageBuilder<FinishType> extends SimplePageBuilder<Object, Ob
     }
 
     @Override
-    public final <ControllerType extends SelectionPageController<Object>>
-    @NotNull NonDataSelectionPageBuilder<FinishType> thenSelect(String prompt, @Nullable Supplier<ControllerType> controllerConstructorOverride)
+    public final <ControllerType extends PageSelectionPageController<Object>>
+    @NotNull NonDataPageSelectionPageBuilder<FinishType> thenSelect(String prompt, @Nullable Supplier<ControllerType> controllerConstructorOverride)
     {
         return thenSelectNonData(prompt, controllerConstructorOverride);
     }
 
     @Override
-    public final @NotNull NonDataSelectionPageBuilder<FinishType> thenSelect(String prompt)
+    public final @NotNull NonDataPageSelectionPageBuilder<FinishType> thenSelect(String prompt)
     {
-        return this.<SelectionPageController<Object>>thenSelect(prompt, null);
+        return this.<PageSelectionPageController<Object>>thenSelect(prompt, null);
     }
 }

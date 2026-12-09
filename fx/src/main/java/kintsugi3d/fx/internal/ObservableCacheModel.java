@@ -204,7 +204,7 @@ public class ObservableCacheModel extends CacheModelBase
         });
     }
 
-    private static @NotNull Dialog<ButtonType> createConfirmDialog(Map<File, Consumer<File[]>> deleteMethods, String title, String header, String description)
+    private static @NotNull Dialog<ButtonType> createConfirmDialog(@NotNull Map<File, Consumer<File[]>> deleteMethods, String title, String header, String description)
     {
         Dialog<ButtonType> confirm = StaticUtilities.createConfirmDialog();
         confirm.setTitle(title);

@@ -1,12 +1,16 @@
 /*
- * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch, Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
  * Copyright (c) 2019 The Regents of the University of Minnesota
  *
  * Licensed under GPLv3
  * ( http://www.gnu.org/licenses/gpl-3.0.html )
  *
- * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
 package kintsugi3d.fx.multithread;
@@ -15,31 +19,30 @@ import kintsugi3d.builder.state.scene.ManipulableViewpointModel;
 import kintsugi3d.builder.state.scene.ViewpointModelBase;
 import kintsugi3d.gl.vecmath.Vector3;
 import org.jetbrains.annotations.NotNull;
-
 public class SynchronizedViewpointModel extends ViewpointModelBase
 {
     private final @NotNull ManipulableViewpointModel baseModel;
 
-    private final @NotNull SynchronizedValue<Vector3> target;
-    private final @NotNull SynchronizedValue<Float> azimuth;
-    private final @NotNull SynchronizedValue<Float> inclination;
-    private final @NotNull SynchronizedValue<Float> log10Distance;
-    private final @NotNull SynchronizedValue<Float> twist;
-    private final @NotNull SynchronizedValue<Float> horizontalFOV;
-    private final @NotNull SynchronizedValue<Float> focalLength;
-    private final @NotNull SynchronizedValue<Boolean> orthographic;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Vector3> target;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Float> azimuth;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Float> inclination;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Float> log10Distance;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Float> twist;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Float> horizontalFOV;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Float> focalLength;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Boolean> orthographic;
 
     public SynchronizedViewpointModel(@NotNull ManipulableViewpointModel baseModel)
     {
         this.baseModel = baseModel;
-        target = SynchronizedValue.createFromFunctions(baseModel::getTarget, baseModel::setTarget);
-        azimuth = SynchronizedValue.createFromFunctions(baseModel::getAzimuth, baseModel::setAzimuth);
-        inclination = SynchronizedValue.createFromFunctions(baseModel::getInclination, baseModel::setInclination);
-        log10Distance = SynchronizedValue.createFromFunctions(baseModel::getLog10Distance, baseModel::setLog10Distance);
-        twist = SynchronizedValue.createFromFunctions(baseModel::getTwist, baseModel::setTwist);
-        horizontalFOV = SynchronizedValue.createFromFunctions(baseModel::getHorizontalFOV, baseModel::setHorizontalFOV);
-        focalLength = SynchronizedValue.createFromFunctions(baseModel::getFocalLength, baseModel::setFocalLength);
-        orthographic = SynchronizedValue.createFromFunctions(baseModel::isOrthographic, baseModel::setOrthographic);
+        target = NotNullSynchronizedValue.createFromFunctions(baseModel::getTarget, baseModel::setTarget);
+        azimuth = NotNullSynchronizedValue.createFromFunctions(baseModel::getAzimuth, baseModel::setAzimuth);
+        inclination = NotNullSynchronizedValue.createFromFunctions(baseModel::getInclination, baseModel::setInclination);
+        log10Distance = NotNullSynchronizedValue.createFromFunctions(baseModel::getLog10Distance, baseModel::setLog10Distance);
+        twist = NotNullSynchronizedValue.createFromFunctions(baseModel::getTwist, baseModel::setTwist);
+        horizontalFOV = NotNullSynchronizedValue.createFromFunctions(baseModel::getHorizontalFOV, baseModel::setHorizontalFOV);
+        focalLength = NotNullSynchronizedValue.createFromFunctions(baseModel::getFocalLength, baseModel::setFocalLength);
+        orthographic = NotNullSynchronizedValue.createFromFunctions(baseModel::isOrthographic, baseModel::setOrthographic);
     }
 
     @Override
@@ -49,7 +52,7 @@ public class SynchronizedViewpointModel extends ViewpointModelBase
     }
 
     @Override
-    public final Vector3 getTarget()
+    public final @NotNull Vector3 getTarget()
     {
         return target.getValue();
     }
