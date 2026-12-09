@@ -15,29 +15,30 @@
 
 package kintsugi3d.builder.util;
 
-import kintsugi3d.builder.core.Global;
+import kintsugi3d.builder.core.viewset.ReadonlyViewSet;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Random;
 import java.util.SplittableRandom;
 
-public final class RandomFactory
+public final class ProjectRandomFactory
 {
-    private RandomFactory()
+    private ProjectRandomFactory()
     {
     }
 
-    public static Random createRandom(String usageName)
+    public static Random createRandom(@NotNull ReadonlyViewSet viewSet, String usageName)
     {
-        return new Random(getProjectSeed() ^ usageName.hashCode());
+        return new Random(getProjectSeed(viewSet) ^ usageName.hashCode());
     }
 
-    public static SplittableRandom createSplittableRandom(String usageName)
+    public static SplittableRandom createSplittableRandom(@NotNull ReadonlyViewSet viewSet, String usageName)
     {
-        return new SplittableRandom(getProjectSeed() ^ usageName.hashCode());
+        return new SplittableRandom(getProjectSeed(viewSet) ^ usageName.hashCode());
     }
 
-    private static long getProjectSeed()
+    private static long getProjectSeed(@NotNull ReadonlyViewSet viewSet)
     {
-        return Global.io().getLoadedViewSet().getProjectSettings().getLong("randomSeed");
+        return viewSet.getProjectSettings().getLong("randomSeed");
     }
 }

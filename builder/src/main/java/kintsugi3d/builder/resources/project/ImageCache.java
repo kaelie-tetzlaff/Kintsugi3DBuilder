@@ -21,7 +21,7 @@ import kintsugi3d.builder.core.viewset.View;
 import kintsugi3d.builder.io.LoadOptionsModel;
 import kintsugi3d.builder.io.SimpleLoadOptionsModel;
 import kintsugi3d.builder.io.TextureLoadOptions;
-import kintsugi3d.builder.util.RandomFactory;
+import kintsugi3d.builder.util.ProjectRandomFactory;
 import kintsugi3d.gl.core.*;
 import kintsugi3d.gl.geometry.GeometryFramebuffer;
 import kintsugi3d.gl.geometry.GeometryTextures;
@@ -245,10 +245,10 @@ public class ImageCache<ContextType extends Context<ContextType>>
         }
     }
 
-    private static @NotNull Random getRandom()
+    private @NotNull Random getRandom()
     {
         // The usage name "ImageCache" MUST NOT BE CHANGED or reproducibility will be broken.
-        return RandomFactory.createRandom("ImageCache");
+        return ProjectRandomFactory.createRandom(resources.getViewSet(), "ImageCache");
     }
 
     private @NotNull File getSampleLocationsFile()

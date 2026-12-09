@@ -15,9 +15,10 @@
 
 package kintsugi3d.builder.fit;
 
+import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.fit.decomposition.SpecularDecomposition;
 import kintsugi3d.builder.fit.settings.ReadonlyBasisSettings;
-import kintsugi3d.builder.util.RandomFactory;
+import kintsugi3d.builder.util.ProjectRandomFactory;
 import kintsugi3d.gl.core.*;
 import kintsugi3d.gl.interactive.ShaderResources;
 import kintsugi3d.gl.util.ColorArrayList;
@@ -109,7 +110,7 @@ public class SpecularFitInitializer<ContextType extends Context<ContextType>>
     private static @NotNull Random getRandom()
     {
         // The usage name "ImageCache" MUST NOT BE CHANGED or reproducibility will be broken.
-        return RandomFactory.createRandom("SpecularFitKMeans");
+        return ProjectRandomFactory.createRandom(Global.io().getLoadedViewSet(), "SpecularFitKMeans");
     }
 
     public final void saveDebugImage(@NotNull SpecularDecomposition solution, File outputDirectory)
