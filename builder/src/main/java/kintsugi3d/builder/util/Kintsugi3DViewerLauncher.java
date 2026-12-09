@@ -124,7 +124,7 @@ public final class Kintsugi3DViewerLauncher
 
         if (viewerLocation.isPresent())
         {
-            File directory = new File(viewerLocation.get().trim());
+            File directory = new File(viewerLocation.get().strip());
 
             if (directory.exists() && directory.isDirectory())
             {

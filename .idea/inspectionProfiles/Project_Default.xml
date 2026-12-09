@@ -988,25 +988,25 @@
     <inspection_tool class="SSBasedInspection" enabled="true" level="WARNING" enabled_by_default="true">
       <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" description="Detects uses of Java API methods that are known to use platform-dependent line separators.  " suppressId="PlatformDependentLineSeparatorMethod" text="$out$.println()" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="$out$.print('\n')">
         <constraint name="__context__" within="" contains="" />
-        <constraint name="out" nameOfExprType="java\.io\.Writer" exprTypeWithinHierarchy="true" within="" contains="" />
+        <constraint name="out" nameOfExprType="java\.io\.Writer|java\.io\.PrintStream" exprTypeWithinHierarchy="true" within="" contains="" />
       </replaceConfiguration>
       <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" text="$out$.println(&quot;&quot;)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="$out$.print('\n')">
         <constraint name="__context__" within="" contains="" />
-        <constraint name="out" nameOfExprType="java\.io\.Writer" exprTypeWithinHierarchy="true" within="" contains="" />
+        <constraint name="out" nameOfExprType="java\.io\.Writer|java\.io\.PrintStream" exprTypeWithinHierarchy="true" within="" contains="" />
       </replaceConfiguration>
       <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" text="$out$.println('$content$')" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="$out$.print(&quot;$content$\n&quot;)">
         <constraint name="__context__" within="" contains="" />
-        <constraint name="out" nameOfExprType="java\.io\.Writer" exprTypeWithinHierarchy="true" within="" contains="" />
+        <constraint name="out" nameOfExprType="java\.io\.Writer|java\.io\.PrintStream" exprTypeWithinHierarchy="true" within="" contains="" />
         <constraint name="content" within="" contains="" />
       </replaceConfiguration>
       <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" text="$out$.println(&quot;$content$&quot;)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="$out$.print(&quot;$content$\n&quot;)">
         <constraint name="__context__" within="" contains="" />
-        <constraint name="out" nameOfExprType="java\.io\.Writer" exprTypeWithinHierarchy="true" within="" contains="" />
+        <constraint name="out" nameOfExprType="java\.io\.Writer|java\.io\.PrintStream" exprTypeWithinHierarchy="true" within="" contains="" />
         <constraint name="content" regexp=".+" within="" contains="" />
       </replaceConfiguration>
       <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" text="$out$.println($str$)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="$out$.print($str$ + &quot;\n&quot;)">
         <constraint name="__context__" within="" contains="" />
-        <constraint name="out" nameOfExprType="java\.io\.Writer" exprTypeWithinHierarchy="true" within="" contains="" />
+        <constraint name="out" nameOfExprType="java\.io\.Writer|java\.io\.PrintStream" exprTypeWithinHierarchy="true" within="" contains="" />
         <constraint name="str" regexp="^&quot;(\\.|[^&quot;])*&quot;$" negateName="true" within="" contains="" />
       </replaceConfiguration>
       <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" text="$out$.newLine()" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="$out$.write('\n')">

@@ -60,56 +60,47 @@ public final class ViewSetWriterToVSET implements ViewSetWriter
 //            else
         //{
         // Write a general 4x4 matrix
-        out.printf("P\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f",
+        out.printf("P\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\n",
             pose.get(0, 0), pose.get(0, 1), pose.get(0, 2), pose.get(0, 3),
             pose.get(1, 0), pose.get(1, 1), pose.get(1, 2), pose.get(1, 3),
             pose.get(2, 0), pose.get(2, 1), pose.get(2, 2), pose.get(2, 3),
             pose.get(3, 0), pose.get(3, 1), pose.get(3, 2), pose.get(3, 3));
         //}
-        out.println();
     }
 
     private static void writeView(@NotNull View view, int viewIndex, @NotNull PrintStream out)
     {
         String identifier = view.isEnabled() ? "v" : "vd";
-        out.printf("%s\t%d\t%d\t%d\t%s", identifier, viewIndex,
+        out.printf("%s\t%d\t%d\t%d\t%s\n", identifier, viewIndex,
             view.getCameraProjectionIndex(), view.getLightIndex(), view.getImageFile());
-        out.println();
     }
 
     @Override
     public void writeToStream(@NotNull ReadonlyViewSet viewSet, OutputStream outputStream)
     {
         PrintStream out = new PrintStream(outputStream, false, StandardCharsets.UTF_8);
-        out.println("# Created by Kintsugi 3D Builder");
+        out.print("# Created by Kintsugi 3D Builder\n");
 
-        out.println();
-        out.println("# ViewSet UUID");
+        out.print("\n# ViewSet UUID\n");
         out.printf("U %s\n", viewSet.getUUID());
 
         if (viewSet.getGeometryFileName() != null)
         {
-            out.println();
-            out.println("# Geometry file name (mesh)");
+            out.print("\n# Geometry file name (mesh)\n");
             out.printf("m %s\n", viewSet.getGeometryFileName());
         }
 
-        out.println();
-        out.println("# Full resolution image file path");
+        out.print("\n# Full resolution image file path\n");
         out.printf("I %s\n", viewSet.getRelativeFullResImagePathName());
 
-        out.println();
-        out.println("# Preview resolution image file path");
+        out.print("\n# Preview resolution image file path\n");
         out.printf("i %s\n", viewSet.getPreviewImageDirectory().getAbsolutePath());
 
-        out.println();
-        out.println("# Supporting files (texture fit results) file path");
+        out.print("\n# Supporting files (texture fit results) file path\n");
         out.printf("t %s\n", viewSet.getRelativeSupportingFilesPathName());
 
-        out.println();
-        out.println("# Estimated near and far planes");
-        out.printf("c\t%.8f\t%.8f", viewSet.getRecommendedNearPlane(), viewSet.getRecommendedFarPlane());
-        out.println();
+        out.print("\n# Estimated near and far planes\n");
+        out.printf("c\t%.8f\t%.8f\n", viewSet.getRecommendedNearPlane(), viewSet.getRecommendedFarPlane());
 
         View primaryView = viewSet.getPrimaryView();
         View orientationView = viewSet.getOrientationView();
@@ -153,90 +144,80 @@ public final class ViewSetWriterToVSET implements ViewSetWriter
             }
         }
 
-        out.println();
-        out.println("# Reference orientation view index");
-        out.printf("O %d\n", correctedOrientationViewIndex);
-        out.println();
+        out.print("\n# Reference orientation view index\n");
+        out.printf("O %d\n\n", correctedOrientationViewIndex);
 
-        out.println("# Reference View Pose Rotation (degrees)");
-        out.printf("r %s\n", viewSet.getOrientationViewRotationDegrees());
-        out.println();
+        out.print("# Reference View Pose Rotation (degrees)\n");
+        out.printf("r %s\n\n", viewSet.getOrientationViewRotationDegrees());
 
         Matrix3 orientation = viewSet.getOrientationMatrix();
         if (orientation != null)
         {
-            out.println("# Orientation matrix");
-            out.printf("or\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f",
+            out.print("# Orientation matrix\n");
+            out.printf("or\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\n",
                 orientation.get(0, 0), orientation.get(0, 1), orientation.get(0, 2),
                 orientation.get(1, 0), orientation.get(1, 1), orientation.get(1, 2),
                 orientation.get(2, 0), orientation.get(2, 1), orientation.get(2, 2));
-            out.println();
         }
 
         Vector3 objectTranslation = viewSet.getObjectTranslation();
         if (objectTranslation != null)
         {
-            out.println("# Object translation");
-            out.printf("ot\t%.8f\t%.8f\t%.8f", objectTranslation.x, objectTranslation.y, objectTranslation.z);
-            out.println();
+            out.print("# Object translation\n");
+            out.printf("ot\t%.8f\t%.8f\t%.8f\n", objectTranslation.x, objectTranslation.y, objectTranslation.z);
         }
 
-        out.println("# Object scale");
-        out.printf("os\t%.8f", viewSet.getObjectScale());
+        out.print("# Object scale\n");
+        out.printf("os\t%.8f\n", viewSet.getObjectScale());
 
         boolean firstSetting = true;
         for (Setting setting : viewSet.getProjectSettings())
         {
             if (firstSetting) // print only for the first setting; do not print at all if no settings
             {
-                out.println();
-                out.println("# Additional settings");
+                out.print("\n# Additional settings\n");
                 firstSetting = false;
             }
 
             out.print("z ");
             out.print(setting.getName());
             out.print(' ');
-            out.println(setting.getValue());
+            out.printf("%s\n", setting.getValue());
         }
 
         if (!viewSet.getResourceMap().isEmpty())
         {
-            out.println();
-            out.println("# Resource files");
+            out.print("\n# Resource files\n");
 
             for (var resource : viewSet.getResourceMap().entrySet())
             {
                 out.print("zr ");
                 out.print(resource.getKey());
                 out.print(' ');
-                out.println(resource.getValue());
+                out.printf("%s\n", resource.getValue());
             }
         }
 
         if (viewSet.hasMasks())
         {
-            out.println();
-            out.println("# Masks directory");
+            out.print("\n# Masks directory\n");
             out.printf("M %s\n", viewSet.getRelativeMaskPathName());
 
-            out.println();
-            out.printf("# %d masks\n", viewsCopy.stream().filter(view -> view.getMaskFile() != null).count());
+            out.printf("\n# %d masks\n", viewsCopy.stream().filter(view -> view.getMaskFile() != null).count());
             for (int i = 0; i < viewsCopy.size(); i++)
             {
                 File maskFile = viewsCopy.get(i).getMaskFile();
                 if (maskFile != null)
                 {
-                    out.println(MessageFormat.format("k\t{0}\t{1}", i, maskFile.getName()));
+                    out.printf("%s\n", MessageFormat.format("k\t{0}\t{1}", i, maskFile.getName()));
                 }
             }
         }
 
-        out.println();
-        out.printf("# %d%s\n", viewSet.getCameraProjectionCount(), viewSet.getCameraProjectionCount() == 1 ? " Sensor" : " Sensors");
+        out.printf("\n# %d%s\n", viewSet.getCameraProjectionCount(), viewSet.getCameraProjectionCount() == 1 ? " Sensor" : " Sensors");
         for (int i = 0; i < viewSet.getCameraProjectionCount(); i++)
         {
-            out.println(viewSet.getCameraProjection(i).toVSETString());
+            out.printf("%s\n", viewSet.getCameraProjection(i).toVSETString());
         }
 
         if (viewSet.hasCustomLuminanceEncoding())
@@ -246,20 +227,17 @@ public final class ViewSetWriterToVSET implements ViewSetWriter
 
             if (linearLuminanceValues != null && encodedLuminanceValues != null) // Double-check in case of race conditions
             {
-                out.println();
-                out.println("# Luminance encoding: Munsell 2/3.5/5.6.5/8/9.5");
-                out.println("#\tCIE-Y/100\tEncoded");
+                out.print("\n# Luminance encoding: Munsell 2/3.5/5.6.5/8/9.5\n");
+                out.print("#\tCIE-Y/100\tEncoded\n");
 
                 for (int i = 0; i < linearLuminanceValues.length && i < encodedLuminanceValues.length; i++)
                 {
-                    out.printf("e\t%.8f\t\t%3d", linearLuminanceValues[i], 0x00FF & encodedLuminanceValues[i]);
-                    out.println();
+                    out.printf("e\t%.8f\t\t%3d\n", linearLuminanceValues[i], 0x00FF & encodedLuminanceValues[i]);
                 }
             }
         }
 
-        out.println();
-        out.printf("# %d%s\n", viewsCopy.size(), viewsCopy.size() == 1 ? " Camera" : " Cameras");
+        out.printf("\n# %d%s\n", viewsCopy.size(), viewsCopy.size() == 1 ? " Camera" : " Cameras");
 
         // Enabled photos
         for (View view : viewsCopy)
@@ -269,19 +247,16 @@ public final class ViewSetWriterToVSET implements ViewSetWriter
 
         if (viewSet.getLightCount() > 0)
         {
-            out.println();
-            out.printf("# %d%s\n", viewSet.getLightCount(), viewSet.getLightCount() == 1 ? " Light" : " Lights");
+            out.printf("\n# %d%s\n", viewSet.getLightCount(), viewSet.getLightCount() == 1 ? " Light" : " Lights");
             for (int id = 0; id < viewSet.getLightCount(); id++)
             {
                 Vector3 pos = viewSet.getLightPosition(id);
                 Vector3 intensity = viewSet.getLightIntensity(id);
-                out.printf("l\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f", pos.x, pos.y, pos.z, intensity.x, intensity.y, intensity.z);
-                out.println();
+                out.printf("l\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\n", pos.x, pos.y, pos.z, intensity.x, intensity.y, intensity.z);
             }
         }
 
-        out.println();
-        out.printf("# %d%s\n", viewsCopy.size(), viewsCopy.size() == 1 ? " View" : " Views");
+        out.printf("\n# %d%s\n", viewsCopy.size(), viewsCopy.size() == 1 ? " View" : " Views");
 
         if (primaryViewIndex >= 0)
         {

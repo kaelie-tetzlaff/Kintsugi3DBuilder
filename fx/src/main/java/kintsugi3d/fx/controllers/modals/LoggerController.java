@@ -181,7 +181,7 @@ public class LoggerController implements Initializable
             StringWriter sw = new StringWriter();
             PrintWriter pw = new PrintWriter(sw);
             thrown.printStackTrace(pw);
-            return sw.toString().trim();
+            return sw.toString().strip();
         }
 
         private static @NotNull String formatTooltip(@NotNull LogMessage message)

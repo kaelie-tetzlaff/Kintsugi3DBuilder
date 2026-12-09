@@ -204,7 +204,7 @@ public class Potato
                 out.printf("\t%d/%d", v.x + 1, v.y + 1);
             }
 
-            out.println();
+            out.print('\n');
         }
     }
 

@@ -24,6 +24,9 @@ import kintsugi3d.gl.vecmath.Matrix4;
 import kintsugi3d.gl.vecmath.Vector3;
 import kintsugi3d.gl.vecmath.Vector4;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -37,6 +40,8 @@ import java.util.*;
  */
 public final class ViewSetReaderFromVSET implements ViewSetReader
 {
+    private static final Logger LOG = LoggerFactory.getLogger(ViewSetReaderFromVSET.class);
+
     private static final ViewSetReaderFromVSET INSTANCE = new ViewSetReaderFromVSET();
 
     public static ViewSetReaderFromVSET getInstance()
@@ -87,7 +92,7 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                 switch(id)
                 {
                     case "U":
-                        builder.setUUID(UUID.fromString(scanner.nextLine().trim()));
+                        builder.setUUID(UUID.fromString(scanner.nextLine().strip()));
                         break;
                     case "c":
                     {
@@ -133,26 +138,26 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                     }
                     case "m":
                     {
-                        String original = scanner.nextLine().trim();
+                        String original = scanner.nextLine().strip();
                         builder.setGeometryFileName(makePortableFilePath(original));
                             // ^ allow portability from Windows to Mac/Linux and vice-versa
                         break;
                     }
                     case "M":
                     {
-                        builder.setRelativeMasksPathName(makePortableFilePath(scanner.nextLine().trim()));
+                        builder.setRelativeMasksPathName(makePortableFilePath(scanner.nextLine().strip()));
                         // ^ allow portability from Windows to Mac/Linux and vice-versa
                         break;
                     }
                     case "I":
                     {
-                        builder.setRelativeFullResImagePathName(makePortableFilePath(scanner.nextLine().trim()));
+                        builder.setRelativeFullResImagePathName(makePortableFilePath(scanner.nextLine().strip()));
                         // ^ allow portability from Windows to Mac/Linux and vice-versa
                         break;
                     }
                     case "i":
                     {
-                        String filePath = makePortableFilePath(scanner.nextLine().trim());
+                        String filePath = makePortableFilePath(scanner.nextLine().strip());
                         File absoluteFile = new File(filePath);
 
                         if (absoluteFile.exists())
@@ -171,7 +176,7 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                     }
                     case "t":
                     {
-                        builder.setRelativeSupportingFilesPathName(makePortableFilePath(scanner.nextLine().trim()));
+                        builder.setRelativeSupportingFilesPathName(makePortableFilePath(scanner.nextLine().strip()));
                         // ^ allow portability from Windows to Mac/Linux and vice-versa
                         break;
                     }
@@ -315,7 +320,7 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                         int projectionId = scanner.nextInt();
                         int lightId = scanner.nextInt();
 
-                        String imgFilename = makePortableFilePath(scanner.nextLine().trim());
+                        String imgFilename = makePortableFilePath(scanner.nextLine().strip());
 
                         if ("vd".equals(id))
                         {
@@ -336,7 +341,7 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                     {
                         int cameraId = scanner.nextInt();
 
-                        String imgFilename = makePortableFilePath(scanner.nextLine().trim());
+                        String imgFilename = makePortableFilePath(scanner.nextLine().strip());
                         // ^ allow portability from Windows to Mac/Linux and vice-versa
 
                         builder.addMask(cameraId, imgFilename);
@@ -349,7 +354,7 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                             Class<?> type = settings.getType(name);
                             if (type.isAssignableFrom(String.class))
                             {
-                                settings.set(name, scanner.next());
+                                settings.set(name, scanner.nextLine().strip());
                             }
                             else if (type.isAssignableFrom(Boolean.class))
                             {
@@ -357,44 +362,42 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                                 settings.set(name, Boolean.parseBoolean(scanner.next()));
                                 scanner.nextLine(); // Ignore rest of line
                             }
-                            else if (type.isAssignableFrom(Double.class))
+                            else if (Number.class.isAssignableFrom(type))
                             {
-                                // integer setting
-                                settings.set(name, Double.parseDouble(scanner.next()));
-                                scanner.nextLine(); // Ignore rest of line
+                                // Must be a number.
+                                Number nextNumber = tryNextNumber(scanner);
+                                @SuppressWarnings("unchecked")
+                                Number convertedValue = convertNumber(nextNumber, (Class<? extends Number>) type);
+
+                                if (convertedValue != null)
+                                {
+                                    settings.set(name, convertedValue);
+                                    scanner.nextLine(); // Ignore rest of line
+                                }
+                                else if (nextNumber != null)
+                                {
+                                    LOG.warn("Could not parse setting \"{}={}\" as numeric type {}.", name, nextNumber, type);
+                                    scanner.nextLine(); // Ignore rest of line
+                                }
+                                else
+                                {
+                                    LOG.warn("Could not parse setting \"{}\" as any numeric type: {}", name, scanner.nextLine());
+                                }
                             }
-                            else if (type.isAssignableFrom(Float.class))
+                            else
                             {
-                                // integer setting
-                                settings.set(name, Float.parseFloat(scanner.next()));
-                                scanner.nextLine(); // Ignore rest of line
+                                LOG.warn("Setting type for \"{}\" not supported in view set files: {}", name, type);
                             }
-                            else if (type.isAssignableFrom(Long.class))
-                            {
-                                // integer setting
-                                settings.set(name, Long.parseLong(scanner.next()));
-                                scanner.nextLine(); // Ignore rest of line
-                            }
-                            else if (type.isAssignableFrom(Integer.class))
-                            {
-                                settings.set(name, Integer.parseInt(scanner.next()));
-                                scanner.nextLine(); // Ignore rest of line
-                            }
-                            else if (type.isAssignableFrom(Short.class))
-                            {
-                                settings.set(name, Short.parseShort(scanner.next()));
-                                scanner.nextLine(); // Ignore rest of line
-                            }
-                            else if (type.isAssignableFrom(Byte.class))
-                            {
-                                settings.set(name, Byte.parseByte(scanner.next()));
-                                scanner.nextLine(); // Ignore rest of line
-                            }
+                        }
+                        else
+                        {
+                            LOG.warn("Setting does not exist: {}", name);
+                            scanner.nextLine();
                         }
                         break;
                     case "zr":
                         // resource file
-                        resourceMap.put(scanner.next(), new File(makePortableFilePath(scanner.nextLine().trim())));
+                        resourceMap.put(scanner.next(), new File(makePortableFilePath(scanner.nextLine().strip())));
                         break;
                     default:
                         // Skip unrecognized line
@@ -418,6 +421,78 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
 
         builder.setTonemapping(linearLuminanceValues, encodedLuminanceValues);
         return builder;
+    }
+
+    private static @Nullable Number tryNextNumber(Scanner scanner)
+    {
+        if (scanner.hasNextInt())
+        {
+            return scanner.nextInt();
+        }
+        else if (scanner.hasNextLong())
+        {
+            return scanner.nextLong();
+        }
+        else if (scanner.hasNextDouble())
+        {
+            return scanner.nextDouble();
+        }
+        else
+        {
+            return null;
+        }
+    }
+
+    private static @Nullable Number convertNumber(@Nullable Number number, Class<? extends Number> type)
+    {
+        if (number == null || type.isAssignableFrom(number.getClass()))
+        {
+            // Avoid changes if not necessary (if the types already match, or type is generic enough it doesn't matter).
+            return number;
+        }
+        else
+        {
+            // If we didn't fall into the first case, then type is not assignable from number (whose type is a concrete subclass of Number).
+            // Therefore, the only other possibility that can possibly be satisfied is that it is a specific subclass that we can convert to.
+            // Order should not matter for these cases since only one of these type conditions can be satisfied at a time.
+            if (type == Double.class)
+            {
+                return number.doubleValue();
+            }
+            else if (type == Float.class)
+            {
+                return number.floatValue();
+            }
+            else
+            {
+                long longValue = number.longValue();
+
+                // Make sure that if the number is floating-point, it can be converted to an integral value exactly.
+                //noinspection FloatingPointEquality
+                if ((!(number instanceof Double) && !(number instanceof Float)) || (double)longValue == number.doubleValue())
+                {
+                    if (type == Long.class)
+                    {
+                        return longValue;
+                    }
+                    else if (type == Integer.class)
+                    {
+                        return longValue >= Integer.MIN_VALUE && longValue <= Integer.MAX_VALUE ? number.intValue() : null;
+                    }
+                    else if (type == Short.class)
+                    {
+                        return longValue >= Short.MIN_VALUE && longValue <= Short.MAX_VALUE ? number.shortValue() : null;
+                    }
+                    else if (type == Byte.class)
+                    {
+                        return longValue >= Byte.MIN_VALUE && longValue <= Byte.MAX_VALUE ? number.byteValue() : null;
+                    }
+                }
+
+                // Failure case
+                return null;
+            }
+        }
     }
 
     private static @NotNull String makePortableFilePath(@NotNull String original)

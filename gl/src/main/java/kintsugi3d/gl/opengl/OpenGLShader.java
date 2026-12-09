@@ -105,7 +105,7 @@ class OpenGLShader implements Shader<OpenGLContext>
             {
                 String nextLine = scanner.nextLine();
 
-                String trimmedLine = nextLine.trim();
+                String trimmedLine = nextLine.strip();
 
                 if (needsDefines && !trimmedLine.isEmpty() && !trimmedLine.startsWith("#version") && !trimmedLine.startsWith("#extension"))
                 {

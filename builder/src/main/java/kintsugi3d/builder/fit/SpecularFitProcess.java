@@ -27,7 +27,10 @@ import kintsugi3d.builder.fit.finalize.AlbedoORMOptimization;
 import kintsugi3d.builder.fit.settings.ReadonlySpecularFitSettings;
 import kintsugi3d.builder.rendering.ImageReconstruction;
 import kintsugi3d.builder.rendering.ReconstructionView;
-import kintsugi3d.builder.resources.project.*;
+import kintsugi3d.builder.resources.project.GraphicsResourcesTextureSpace;
+import kintsugi3d.builder.resources.project.ImageCache;
+import kintsugi3d.builder.resources.project.ReadonlyImageBasedGraphicsResources;
+import kintsugi3d.builder.resources.project.TextureBlockResourceFactory;
 import kintsugi3d.builder.resources.project.texture.ReadonlyTextureResources;
 import kintsugi3d.builder.util.ImageUndistorter;
 import kintsugi3d.gl.builders.ProgramBuilder;
@@ -182,7 +185,7 @@ public abstract class SpecularFitProcess
             {
                 try (PrintStream time = new PrintStream(new File(outputDirectory, "time.txt"), StandardCharsets.UTF_8))
                 {
-                    time.println(duration);
+                    time.printf("%s\n", duration);
                 }
                 catch (FileNotFoundException e)
                 {

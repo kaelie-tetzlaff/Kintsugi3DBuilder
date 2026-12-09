@@ -68,7 +68,7 @@ public class RenderExportManager
 
                     if (scanner.hasNextLine())
                     {
-                        String menuName = scanner.nextLine().trim();
+                        String menuName = scanner.nextLine().strip();
                         RenderExport renderExport = new RenderExport(fxmlURL, menuName);
                         renderExport.initialize(parentWindow, state);
                         renderExportList.add(renderExport);
