@@ -18,13 +18,14 @@ package kintsugi3d.builder.state.settings;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import kintsugi3d.builder.preferences.serialization.SettingsModelSerializer;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Iterator;
 
 @JsonSerialize(as = GeneralSettingsModel.class, using = SettingsModelSerializer.class)
 public interface ReadonlyGeneralSettingsModel extends Iterable<Setting>
 {
-    Object getObject(String name);
+    @Nullable Object getObject(String name);
     <T> T get(String name, Class<T> settingType);
     Class<?> getType(String name);
     boolean exists(String name);

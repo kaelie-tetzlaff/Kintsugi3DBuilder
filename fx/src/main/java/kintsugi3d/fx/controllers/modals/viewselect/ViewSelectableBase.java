@@ -19,7 +19,7 @@ import org.jetbrains.annotations.Nullable;
 
 public abstract class ViewSelectableBase implements ViewSelectable
 {
-    private String primaryView;
+    private @Nullable String primaryView;
     private double primaryViewRotation;
 
     @SuppressWarnings("DesignForExtension")
@@ -30,13 +30,13 @@ public abstract class ViewSelectableBase implements ViewSelectable
     }
 
     @Override
-    public final String getViewSelection()
+    public final @Nullable String getViewSelection()
     {
         return primaryView;
     }
 
     @Override
-    public final void selectView(String viewName, double viewRotation)
+    public final void selectView(@Nullable String viewName, double viewRotation)
     {
         primaryView = viewName;
         primaryViewRotation = viewRotation;

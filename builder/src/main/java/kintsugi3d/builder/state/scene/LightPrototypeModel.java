@@ -16,10 +16,11 @@
 package kintsugi3d.builder.state.scene;
 
 import kintsugi3d.gl.vecmath.Vector3;
+import org.jetbrains.annotations.NotNull;
 
 public interface LightPrototypeModel extends ReadonlyLightPrototypeModel
 {
-    void setColor(Vector3 color);
+    void setColor(@NotNull Vector3 color);
     void setSpotSize(float spotSize);
     void setSpotTaper(float spotTaper);
 }

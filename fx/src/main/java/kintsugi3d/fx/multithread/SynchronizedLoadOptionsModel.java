@@ -20,29 +20,29 @@ import org.jetbrains.annotations.NotNull;
 
 public class SynchronizedLoadOptionsModel implements LoadOptionsModel
 {
-    private final @NotNull SynchronizedValue<Boolean> colorImagesRequested;
-    private final @NotNull SynchronizedValue<Boolean> mipmapsRequested;
-    private final @NotNull SynchronizedValue<Boolean> compressionRequested;
-    private final @NotNull SynchronizedValue<Boolean> alphaRequested;
-    private final @NotNull SynchronizedValue<Integer> maxLoadingThreads;
-    private final @NotNull SynchronizedValue<Boolean> depthImagesRequested;
-    private final @NotNull SynchronizedValue<Integer> depthImageWidth;
-    private final @NotNull SynchronizedValue<Integer> depthImageHeight;
-    private final @NotNull SynchronizedValue<Integer> previewImageWidth;
-    private final @NotNull SynchronizedValue<Integer> previewImageHeight;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Boolean> colorImagesRequested;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Boolean> mipmapsRequested;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Boolean> compressionRequested;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Boolean> alphaRequested;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Integer> maxLoadingThreads;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Boolean> depthImagesRequested;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Integer> depthImageWidth;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Integer> depthImageHeight;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Integer> previewImageWidth;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Integer> previewImageHeight;
 
     public SynchronizedLoadOptionsModel(@NotNull LoadOptionsModel baseModel)
     {
-        colorImagesRequested = SynchronizedValue.createFromFunctions(baseModel::areColorImagesRequested, baseModel::setColorImagesRequested);
-        mipmapsRequested = SynchronizedValue.createFromFunctions(baseModel::areMipmapsRequested, baseModel::setMipmapsRequested);
-        compressionRequested = SynchronizedValue.createFromFunctions(baseModel::isCompressionRequested, baseModel::setCompressionRequested);
-        alphaRequested = SynchronizedValue.createFromFunctions(baseModel::isAlphaRequested, baseModel::setAlphaRequested);
-        maxLoadingThreads = SynchronizedValue.createFromFunctions(baseModel::getMaxLoadingThreads, baseModel::setMaxLoadingThreads);
-        depthImagesRequested = SynchronizedValue.createFromFunctions(baseModel::areDepthImagesRequested,  baseModel::setDepthImagesRequested);
-        depthImageWidth = SynchronizedValue.createFromFunctions(baseModel::getDepthImageWidth, baseModel::setDepthImageWidth);
-        depthImageHeight = SynchronizedValue.createFromFunctions(baseModel::getDepthImageHeight, baseModel::setDepthImageHeight);
-        previewImageWidth = SynchronizedValue.createFromFunctions(baseModel::getPreviewImageWidth, baseModel::setPreviewImageWidth);
-        previewImageHeight = SynchronizedValue.createFromFunctions(baseModel::getPreviewImageHeight, baseModel::setPreviewImageHeight);
+        colorImagesRequested = NotNullSynchronizedValue.createFromFunctions(baseModel::areColorImagesRequested, baseModel::setColorImagesRequested);
+        mipmapsRequested = NotNullSynchronizedValue.createFromFunctions(baseModel::areMipmapsRequested, baseModel::setMipmapsRequested);
+        compressionRequested = NotNullSynchronizedValue.createFromFunctions(baseModel::isCompressionRequested, baseModel::setCompressionRequested);
+        alphaRequested = NotNullSynchronizedValue.createFromFunctions(baseModel::isAlphaRequested, baseModel::setAlphaRequested);
+        maxLoadingThreads = NotNullSynchronizedValue.createFromFunctions(baseModel::getMaxLoadingThreads, baseModel::setMaxLoadingThreads);
+        depthImagesRequested = NotNullSynchronizedValue.createFromFunctions(baseModel::areDepthImagesRequested, baseModel::setDepthImagesRequested);
+        depthImageWidth = NotNullSynchronizedValue.createFromFunctions(baseModel::getDepthImageWidth, baseModel::setDepthImageWidth);
+        depthImageHeight = NotNullSynchronizedValue.createFromFunctions(baseModel::getDepthImageHeight, baseModel::setDepthImageHeight);
+        previewImageWidth = NotNullSynchronizedValue.createFromFunctions(baseModel::getPreviewImageWidth, baseModel::setPreviewImageWidth);
+        previewImageHeight = NotNullSynchronizedValue.createFromFunctions(baseModel::getPreviewImageHeight, baseModel::setPreviewImageHeight);
     }
 
     @Override

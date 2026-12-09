@@ -23,7 +23,7 @@ import org.jetbrains.annotations.NotNull;
 public class SynchronizedLightingEnvironmentModel extends LightingEnvironmentModelBase<SynchronizedDiscreteLightModel>
 {
     private final @NotNull ManipulableLightingEnvironmentModel baseModel;
-    private final @NotNull SynchronizedValue<Integer> selectedLightIndex;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Integer> selectedLightIndex;
 
     public SynchronizedLightingEnvironmentModel(@NotNull ManipulableLightingEnvironmentModel baseModel)
     {
@@ -31,7 +31,7 @@ public class SynchronizedLightingEnvironmentModel extends LightingEnvironmentMod
             index -> new SynchronizedDiscreteLightModel(baseModel.getLight(index)),
             new SynchronizedEnvironmentModel(baseModel.getEnvironmentModel()));
         this.baseModel = baseModel;
-        selectedLightIndex = SynchronizedValue.createFromFunctions(baseModel::getSelectedLightIndex, baseModel::setSelectedLightIndex);
+        selectedLightIndex = NotNullSynchronizedValue.createFromFunctions(baseModel::getSelectedLightIndex, baseModel::setSelectedLightIndex);
     }
 
     @Override

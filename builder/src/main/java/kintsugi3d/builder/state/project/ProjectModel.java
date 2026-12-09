@@ -16,12 +16,12 @@
 package kintsugi3d.builder.state.project;
 
 import kintsugi3d.builder.core.texture.ImageReplacer;
+import org.jetbrains.annotations.Nullable;
 import org.w3c.dom.Document;
-import org.xml.sax.SAXException;
 
 import javax.xml.parsers.ParserConfigurationException;
 import java.io.File;
-import java.io.IOException;
+import java.util.function.Consumer;
 
 /**
  * Interface accessible from both the graphics thread and JavaFX for managing project state
@@ -29,9 +29,20 @@ import java.io.IOException;
 public interface ProjectModel
 {
     /**
+     * Clears everything and populates with defaults, typically for creating a new project.
+     * @param callback
+     */
+    void reset(Runnable callback);
+
+    /**
+     * Clears everything and populates with defaults, typically for creating a new project.
+     */
+    void reset();
+
+    /**
      * Parses an XML document, typically read from a Kintsugi 3D Builder project file (.k3d) and sets up the lights, camera, etc.
      */
-    void parseXMLDocument(Document document) throws IOException, ParserConfigurationException, SAXException;
+    void parseXMLDocument(Document document, Runnable callback, Consumer<RuntimeException> errorCallback);
 
     /**
      * Converts this project to an XML document that can be saved, typically as a Kintsugi 3D Builder project file (.k3d)
@@ -39,7 +50,7 @@ public interface ProjectModel
     Document toXMLDocument() throws ParserConfigurationException;
 
     File getColorCheckerFile();
-    void setColorCheckerFile(File colorCheckerFile);
+    void setColorCheckerFile(@Nullable File colorCheckerFile);
 
     /**
      * Logs an error immediately and asynchronously displays an alert to the user.

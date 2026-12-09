@@ -50,7 +50,7 @@ public class SentinelPage<T> extends PageBase<Object, T, PageController<? super 
     }
 
     @Override
-    public void receiveData(Object data)
+    public void receiveData(@Nullable Object data)
     {
     }
 }

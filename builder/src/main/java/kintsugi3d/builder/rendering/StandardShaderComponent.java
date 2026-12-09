@@ -139,7 +139,7 @@ public abstract class StandardShaderComponent<ContextType extends Context<Contex
         return getProgramBuilder(defineMap)
             .define("SPOTLIGHTS_ENABLED", true)
             .addShader(ShaderType.VERTEX, new File("shaders/common/imgspace.vert"))
-            .addShader(ShaderType.FRAGMENT, fragmentShaderFile)
+            .addShader(ShaderType.FRAGMENT, Objects.requireNonNull(fragmentShaderFile, "No fragment shader defined."))
             .createProgram();
     }
 

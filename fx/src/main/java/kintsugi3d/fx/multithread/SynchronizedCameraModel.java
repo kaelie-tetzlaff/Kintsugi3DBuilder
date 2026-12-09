@@ -20,18 +20,18 @@ import org.jetbrains.annotations.NotNull;
 
 public class SynchronizedCameraModel extends SynchronizedViewpointModel implements ManipulableCameraModel
 {
-    private final @NotNull SynchronizedValue<Integer> paddingLeft;
-    private final @NotNull SynchronizedValue<Integer> paddingRight;
-    private final @NotNull SynchronizedValue<Integer> paddingTop;
-    private final @NotNull SynchronizedValue<Integer> paddingBottom;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Integer> paddingLeft;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Integer> paddingRight;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Integer> paddingTop;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Integer> paddingBottom;
 
     public SynchronizedCameraModel(@NotNull ManipulableCameraModel baseModel)
     {
         super(baseModel);
-        paddingLeft = SynchronizedValue.createFromFunctions(baseModel::getPaddingLeft, baseModel::setPaddingLeft);
-        paddingRight = SynchronizedValue.createFromFunctions(baseModel::getPaddingRight, baseModel::setPaddingRight);
-        paddingTop = SynchronizedValue.createFromFunctions(baseModel::getPaddingTop, baseModel::setPaddingTop);
-        paddingBottom = SynchronizedValue.createFromFunctions(baseModel::getPaddingBottom, baseModel::setPaddingBottom);
+        paddingLeft = NotNullSynchronizedValue.createFromFunctions(baseModel::getPaddingLeft, baseModel::setPaddingLeft);
+        paddingRight = NotNullSynchronizedValue.createFromFunctions(baseModel::getPaddingRight, baseModel::setPaddingRight);
+        paddingTop = NotNullSynchronizedValue.createFromFunctions(baseModel::getPaddingTop, baseModel::setPaddingTop);
+        paddingBottom = NotNullSynchronizedValue.createFromFunctions(baseModel::getPaddingBottom, baseModel::setPaddingBottom);
     }
 
     @Override

@@ -19,7 +19,7 @@ import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.core.ProgramObject;
 import kintsugi3d.gl.core.Shader;
 import kintsugi3d.gl.core.ShaderType;
-import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
 import java.io.IOException;
@@ -30,9 +30,9 @@ public interface ProgramBuilder<ContextType extends Context<ContextType>>
     Map<String, Object> getDefines();
 
     ProgramBuilder<ContextType> define(String key, Object value);
-    ProgramBuilder<ContextType> addShader(Shader<ContextType> shader);
-    ProgramBuilder<ContextType> addShader(ShaderType type, @Nullable File shaderFile);
-    ProgramBuilder<ContextType> addShader(ShaderType type, String shaderSource);
+    ProgramBuilder<ContextType> addShader(@NotNull Shader<ContextType> shader);
+    ProgramBuilder<ContextType> addShader(ShaderType type, @NotNull File shaderFile);
+    ProgramBuilder<ContextType> addShader(ShaderType type, @NotNull String shaderSource);
 
     ProgramObject<ContextType> createProgram() throws IOException;
 }

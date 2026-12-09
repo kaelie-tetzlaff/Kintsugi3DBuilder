@@ -15,6 +15,8 @@
 
 package kintsugi3d.fx.controllers.paged;
 
+import org.jetbrains.annotations.Nullable;
+
 /**
  * Base class for controllers that require a page that can store data for supplying to following pages
  * and do not receive any data from previous pages (any data received will be discarded).
@@ -26,7 +28,7 @@ public abstract class DataSourcePageControllerBase<T>
     implements DataSupplierPageController<Object, T>
 {
     @Override
-    public final void receiveData(Object data)
+    public final void receiveData(@Nullable Object data)
     {
     }
 }

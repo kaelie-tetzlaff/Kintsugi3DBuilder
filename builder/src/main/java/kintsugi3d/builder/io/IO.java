@@ -31,6 +31,7 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 public interface IO
 {
@@ -87,6 +88,10 @@ public interface IO
     void requestLoadFromMetashapeModel(File newProjectFile, MetashapeModel model);
     void requestLoadExistingProject(File projectFile);
     File getViewSetFileForProject(File projectFile) throws IOException;
+
+    void recalibrateLightIntensity(Runnable finishedCallback, Consumer<Throwable> errorCallback);
+
+    void awaitRecalibrateLightIntensity();
 
     /**
      * Saves the project, including textures and glTF model.  If the project file is not a .vset, the .vset will be created in a supporting files directory.

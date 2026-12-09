@@ -99,7 +99,6 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
      */
     private final @Nullable UniformBuffer<ContextType> shadowMatrixBuffer;
 
-
     public static final class Builder<ContextType extends Context<ContextType>>
     {
         private final ContextType context;
@@ -110,7 +109,7 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
         private @NotNull ProgressMonitor progressMonitor = new DefaultProgressMonitor();
         private double[] linearLuminanceValues;
         private byte[] encodedLuminanceValues;
-        private String orientationViewName;
+        private @Nullable String orientationViewName;
 
         private Builder(ContextType context)
         {
@@ -128,7 +127,7 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
             }
         }
 
-        public @NotNull Builder<ContextType> setOrientationView(@SuppressWarnings("ParameterHidesMemberVariable") String orientationViewName, double rotation)
+        public @NotNull Builder<ContextType> setOrientationView(@SuppressWarnings("ParameterHidesMemberVariable") @Nullable String orientationViewName, double rotation)
         {
             this.orientationViewName = orientationViewName;
             viewSet.setOrientationViewRotationDegrees(rotation);

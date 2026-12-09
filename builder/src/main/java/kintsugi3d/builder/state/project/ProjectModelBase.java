@@ -26,6 +26,7 @@ import javax.xml.parsers.ParserConfigurationException;
 import java.io.File;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 /**
  * Base class that primarily handles serialization in a UI-agnostic manner (no JavaFX coupling)
@@ -48,6 +49,8 @@ public abstract class ProjectModelBase<
 {
     protected static final String NULL_PROJECT_NAME = "No Project";
 
+    private static final boolean USE_STARTING_MAP = false;
+
     private final EnvironmentType noEnvironment = SerializableEnvironmentSettings.createNoEnvironment(this::constructEnvironmentSetting);
 
     protected abstract List<CameraType> getCameraList();
@@ -58,95 +61,210 @@ public abstract class ProjectModelBase<
 
     protected abstract List<ObjectPoseType> getObjectPoseList();
 
-    @Override
-    public final void parseXMLDocument(@NotNull Document document)
+    private void populateWithDefaults()
     {
-        Node cameraListNode = document.getElementsByTagName("CameraList").item(0);
-        if (cameraListNode != null)
-        {
-            NodeList cameraNodes = cameraListNode.getChildNodes();
+        // Camera
+        CameraType freeCam = constructCameraSetting();
+        freeCam.setName("Free Camera");
+        getCameraList().add(freeCam);
 
-            synchronized (getCameraList())
+        // Environment and lights
+        List<EnvironmentType> environmentList = getEnvironmentList();
+        environmentList.add(noEnvironment);
+
+        LightGroupType lightGroup = constructLightGroupSetting();
+        getLightGroupList().add(lightGroup);
+
+        if (USE_STARTING_MAP)
+        {
+            EnvironmentType startingMap = constructEnvironmentSetting();
+            startingMap.setName("Environment 1");
+            environmentList.add(startingMap);
+        }
+        else
+        {
+            // Default spotlight if no environment map.
+            lightGroup.addLight();
+        }
+
+        // Object pose
+        ObjectPoseType defaultPose = constructObjectPoseSetting();
+        List<ObjectPoseType> objectPoseList = getObjectPoseList();
+        objectPoseList.add(defaultPose);
+    }
+
+    @Override
+    public final void reset(Runnable callback)
+    {
+        synchronized (getCameraList())
+        {
+            getCameraList().clear();
+        }
+
+        synchronized (getEnvironmentList())
+        {
+            getEnvironmentList().clear();
+        }
+
+        synchronized (getLightGroupList())
+        {
+            getLightGroupList().clear();
+        }
+
+        synchronized (getObjectPoseList())
+        {
+            getObjectPoseList().clear();
+        }
+
+        setColorCheckerFile(null);
+
+        // Reinitialize to defaults.
+        populateWithDefaults();
+
+        callback.run();
+    }
+
+    @Override
+    public final void reset()
+    {
+        reset(() -> {});
+    }
+
+    @Override
+    public final void parseXMLDocument(@NotNull Document document, Runnable callback, Consumer<RuntimeException> errorCallback)
+    {
+        try
+        {
+            Node cameraListNode = document.getElementsByTagName("CameraList").item(0);
+            if (cameraListNode != null)
             {
-                getCameraList().clear();
-                for (int i = 0; i < cameraNodes.getLength(); i++)
+                NodeList cameraNodes = cameraListNode.getChildNodes();
+
+                synchronized (getCameraList())
                 {
-                    Node cameraNode = cameraNodes.item(i);
-                    if (cameraNode instanceof Element)
+                    getCameraList().clear();
+                    for (int i = 0; i < cameraNodes.getLength(); i++)
                     {
-                        getCameraList().add(SerializableCameraSettings.fromDOMElement(
-                            (Element) cameraNode, this::constructCameraSetting));
+                        Node cameraNode = cameraNodes.item(i);
+                        if (cameraNode instanceof Element)
+                        {
+                            getCameraList().add(SerializableCameraSettings.fromDOMElement(
+                                (Element) cameraNode, this::constructCameraSetting));
+                        }
                     }
                 }
             }
-        }
-
-        Node environmentListNode = document.getElementsByTagName("EnvironmentList").item(0);
-        if (environmentListNode != null)
-        {
-            NodeList environmentNodes = environmentListNode.getChildNodes();
-
-            synchronized (getEnvironmentList())
+            else
             {
-                getEnvironmentList().clear();
-                getEnvironmentList().add(noEnvironment);
-
-                for (int i = 0; i < environmentNodes.getLength(); i++)
+                synchronized (getCameraList())
                 {
-                    Node environmentNode = environmentNodes.item(i);
-                    if (environmentNode instanceof Element)
+                    getCameraList().clear();
+                }
+            }
+
+            Node environmentListNode = document.getElementsByTagName("EnvironmentList").item(0);
+            if (environmentListNode != null)
+            {
+                NodeList environmentNodes = environmentListNode.getChildNodes();
+
+                synchronized (getEnvironmentList())
+                {
+                    getEnvironmentList().clear();
+                    getEnvironmentList().add(noEnvironment);
+
+                    for (int i = 0; i < environmentNodes.getLength(); i++)
                     {
-                        getEnvironmentList().add(SerializableEnvironmentSettings.fromDOMElement(
-                            (Element) environmentNode, this::constructEnvironmentSetting));
+                        Node environmentNode = environmentNodes.item(i);
+                        if (environmentNode instanceof Element)
+                        {
+                            getEnvironmentList().add(SerializableEnvironmentSettings.fromDOMElement(
+                                (Element) environmentNode, this::constructEnvironmentSetting));
+                        }
                     }
                 }
             }
-        }
-
-        Node lightGroupListNode = document.getElementsByTagName("LightGroupList").item(0);
-        if (lightGroupListNode != null)
-        {
-            NodeList lightGroupNodes = lightGroupListNode.getChildNodes();
-
-            synchronized (getLightGroupList())
+            else
             {
-                getLightGroupList().clear();
-                for (int i = 0; i < lightGroupNodes.getLength(); i++)
+                synchronized (getEnvironmentList())
                 {
-                    Node lightGroupNode = lightGroupNodes.item(i);
-                    if (lightGroupNode instanceof Element)
+                    getEnvironmentList().clear();
+                    getEnvironmentList().add(noEnvironment);
+                }
+            }
+
+            Node lightGroupListNode = document.getElementsByTagName("LightGroupList").item(0);
+            if (lightGroupListNode != null)
+            {
+                NodeList lightGroupNodes = lightGroupListNode.getChildNodes();
+
+                synchronized (getLightGroupList())
+                {
+                    getLightGroupList().clear();
+                    for (int i = 0; i < lightGroupNodes.getLength(); i++)
                     {
-                        getLightGroupList().add(SerializableLightGroupSettings.fromDOMElement(
-                            (Element) lightGroupNode, this::constructLightGroupSetting));
+                        Node lightGroupNode = lightGroupNodes.item(i);
+                        if (lightGroupNode instanceof Element)
+                        {
+                            getLightGroupList().add(SerializableLightGroupSettings.fromDOMElement(
+                                (Element) lightGroupNode, this::constructLightGroupSetting));
+                        }
                     }
                 }
             }
-        }
-
-        Node objectPoseListNode = document.getElementsByTagName("ObjectPoseList").item(0);
-        if (objectPoseListNode != null)
-        {
-            NodeList objectPoseNodes = objectPoseListNode.getChildNodes();
-
-            synchronized (getObjectPoseList())
+            else
             {
-                getObjectPoseList().clear();
-                for (int i = 0; i < objectPoseNodes.getLength(); i++)
+                synchronized (getLightGroupList())
                 {
-                    Node objectPoseNode = objectPoseNodes.item(i);
-                    if (objectPoseNode instanceof Element)
+                    getLightGroupList().clear();
+                }
+            }
+
+            Node objectPoseListNode = document.getElementsByTagName("ObjectPoseList").item(0);
+            if (objectPoseListNode != null)
+            {
+                NodeList objectPoseNodes = objectPoseListNode.getChildNodes();
+
+                synchronized (getObjectPoseList())
+                {
+                    getObjectPoseList().clear();
+                    for (int i = 0; i < objectPoseNodes.getLength(); i++)
                     {
-                        getObjectPoseList().add(SerializableObjectPoseSettings.fromDOMElement(
-                            (Element) objectPoseNode, this::constructObjectPoseSetting));
+                        Node objectPoseNode = objectPoseNodes.item(i);
+                        if (objectPoseNode instanceof Element)
+                        {
+                            getObjectPoseList().add(SerializableObjectPoseSettings.fromDOMElement(
+                                (Element) objectPoseNode, this::constructObjectPoseSetting));
+                        }
                     }
                 }
             }
-        }
+            else
+            {
+                synchronized (getObjectPoseList())
+                {
+                    getObjectPoseList().clear();
+                }
+            }
 
-        Node colorPickerImageNode = document.getElementsByTagName("ColorCheckerFile").item(0);
-        if (colorPickerImageNode != null)
+            Node colorPickerImageNode = document.getElementsByTagName("ColorCheckerFile").item(0);
+            if (colorPickerImageNode != null)
+            {
+                setColorCheckerFile(new File(colorPickerImageNode.getTextContent()));
+            }
+            else
+            {
+                setColorCheckerFile(null);
+            }
+
+            callback.run();
+        }
+        catch (@SuppressWarnings("OverlyBroadCatchBlock") RuntimeException e)
         {
-            setColorCheckerFile(new File(colorPickerImageNode.getTextContent()));
+            error("An error occurred while parsing the project file.", e);
+
+            reset(); // Make sure that the project model is in a valid state as a postcondition of this method.
+
+            errorCallback.accept(e);
         }
     }
 

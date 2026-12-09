@@ -15,13 +15,15 @@
 
 package kintsugi3d.builder.state.settings;
 
+import org.jetbrains.annotations.Nullable;
+
 public interface Setting
 {
     String getName();
 
     Class<?> getType();
 
-    Object getValue();
+    @Nullable Object getValue();
 
     boolean shouldSerialize();
 }

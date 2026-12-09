@@ -24,16 +24,16 @@ import org.jetbrains.annotations.NotNull;
 public class SynchronizedEnvironmentModel implements EnvironmentModel
 {
     private final @NotNull EnvironmentModel baseModel;
-    private final @NotNull SynchronizedValue<Float> environmentRotation;
-    private final @NotNull SynchronizedValue<Float> environmentIntensity;
-    private final @NotNull SynchronizedValue<Float> backgroundIntensity;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Float> environmentRotation;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Float> environmentIntensity;
+    private final @NotNull NotNullSynchronizedValue<@NotNull Float> backgroundIntensity;
 
     public SynchronizedEnvironmentModel(@NotNull EnvironmentModel baseModel)
     {
         this.baseModel = baseModel;
-        environmentRotation = SynchronizedValue.createFromFunctions(baseModel::getEnvironmentRotation, baseModel::setEnvironmentRotation);
-        environmentIntensity = SynchronizedValue.createFromFunctions(baseModel::getEnvironmentIntensity, baseModel::setEnvironmentIntensity);
-        backgroundIntensity = SynchronizedValue.createFromFunctions(baseModel::getBackgroundIntensity, baseModel::setBackgroundIntensity);
+        environmentRotation = NotNullSynchronizedValue.createFromFunctions(baseModel::getEnvironmentRotation, baseModel::setEnvironmentRotation);
+        environmentIntensity = NotNullSynchronizedValue.createFromFunctions(baseModel::getEnvironmentIntensity, baseModel::setEnvironmentIntensity);
+        backgroundIntensity = NotNullSynchronizedValue.createFromFunctions(baseModel::getBackgroundIntensity, baseModel::setBackgroundIntensity);
     }
 
     @Override

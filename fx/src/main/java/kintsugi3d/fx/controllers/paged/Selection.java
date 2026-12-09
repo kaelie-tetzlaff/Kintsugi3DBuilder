@@ -15,28 +15,29 @@
 
 package kintsugi3d.fx.controllers.paged;
 
-import javafx.fxml.FXMLLoader;
+import org.jetbrains.annotations.Nullable;
 
-public final class SimpleSelectionPage<T, ControllerType extends SelectionPageController<T>>
-    extends SelectionPageBase<T, ControllerType>
+@FunctionalInterface
+public interface Selection
 {
-    private T data;
-
-    SimpleSelectionPage(FXMLLoader loader)
+    default void onRefresh()
     {
-        super(loader);
     }
 
-    @Override
-    public void receiveData(T inData)
+    default boolean trySelect()
     {
-        sendDataToController(inData);
-        data = inData;
+        return true;
     }
 
-    @Override
-    public T getOutData()
+    default boolean isEnabled()
     {
-        return data;
+        return true;
     }
+
+    default @Nullable String getDetails()
+    {
+        return null;
+    }
+
+    boolean tryAdvanceAsSelection();
 }

@@ -20,6 +20,7 @@ import kintsugi3d.builder.state.settings.GeneralSettingsModel;
 import kintsugi3d.builder.state.settings.GeneralSettingsModelBase;
 import kintsugi3d.builder.state.settings.Setting;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Iterator;
@@ -27,7 +28,7 @@ import java.util.Map;
 
 public class SynchronizedGeneralSettingsModel extends GeneralSettingsModelBase
 {
-    private final Map<String, SynchronizedValue<Object>> settings = new HashMap<>(32);
+    private final Map<String, NullableSynchronizedValue<@Nullable Object>> settings = new HashMap<>(32);
     private final GeneralSettingsModel baseModel;
 
     public SynchronizedGeneralSettingsModel(GeneralSettingsModel baseModel)
@@ -35,10 +36,10 @@ public class SynchronizedGeneralSettingsModel extends GeneralSettingsModelBase
         this.baseModel = baseModel;
     }
 
-    private @NotNull WritableValue<Object> initSetting(String name)
+    private @NotNull WritableValue<@Nullable Object> initSetting(String name)
     {
-        SynchronizedValue<Object> synchronizedValue =
-            SynchronizedValue.createFromFunctions(() -> baseModel.getObject(name),  value -> baseModel.set(name, value));
+        NullableSynchronizedValue<@Nullable Object> synchronizedValue =
+            NullableSynchronizedValue.createFromFunctions(() -> baseModel.getObject(name), value -> baseModel.set(name, value));
         settings.put(name, synchronizedValue);
         return synchronizedValue;
     }
@@ -57,7 +58,7 @@ public class SynchronizedGeneralSettingsModel extends GeneralSettingsModelBase
     }
 
     @Override
-    protected final void setUnchecked(String name, Object value)
+    protected final void setUnchecked(String name, @Nullable Object value)
     {
         if (settings.containsKey(name))
         {
