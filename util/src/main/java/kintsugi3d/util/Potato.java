@@ -26,7 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Random;
+import java.util.SplittableRandom;
 
 /**
  * Based on the "potato" shape from "Specular reflections and the estimation of shape from binocular disparity" by Muryy et al., 2013
@@ -60,7 +60,7 @@ public class Potato
         return r;
     }
 
-    public Potato(int bumpCount, float bumpSize, float bumpHeight, int minTriangles, Random random)
+    public Potato(int bumpCount, float bumpSize, float bumpHeight, int minTriangles, SplittableRandom random)
     {
         bumps = new Bump[bumpCount];
 
@@ -212,7 +212,7 @@ public class Potato
     {
         try(PrintStream out = new PrintStream(args[4], StandardCharsets.UTF_8))
         {
-            new Potato(Integer.parseInt(args[0]), Float.parseFloat(args[1]), Float.parseFloat(args[2]), Integer.parseInt(args[3]), new Random("Potato".hashCode()))
+            new Potato(Integer.parseInt(args[0]), Float.parseFloat(args[1]), Float.parseFloat(args[2]), Integer.parseInt(args[3]), new SplittableRandom("Potato".hashCode()))
                 .writeToStream(out);
         }
         catch (IOException e)

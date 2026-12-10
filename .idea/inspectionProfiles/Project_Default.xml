@@ -1,6 +1,7 @@
 <component name="InspectionProjectProfileManager">
   <profile version="1.0">
     <option name="myName" value="Project Default" />
+    <inspection_tool class="1c877f5c-dd3d-3d13-b881-5e950e9e4b90" enabled="true" level="WARNING" enabled_by_default="true" />
     <inspection_tool class="AbsoluteAlignmentInUserInterface" enabled="false" level="WEAK WARNING" enabled_by_default="false" />
     <inspection_tool class="AbstractClassNamingConvention" enabled="true" level="WARNING" enabled_by_default="true">
       <option name="m_minLength" value="3" />
@@ -1022,7 +1023,7 @@
       <searchConfiguration name="Use of non-reproducible random number generation" suppressId="RandomNumberGeneration" text="java.security.SecureRandom" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
       </searchConfiguration>
-      <searchConfiguration name="Use of non-reproducible random number generation" text="java.util.Random" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+      <searchConfiguration name="Use of non-reproducible random number generation" text="new java.util.Random()" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
       </searchConfiguration>
       <searchConfiguration name="Use of non-reproducible random number generation" text="Math.random()" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">

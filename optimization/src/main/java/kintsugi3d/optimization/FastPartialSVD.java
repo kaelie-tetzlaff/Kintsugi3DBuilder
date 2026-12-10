@@ -22,6 +22,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.Arrays;
 import java.util.Random;
+import java.util.SplittableRandom;
 
 import static org.ejml.dense.row.CommonOps_FDRM.*;
 
@@ -43,13 +44,13 @@ public final class FastPartialSVD
     private final @NotNull SimpleMatrix v;
     private final float @NotNull [] singularValues;
 
-    public static @NotNull FastPartialSVD compute(@NotNull SimpleMatrix matrix, int singularValueCount, Random random)
+    public static @NotNull FastPartialSVD compute(@NotNull SimpleMatrix matrix, int singularValueCount, SplittableRandom random)
     {
         return compute(matrix, singularValueCount, Math.ulp(1.0f), 1000, 3, random);
     }
 
     public static @NotNull FastPartialSVD compute(
-        @NotNull SimpleMatrix matrix, int singularValueCount, float tolerance, int maxIterations, int maxAttempts, Random random)
+        @NotNull SimpleMatrix matrix, int singularValueCount, float tolerance, int maxIterations, int maxAttempts, SplittableRandom random)
     {
         FastPartialSVD svd = new FastPartialSVD(matrix, singularValueCount, tolerance, maxIterations, maxAttempts);
         svd.compute(random);
@@ -92,7 +93,7 @@ public final class FastPartialSVD
         singularValues = new float[singularValueCount];
     }
 
-    private void compute(Random random)
+    private void compute(SplittableRandom random)
     {
         //SimpleMatrix a = new SimpleMatrix(this.matrix.numCols(), this.matrix.numCols(), FMatrixRMaj.class);
         double toleranceSq = tolerance * tolerance;
@@ -102,7 +103,7 @@ public final class FastPartialSVD
 
         for (int k = 0; k < singularValueCount; k++)
         {
-            SimpleMatrix vk = SimpleMatrix.random32(v.numRows(), 1, -1, 1, random);
+            SimpleMatrix vk = SimpleMatrix.random32(v.numRows(), 1, -1, 1, new Random(random.nextLong()));
             divide(vk.getMatrix(), (float)vk.normF());
 
             double ev;

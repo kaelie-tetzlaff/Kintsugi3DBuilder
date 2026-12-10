@@ -57,7 +57,7 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
 import java.util.Objects;
-import java.util.Random;
+import java.util.SplittableRandom;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -189,7 +189,7 @@ class ImageReconstructionTest
         context = OpenGLContextFactory.getInstance().buildWindow("Kintsugi 3D Builder Tests", 1, 1).create().getContext();
         context.getState().enableDepthTest();
 
-        Potato potato = new Potato(50, 0.75f, 0.1f, 250000, new Random("Potato".hashCode()));
+        Potato potato = new Potato(50, 0.75f, 0.1f, 250000, new SplittableRandom("Potato".hashCode()));
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         potato.writeToStream(new PrintStream(out, false, StandardCharsets.UTF_8));
 
