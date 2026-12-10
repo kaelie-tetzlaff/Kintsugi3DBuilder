@@ -51,8 +51,8 @@ import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
 import java.util.Arrays;
 import java.util.Locale;
-import java.util.Random;
 import java.util.Scanner;
+import java.util.SplittableRandom;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -207,7 +207,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
                 .flipVertical()
                 .create();
 
-            Random random = getRandom();
+            SplittableRandom random = getRandom();
 
             // Somewhat arbitrary heuristic
             int maxAttempts = 3 + settings.getTextureWidth() * settings.getTextureHeight() / (settings.getSampledSize() * settings.getSampledSize());
@@ -245,7 +245,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
         }
     }
 
-    private @NotNull Random getRandom()
+    private @NotNull SplittableRandom getRandom()
     {
         // The usage name "ImageCache" MUST NOT BE CHANGED or reproducibility will be broken.
         return ProjectRandomFactory.createRandom(resources.getViewSet(), "ImageCache");

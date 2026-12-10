@@ -25,7 +25,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.Random;
+import java.util.SplittableRandom;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -42,7 +42,7 @@ public class KMeansClustering
         this.colorMap = colorMap;
     }
 
-    public final @NotNull List<Vector3> makeClusters(Random random, @NotNull List<SimpleMatrix> solutionOut)
+    public final @NotNull List<Vector3> makeClusters(SplittableRandom random, @NotNull List<SimpleMatrix> solutionOut)
     {
         // k-means++ initialization
 
@@ -65,7 +65,11 @@ public class KMeansClustering
 
             // Just return a list of random colors so that the process can continue.
             return IntStream.range(0, basisCount)
-                .mapToObj(i -> new Vector3(random.nextFloat(), random.nextFloat(), random.nextFloat()))
+                .mapToObj(i ->
+                {
+                    SplittableRandom split = random.split();
+                    return new Vector3((float)split.nextDouble(), (float)split.nextDouble(), (float)split.nextDouble());
+                })
                 .collect(Collectors.toList());
         }
 
@@ -79,7 +83,7 @@ public class KMeansClustering
         {
             // Find a new random center.
             buildCDF(centers, b, cdf);
-            centers[b] = colorMap.getRGB(weightedRandomIndex(cdf, random));
+            centers[b] = colorMap.getRGB(weightedRandomIndex(cdf, random.split()));
         }
 
         LOG.info("Initial centers:");
@@ -196,7 +200,7 @@ public class KMeansClustering
         }
     }
 
-    private int weightedRandomIndex(double @NotNull [] cdf, @NotNull Random random)
+    private int weightedRandomIndex(double @NotNull [] cdf, @NotNull SplittableRandom random)
     {
         double x = random.nextDouble() * cdf[cdf.length - 2];
 

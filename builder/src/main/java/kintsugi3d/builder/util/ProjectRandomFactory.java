@@ -18,7 +18,6 @@ package kintsugi3d.builder.util;
 import kintsugi3d.builder.core.viewset.ReadonlyViewSet;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.Random;
 import java.util.SplittableRandom;
 
 public final class ProjectRandomFactory
@@ -27,12 +26,7 @@ public final class ProjectRandomFactory
     {
     }
 
-    public static Random createRandom(@NotNull ReadonlyViewSet viewSet, String usageName)
-    {
-        return new Random(getProjectSeed(viewSet) ^ usageName.hashCode());
-    }
-
-    public static SplittableRandom createSplittableRandom(@NotNull ReadonlyViewSet viewSet, String usageName)
+    public static SplittableRandom createRandom(@NotNull ReadonlyViewSet viewSet, String usageName)
     {
         return new SplittableRandom(getProjectSeed(viewSet) ^ usageName.hashCode());
     }
