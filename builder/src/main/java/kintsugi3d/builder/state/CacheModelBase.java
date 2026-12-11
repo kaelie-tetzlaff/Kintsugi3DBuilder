@@ -329,14 +329,11 @@ public abstract class CacheModelBase implements CacheModel
                     LOG.info("debug.png not found at {}", debugImg.getAbsolutePath());
                 }
 
-                // sampleLocations.txt
+                // Legacy caches (before sample locations moved out of the cache) also stored
+                // sampleLocations.txt at the top level of each resolution folder.
                 File sampleLocations = new File(resolution, "sampleLocations.txt");
-                if (!sampleLocations.toString().startsWith(directory.toString()))
-                {
-                    throw new IOException(String.format("Invalid sample locations: %s.  Expected directory: %s.",
-                        sampleLocations, directory));
-                }
-                if (!sampleLocations.delete())
+                if (sampleLocations.toString().startsWith(directory.toString()) && sampleLocations.isFile()
+                    && !sampleLocations.delete())
                 {
                     LOG.warn("Sample locations files couldn't be deleted: {}", sampleLocations.getAbsolutePath());
                 }

@@ -48,6 +48,9 @@ import java.io.File;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.text.MessageFormat;
 import java.util.Arrays;
 import java.util.Locale;
@@ -64,9 +67,12 @@ public class ImageCache<ContextType extends Context<ContextType>>
     private final @NotNull ImageBasedGraphicsResourcesBase<ContextType> resources;
     private final @NotNull ReadonlyImageCacheSettings settings;
 
-    private final @NotNull File cacheDirectory;
+    private final @NotNull File projectCacheDirectory;
+    private final @NotNull File sampleLocationsFile;
 
-    private final @NotNull File sampledDir;
+    private @Nullable File sampledDir;
+    private @Nullable File blocksDir;
+
     private final IntVector2 @NotNull [][] sampledPixelCoords;
 
     private boolean initialized = false;
@@ -77,10 +83,12 @@ public class ImageCache<ContextType extends Context<ContextType>>
         this.resources = resources;
         this.settings = settings;
 
-        String cacheFolderName = getFolderNameFromSettings(resources.getViewSet().getUUID().toString(), settings);
-        cacheDirectory = new File(settings.getCacheParentDirectory(), cacheFolderName);
+        // The cache for each project lives in a folder named after the project's UUID.
+        projectCacheDirectory = new File(settings.getCacheParentDirectory(), resources.getViewSet().getUUID().toString());
 
-        sampledDir = new File(cacheDirectory, "sampled");
+        // Sample locations depend on the project's random seed, so they are stored alongside the project's
+        // supporting files rather than in the cache (so they can be validated against the cached sampled data).
+        sampleLocationsFile = new File(resources.getViewSet().getSupportingFilesDirectory(), "sampleLocations.txt");
 
         // Square 2D array to store sampled pixel coords.
         sampledPixelCoords = IntStream.range(0, settings.getSampledSize())
@@ -88,14 +96,21 @@ public class ImageCache<ContextType extends Context<ContextType>>
             .toArray(IntVector2[][]::new);
 
         // Check if the sample locations were previously generated, and if so, read them from the file.
-        if (getSampleLocationsFile().exists())
+        if (sampleLocationsFile.exists())
         {
             try
             {
                 readSampleLocationsFromFile();
-                initialized = true; // reading sample locations succeeded; assume that we already have a valid cache
+                computeCacheDirectories(hashSampleLocationsFile());
 
-                LOG.info("Using existing cache.");
+                // The cache is only valid if the sampled and block directories exist and match the current
+                // random seed, resolutions, and hash of sampleLocations.txt (encoded in their folder names).
+                if (sampledDir.isDirectory() && blocksDir.isDirectory())
+                {
+                    initialized = true; // reading sample locations succeeded and both cache folders matched
+
+                    LOG.info("Using existing cache.");
+                }
             }
             catch (IOException | RuntimeException e)
             {
@@ -107,26 +122,49 @@ public class ImageCache<ContextType extends Context<ContextType>>
         }
     }
 
-    private static @NotNull String getFolderNameFromSettings(@Nullable String cacheFolderName, @NotNull ReadonlyImageCacheSettings settings)
+    /**
+     * Computes the sampled and block cache folder names for the current project seed, resolutions, and
+     * hash of sampleLocations.txt. A cache whose folders don't match these names is considered invalid
+     * (this implicitly invalidates legacy caches, which use a different folder naming scheme).
+     */
+    private void computeCacheDirectories(@NotNull String sampleLocationsHash)
     {
-        if (cacheFolderName != null)
+        long randomSeed = resources.getViewSet().getProjectSettings().getLong("randomSeed");
+
+        sampledDir = new File(projectCacheDirectory, String.format("sampled-%d-%d-%s",
+            randomSeed, settings.getSampledSize(), sampleLocationsHash));
+        blocksDir = new File(projectCacheDirectory, String.format("blocks-%d-%d-%d",
+            settings.getTextureWidth(), settings.getTextureHeight(), settings.getTextureSubdiv()));
+    }
+
+    private @NotNull String hashSampleLocationsFile() throws IOException
+    {
+        try
         {
-            return String.format("%s/%d-%d-%d-%d", cacheFolderName, settings.getTextureWidth(), settings.getTextureHeight(), settings.getTextureSubdiv(), settings.getSampledSize());
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] bytes = digest.digest(Files.readAllBytes(sampleLocationsFile.toPath()));
+
+            StringBuilder builder = new StringBuilder(bytes.length * 2);
+            for (byte b : bytes)
+            {
+                builder.append(String.format("%02x", b));
+            }
+            return builder.toString();
         }
-        else
+        catch (NoSuchAlgorithmException e)
         {
-            return String.format("%d-%d-%d-%d", settings.getTextureWidth(), settings.getTextureHeight(), settings.getTextureSubdiv(), settings.getSampledSize());
+            throw new IllegalStateException("SHA-256 message digest is unavailable", e);
         }
     }
 
     public final @NotNull File getCacheDirectory()
     {
-        return cacheDirectory;
+        return projectCacheDirectory;
     }
 
     public final @NotNull File getBlockDirectory(int i, int j)
     {
-        return new File(cacheDirectory, String.format("%d_%d", i, j));
+        return new File(blocksDir, String.format("%d_%d", i, j));
     }
 
     public final @NotNull ContextType getContext()
@@ -161,26 +199,48 @@ public class ImageCache<ContextType extends Context<ContextType>>
      */
     public final void initialize(@NotNull ProgressMonitor monitor) throws IOException, UserCancellationException
     {
-        // Create directories to organize the cache
-        sampledDir.mkdirs();
+        // Compute placeholder cache directories in case they weren't computed in the constructor
+        // (they will be recomputed with the real sample locations hash after selecting them).
+        if (sampledDir == null || blocksDir == null)
+        {
+            computeCacheDirectories(sampleLocationsFile.exists() ? hashSampleLocationsFile() : "pending");
+        }
+
+        // Determine which parts of the cache are missing or invalid and must be regenerated.
+        // The sampled cache and the block cache can each be regenerated independently.
+        boolean regenerateSampled = !sampledDir.isDirectory();
+        boolean regenerateBlocks = !blocksDir.isDirectory();
+
+        projectCacheDirectory.mkdirs();
 
         // Make sure backface culling is disabled
         context.getState().disableBackFaceCulling();
-
-        for (int i = 0; i < settings.getTextureSubdiv(); i++)
-        {
-            for (int j = 0; j < settings.getTextureSubdiv(); j++)
-            {
-                getBlockDirectory(i, j).mkdirs();
-            }
-        }
 
         try(FramebufferObject<ContextType> fbo = context.buildFramebufferObject(settings.getTextureWidth(), settings.getTextureHeight())
                 .addColorAttachment(ColorFormat.RGBA8)
                 .createFramebufferObject())
         {
-            selectSampleLocations(fbo);
-            buildCache(fbo, monitor);
+            if (regenerateSampled)
+            {
+                // Select new sample locations and derive the (newly-named) sampled cache folder from them.
+                selectSampleLocations(fbo);
+                computeCacheDirectories(hashSampleLocationsFile());
+                sampledDir.mkdirs();
+            }
+
+            if (regenerateBlocks)
+            {
+                blocksDir.mkdirs();
+                for (int i = 0; i < settings.getTextureSubdiv(); i++)
+                {
+                    for (int j = 0; j < settings.getTextureSubdiv(); j++)
+                    {
+                        getBlockDirectory(i, j).mkdirs();
+                    }
+                }
+            }
+
+            buildCache(fbo, monitor, regenerateBlocks, regenerateSampled);
         }
     }
 
@@ -198,7 +258,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
             maskDrawable.draw(fbo);
 
             // Debugging
-            File file = new File(cacheDirectory, "debug.png");
+            File file = new File(projectCacheDirectory, "debug.png");
             fbo.getTextureReaderForColorAttachment(0).saveToFile("PNG", file);
 
             int[] mask = fbo.getTextureReaderForColorAttachment(0).readARGB();
@@ -253,7 +313,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
 
     private @NotNull File getSampleLocationsFile()
     {
-        return new File(cacheDirectory, "sampleLocations.txt");
+        return sampleLocationsFile;
     }
 
     private void writeSampleLocationsToFile() throws IOException
@@ -310,7 +370,8 @@ public class ImageCache<ContextType extends Context<ContextType>>
         }
     }
 
-    private void buildCache(@NotNull ReadableFramebuffer<ContextType> fbo, @NotNull ProgressMonitor monitor)
+    private void buildCache(@NotNull ReadableFramebuffer<ContextType> fbo, @NotNull ProgressMonitor monitor,
+        boolean writeBlocks, boolean writeSampled)
         throws IOException, UserCancellationException
     {
         LoadOptionsModel loadOptions = new SimpleLoadOptionsModel();
@@ -391,8 +452,11 @@ public class ImageCache<ContextType extends Context<ContextType>>
 //                            blockImage.setRGB(0, 0, width, height, block, 0, width);
 
                             // Write the block image out to disk
-                            ImageIO.write(blockImage, "PNG",
-                                new File(new File(cacheDirectory, String.format("%d_%d", i, j)), pngFilename));
+                            if (writeBlocks)
+                            {
+                                ImageIO.write(blockImage, "PNG",
+                                    new File(getBlockDirectory(i, j), pngFilename));
+                            }
 
                             // See derivations for x above
                             int ySampleStart = (int) Math.ceil((y + 0.5) * (double) settings.getSampledSize() / (double) settings.getTextureHeight()) - 1;
@@ -427,7 +491,10 @@ public class ImageCache<ContextType extends Context<ContextType>>
                         y = 0;
                     }
 
-                    ImageIO.write(sampled, "PNG", new File(sampledDir, pngFilename));
+                    if (writeSampled)
+                    {
+                        ImageIO.write(sampled, "PNG", new File(sampledDir, pngFilename));
+                    }
                 }
 
                 progressCount++;
