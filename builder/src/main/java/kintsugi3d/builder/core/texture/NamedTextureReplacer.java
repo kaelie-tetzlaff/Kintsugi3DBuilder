@@ -39,6 +39,10 @@ public class NamedTextureReplacer extends ImageReplacer
     @Override
     public final void replace() throws IOException
     {
-        getResources().replaceTextureWithSpecificFile(texture, getNewImage());
+        File newImage = getNewImage();
+        if (newImage != null)
+        {
+            getResources().replaceTextureWithSpecificFile(texture, newImage);
+        }
     }
 }

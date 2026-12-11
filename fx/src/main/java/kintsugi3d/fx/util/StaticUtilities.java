@@ -22,7 +22,6 @@ import javafx.scene.control.*;
 import javafx.scene.control.Alert.AlertType;
 import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.TextFormatter.Change;
-import kintsugi3d.builder.core.Global;
 import kintsugi3d.fx.core.FrontendIO;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -202,27 +201,14 @@ public final class StaticUtilities
         return Math.max(min, Math.min(max, value));
     }
 
-    public static boolean confirmCancel()
-    {
-        if (Global.io().isProjectOpen()) // Might have closed the project in which case confirmation is irrelevant
-        {
-            Dialog<ButtonType> alert = createConfirmDialog("Settings will be reverted to their previous values.");
-            alert.setHeaderText("Discard changes?");
-            var result = alert.showAndWait();
-            return result.isPresent() && result.get().equals(ButtonType.OK);
-        }
-        else
-        {
-            return true;
-        }
-    }
-
     /**
      * Creates a confirm dialog according to Kintsugi style standards (i.e. Cancel button left-aligned)
      * @param contentText
+     * @param cancelButtonType May be null if and only if there are no otherButtons.
      * @return
      */
-    public static @NotNull Dialog<ButtonType> createConfirmDialog(String contentText, ButtonType cancelButtonType, ButtonType... otherButtons)
+    public static @NotNull Dialog<ButtonType> createConfirmDialog(
+        String contentText, @Nullable ButtonType cancelButtonType, ButtonType @Nullable ... otherButtons)
     {
         Dialog<ButtonType> confirm;
         if (otherButtons == null || otherButtons.length == 0)
@@ -239,7 +225,8 @@ public final class StaticUtilities
         else
         {
             confirm = new Alert(AlertType.CONFIRMATION, contentText,
-                Stream.concat(Stream.of(cancelButtonType),Arrays.stream(otherButtons)).toArray(ButtonType[]::new));
+                Stream.concat(Stream.of(Objects.requireNonNull(cancelButtonType, "Cancel button cannot be null when using custom buttons")),
+                    Arrays.stream(otherButtons)).toArray(ButtonType[]::new));
         }
 
         // Try to left-align the cancel button.

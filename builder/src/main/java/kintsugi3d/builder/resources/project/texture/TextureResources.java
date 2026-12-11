@@ -57,7 +57,7 @@ public interface TextureResources<ContextType extends Context<ContextType>>
      * @param parentDirectory
      * @throws IOException
      */
-    void replaceTextureWithDefaultFile(TextureInfo key, File parentDirectory) throws IOException;
+    void replaceTextureWithDefaultFile(@NotNull TextureInfo key, @NotNull File parentDirectory) throws IOException;
 
     /**
      * Replaces a texture by key with a specific file.
@@ -65,7 +65,7 @@ public interface TextureResources<ContextType extends Context<ContextType>>
      * @param newTextureFile
      * @throws IOException
      */
-    void replaceTextureWithSpecificFile(TextureInfo key, @Nullable File newTextureFile) throws IOException;
+    void replaceTextureWithSpecificFile(@NotNull TextureInfo key, @NotNull File newTextureFile) throws IOException;
 
     /**
      * Refreshes a weightmap specified by its associated basis material using the default location for the given texture.
@@ -73,7 +73,7 @@ public interface TextureResources<ContextType extends Context<ContextType>>
      * @param parentDirectory
      * @throws IOException
      */
-    void replaceWeightMapWithDefaultFile(BasisMaterialInfo material, File parentDirectory) throws IOException;
+    void replaceWeightMapWithDefaultFile(@NotNull BasisMaterialInfo material, @NotNull File parentDirectory) throws IOException;
 
     /**
      * Replaces a weightmap specified by its associated basis material with a specific file.
@@ -81,14 +81,14 @@ public interface TextureResources<ContextType extends Context<ContextType>>
      * @param newTextureFile
      * @throws IOException
      */
-    void replaceWeightMapWithSpecificFile(BasisMaterialInfo material, @Nullable File newTextureFile) throws IOException;
+    void replaceWeightMapWithSpecificFile(@NotNull BasisMaterialInfo material, @NotNull File newTextureFile) throws IOException;
 
     /**
      * Refreshes all textures (including weightmaps) using the default location for each texture.
      * @param parentDirectory
      * @throws IOException
      */
-    void replaceAllTexturesWithDefaultFiles(File parentDirectory) throws IOException;
+    void replaceAllTexturesWithDefaultFiles(@NotNull File parentDirectory) throws IOException;
 
     void setBasisObservable(Observable<MappedChange<String, BasisMaterialInfo>> basisObservable);
 
@@ -290,27 +290,27 @@ public interface TextureResources<ContextType extends Context<ContextType>>
             {
             }
             @Override
-            public void replaceTextureWithSpecificFile(TextureInfo key, File newTextureFile)
+            public void replaceTextureWithSpecificFile(@NotNull TextureInfo key, @NotNull File newTextureFile)
             {
             }
 
             @Override
-            public void replaceTextureWithDefaultFile(TextureInfo key, File parentDirectory)
+            public void replaceTextureWithDefaultFile(@NotNull TextureInfo key, @NotNull File parentDirectory)
             {
             }
 
             @Override
-            public void replaceWeightMapWithDefaultFile(BasisMaterialInfo material, File parentDirectory)
+            public void replaceWeightMapWithDefaultFile(@NotNull BasisMaterialInfo material, @NotNull File parentDirectory)
             {
             }
 
             @Override
-            public void replaceWeightMapWithSpecificFile(BasisMaterialInfo material, File newTextureFile)
+            public void replaceWeightMapWithSpecificFile(@NotNull BasisMaterialInfo material, @NotNull File newTextureFile)
             {
             }
 
             @Override
-            public void replaceAllTexturesWithDefaultFiles(File parentDirectory)
+            public void replaceAllTexturesWithDefaultFiles(@NotNull File parentDirectory)
             {
             }
 

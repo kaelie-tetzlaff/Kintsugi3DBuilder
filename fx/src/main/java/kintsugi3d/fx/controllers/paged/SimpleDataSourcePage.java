@@ -16,6 +16,7 @@
 package kintsugi3d.fx.controllers.paged;
 
 import javafx.fxml.FXMLLoader;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Discards any data received and supports storing data to share with the 
@@ -34,7 +35,7 @@ public final class SimpleDataSourcePage<T, ControllerType extends DataSupplierPa
      * @param data
      */
     @Override
-    public void receiveData(Object data)
+    public void receiveData(@Nullable Object data)
     {
         // Suppress as we don't expect the incoming data to be useful.
     }

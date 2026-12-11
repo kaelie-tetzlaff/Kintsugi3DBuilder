@@ -18,7 +18,10 @@ package kintsugi3d.builder.rendering;
 import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.viewset.ViewSet;
 import kintsugi3d.builder.fit.settings.ExportSettings;
-import kintsugi3d.builder.io.*;
+import kintsugi3d.builder.io.IOHandler;
+import kintsugi3d.builder.io.ReadonlyLoadOptionsModel;
+import kintsugi3d.builder.io.ViewSetLoadOptions;
+import kintsugi3d.builder.io.ViewSetWriterToVSET;
 import kintsugi3d.builder.io.events.ProjectLoadedEvent;
 import kintsugi3d.builder.io.events.ProjectLoadedListener;
 import kintsugi3d.builder.io.events.ProjectProcessedEvent;
@@ -59,6 +62,10 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.*;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 public class ImageBasedRenderableManager<ContextType extends Context<ContextType>>
@@ -175,7 +182,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
      * @throws UserCancellationException
      */
     private void loadInstance(@Nullable File newProjectFile, String internalName, @NotNull Builder<ContextType> builder)
-        throws UserCancellationException
+        throws UserCancellationException, InitializationException
     {
         ViewSet viewSet = Objects.requireNonNull(builder.getViewSet(), "Builder must have a view set assigned.");
         loadedViewSet = viewSet;
@@ -243,27 +250,103 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
 
         newInstance.setLoadingMonitor(new BackendProgressMonitor(newInstance, progressMonitor));
 
+        AtomicBoolean startLock = new AtomicBoolean();
+        CountDownLatch startLatch = new CountDownLatch(1);
+        CountDownLatch finishedLatch = new CountDownLatch(1);
+        AtomicReference<Throwable> exceptionRef = new AtomicReference<>();
+
         // Use the runLater system so that the rendering loop knows that an operation that might take longer is queued.
         Rendering.runLater(() ->
         {
+            synchronized (startLock)
+            {
+                // Make sure it doesn't decide to start after the loading thread has already timed out.
+                if (startLock.compareAndSet(false, true))
+                {
+                    startLatch.countDown();
+                }
+                else
+                {
+                    LOG.warn("Loading cancelled due to timeout outside rendering thread.");
+                    return;
+                }
+            }
             try
             {
                 initializeInstance(newInstance);
             }
-            catch (InitializationException e)
+            catch (InitializationException|RuntimeException e)
             {
                 if (e.getCause() instanceof UserCancellationException)
                 {
                     LOG.info("Cancellation occurred while initializing new instance.", e);
+                    exceptionRef.set(e.getCause());
                 }
                 else
                 {
                     LOG.error("Error occurred while initializing new instance.", e);
+                    exceptionRef.set(e);
                 }
 
                 newInstance.close();
             }
+            finally
+            {
+                finishedLatch.countDown();
+            }
         });
+
+        // Keep the loading thread alive for handling exceptions until loading is finished.
+        try
+        {
+            // Wait up to 15 seconds for the rendering thread request to started, which should be almost instantaneous.
+            if (startLatch.await(15, TimeUnit.SECONDS))
+            {
+                // Once the render request is running it should eventually hit the countDown in the finally block.
+                // So it's safe to wait indefinitely for this one.
+                finishedLatch.await();
+            }
+            else
+            {
+                synchronized (startLock)
+                {
+                    // Before we give up, set the start lock so that it doesn't decide to start loading later.
+                    if (startLock.compareAndSet(false, true))
+                    {
+                        LOG.warn("Timed out waiting for loading thread to start.");
+                        throw new UserCancellationException("Timed out waiting for loading thread to start; loading has been cancelled.");
+                    }
+                    else
+                    {
+                        // It did decide to start after all; wait for the finished latch.
+                        finishedLatch.await();
+                    }
+                }
+            }
+        }
+        catch (InterruptedException e)
+        {
+            LOG.warn("Loading thread interrupted while waiting for loading to complete.", e);
+        }
+
+        Throwable exception = exceptionRef.get();
+        if (exception != null)
+        {
+            //noinspection ChainOfInstanceofChecks
+            if (exception instanceof UserCancellationException)
+            {
+                throw (UserCancellationException) exception;
+            }
+            else if (exception instanceof InitializationException)
+            {
+                throw (InitializationException) exception;
+            }
+            else // Must be RuntimeException
+            {
+                //noinspection ProhibitedExceptionThrown
+                throw (RuntimeException) exception;
+            }
+        }
     }
 
     private void initializeInstance(@NotNull ImageBasedRenderingEngine<ContextType> newInstance) throws InitializationException
@@ -338,7 +421,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     @Override
     public final void loadFromVSETFile(
         String internalName, @NotNull File vsetFile, File supportingFilesDirectory, ReadonlyLoadOptionsModel loadOptions)
-        throws UserCancellationException, MeshImportException, IOException
+        throws InitializationException, UserCancellationException, MeshImportException, IOException
     {
         progressMonitor.start();
         progressMonitor.setProcessName("Load from File");
@@ -358,11 +441,6 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
                 logMeshImportException(e);
                 throw e;
             }
-            catch (IOException|RuntimeException e)
-            {
-                logGenericException(e);
-                throw e;
-            }
 
             loadInstance(null, internalName, builder);
         }
@@ -371,11 +449,16 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
             logUserCancellation(e);
             throw e;
         }
+        catch (IOException|RuntimeException e)
+        {
+            logGenericException(e);
+            throw e;
+        }
     }
 
     @Override
     public final void loadFromMetashapeModel(File newProjectFile, @NotNull MetashapeModel model, ReadonlyLoadOptionsModel loadOptionsModel)
-        throws UserCancellationException, MissingImagesException, MeshImportException, IOException, XMLStreamException
+        throws InitializationException, UserCancellationException, MissingImagesException, MeshImportException, IOException, XMLStreamException
     {
         progressMonitor.start();
         progressMonitor.setProcessName("Load from Agisoft Project");
@@ -492,25 +575,26 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
                     // RefreshableCollection will just skip this one when processing its initialize queue
                     // as it sees that it is already initialized.
                     refreshable.initialize();
+
+                    // Set to use the specified shader.
+                    RenderingSubject<ContextType> subject = renderView.getSubject();
+                    subject.setExtraFragmentShaderDefinesFactory(shader::getDefines);
+                    subject.useFragmentShader(shader.getFile());
+
+                    // render views will defer actually adding it to its main list until its own refresh call
+                    // so it can safely be added here in the processing of the runLater queue.
+                    renderViews.add(refreshable);
+
+                    // Also store it in a map so that we can find it by UserShader when it needs to be removed.
+                    renderViewMap.put(shader, refreshable);
+
+                    framebufferCallback.accept(FramebufferCanvas.createUsingExistingFramebuffer(framebuffer));
                 }
                 catch (InitializationException e)
                 {
+                    refreshable.terminate();
                     LOG.error("Error initialing render view for shader: {}", shader.getFullName(), e);
                 }
-
-                // Set to use the specified shader.
-                RenderingSubject<ContextType> subject = renderView.getSubject();
-                subject.setExtraFragmentShaderDefinesFactory(shader::getDefines);
-                subject.useFragmentShader(shader.getFile());
-
-                // render views will defer actually adding it to its main list until its own refresh call
-                // so it can safely be added here in the processing of the runLater queue.
-                renderViews.add(refreshable);
-
-                // Also store it in a map so that we can find it by UserShader when it needs to be removed.
-                renderViewMap.put(shader, refreshable);
-
-                framebufferCallback.accept(FramebufferCanvas.createUsingExistingFramebuffer(framebuffer));
             });
         }
     }

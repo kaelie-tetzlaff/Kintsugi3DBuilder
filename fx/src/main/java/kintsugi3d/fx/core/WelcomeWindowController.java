@@ -146,7 +146,7 @@ public class WelcomeWindowController
      * @param promptCacheSize
      * @param cacheModel
      */
-    private static void cacheCleanupPrompt(Double promptCacheSize, ObservableCacheModel cacheModel)
+    private static void cacheCleanupPrompt(Double promptCacheSize, @NotNull ObservableCacheModel cacheModel)
     {
         LOG.info("Cache size: {}GB", promptCacheSize);
 

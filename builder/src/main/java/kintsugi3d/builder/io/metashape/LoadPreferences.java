@@ -16,6 +16,7 @@
 package kintsugi3d.builder.io.metashape;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -27,7 +28,7 @@ public final class LoadPreferences
 {
     private @NotNull Collection<File> disabledImageFiles = new ArrayList<>(8);
     private File fullResOverride;
-    private String orientationViewName;
+    private @Nullable String orientationViewName;
     private double orientationViewRotateDegrees = 0;
 
     public @NotNull Collection<File> getDisabledImageFiles()
@@ -50,12 +51,12 @@ public final class LoadPreferences
         this.fullResOverride = fullResOverride;
     }
 
-    public String getOrientationViewName()
+    public @Nullable String getOrientationViewName()
     {
         return orientationViewName;
     }
 
-    public void setOrientationViewName(String orientationViewName)
+    public void setOrientationViewName(@Nullable String orientationViewName)
     {
         this.orientationViewName = orientationViewName;
     }

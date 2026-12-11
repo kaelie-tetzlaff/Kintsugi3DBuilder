@@ -40,6 +40,7 @@ import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
 import kintsugi3d.gl.material.ReadonlyImportedMaterial;
 import kintsugi3d.gl.util.ImageHelper;
+import kintsugi3d.gl.vecmath.Vector3;
 import kintsugi3d.util.EncodableColorImage;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -64,10 +65,17 @@ import java.nio.file.StandardCopyOption;
 import java.util.Locale;
 import java.util.Map.Entry;
 import java.util.Objects;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 public class IOModel implements IO
 {
     private static final Logger LOG = LoggerFactory.getLogger(IOModel.class);
+
+    private static final String OPEN_PROJECT_ERROR_MESSAGE = "An error occurred opening project";
+    private static final String VIEW_SET_LOADING_THREAD_NAME = "View Set Loading Thread";
 
     private volatile IOHandler handler;
     private final AggregateProgressMonitor progressMonitor = new AggregateProgressMonitor();
@@ -216,8 +224,15 @@ public class IOModel implements IO
 
         closeProject(() ->
         {
-            projectOpened.notify(new ProjectOpenedEvent(projectName));
-            new Thread(loader, "Loading Thread").start();
+            // Start the progress monitor immediately to reduce the risk of race conditions.
+            progressMonitor.start();
+
+            new Thread(() ->
+            {
+                // Wait to notify that the project is opened until we're actually ready to start loading.
+                projectOpened.notify(new ProjectOpenedEvent(projectName));
+                loader.run();
+            }, "Project Loading Thread").start();
         });
     }
 
@@ -230,11 +245,24 @@ public class IOModel implements IO
             {
                 handler.loadFromLooseFiles(newProjectFile, internalName, xmlFile, viewSetLoadOptions, loadOptionsModel);
             }
+            catch (UserCancellationException e)
+            {
+                LOG.error("loadFromLooseFiles cancelled", e);
+                closeProject();
+                progressMonitor.cancelComplete(e);
+            }
             catch (Exception e)
             {
                 LOG.error("loadFromLooseFiles failed", e);
                 closeProject();
                 progressMonitor.fail(e);
+            }
+            catch (Error e)
+            {
+                LOG.error("Error loading project", e);
+                progressMonitor.fail(e);
+                //noinspection ProhibitedExceptionThrown
+                throw e;
             }
         });
     }
@@ -249,11 +277,24 @@ public class IOModel implements IO
                 viewSetLoadOptions.setUUID(getLoadedViewSetOrNull() != null ? getLoadedViewSetOrNull().getUUID() : null);
                 handler.loadFromLooseFiles(currentProjectFile, internalName, xmlFile, viewSetLoadOptions, loadOptionsModel);
             }
+            catch (UserCancellationException e)
+            {
+                LOG.error("hotSwapLooseFiles cancelled", e);
+                closeProject();
+                progressMonitor.cancelComplete(e);
+            }
             catch (Exception e)
             {
                 LOG.error("hotSwapLooseFiles failed", e);
                 closeProject();
                 progressMonitor.fail(e);
+            }
+            catch (Error e)
+            {
+                LOG.error("Error loading project", e);
+                progressMonitor.fail(e);
+                //noinspection ProhibitedExceptionThrown
+                throw e;
             }
         });
     }
@@ -267,11 +308,24 @@ public class IOModel implements IO
             {
                 handler.loadFromMetashapeModel(newProjectFile, model, loadOptionsModel);
             }
+            catch (UserCancellationException e)
+            {
+                LOG.error("loadFromMetashapeModel cancelled", e);
+                closeProject();
+                progressMonitor.cancelComplete(e);
+            }
             catch (Exception e)
             {
                 LOG.error("loadFromMetashapeModel failed", e);
                 closeProject();
                 progressMonitor.fail(e);
+            }
+            catch (Error e)
+            {
+                LOG.error("Error loading project", e);
+                progressMonitor.fail(e);
+                //noinspection ProhibitedExceptionThrown
+                throw e;
             }
         });
     }
@@ -286,81 +340,99 @@ public class IOModel implements IO
             return;
         }
 
+        // Close current project and then actually load the new project.
+        requestLoad(projectFile.getName(), () -> loadExistingProject(projectFile));
+    }
+
+    private void loadExistingProject(@NotNull File projectFile)
+    {
         // open the project, update the recent files list & recentDirectory, disable shaders which aren't useful until processing textures
         RecentProjects.getInstance().setMostRecentDirectory(projectFile.getParentFile());
 
-        @Nullable File vsetFile;
-
         if (projectFile.getName().endsWith(".vset"))
         {
-            vsetFile = projectFile;
+            requestViewSetLoad(projectFile, projectFile);
         }
         else
         {
             try
             {
                 Document document = openProjectFileAsXMLDocument(projectFile);
-                Global.state().getProjectModel().parseXMLDocument(document);
-                vsetFile = new File(projectFile.getParent(), getViewSetFilenameFromXMLDocument(document));
+
+                Global.state().getProjectModel().parseXMLDocument(document,
+                    () ->
+                    {
+                        try
+                        {
+                            File vsetFile = new File(projectFile.getParent(), getViewSetFilenameFromXMLDocument(document));
+                            requestViewSetLoad(projectFile, vsetFile);
+                        }
+                        catch (IOException e)
+                        {
+                            existingProjectLoadFail(e);
+                        }
+                    },
+                    this::existingProjectLoadFail);
             }
-            catch (RuntimeException | IOException | SAXException | ParserConfigurationException e)
+            catch (RuntimeException | SAXException | IOException | ParserConfigurationException e)
             {
-                Global.state().getProjectModel().error("An error occurred opening project", e);
-                vsetFile = null;
+                existingProjectLoadFail(e);
             }
         }
-
-        requestLoadExistingProject(projectFile, vsetFile);
     }
 
-    private void requestLoadExistingProject(@NotNull File projectFile, @Nullable File vsetFile)
+    private void requestViewSetLoad(@NotNull File projectFile, File vsetFile)
     {
-        if (vsetFile != null)
+        new Thread(() -> loadViewSetFile(projectFile, vsetFile), VIEW_SET_LOADING_THREAD_NAME).start();
+    }
+
+    private void existingProjectLoadFail(Exception e)
+    {
+        closeProject();
+        progressMonitor.fail(e);
+        Global.state().getProjectModel().error(OPEN_PROJECT_ERROR_MESSAGE, e);
+    }
+
+    private void loadViewSetFile(@NotNull File projectFile, @NotNull File vsetFile)
+    {
+        try
         {
-            requestLoad(projectFile.getName(), () ->
+            currentProjectFile = projectFile;
+            currentViewSetFile = vsetFile;
+
+            RecentProjects.getInstance().addToRecentFiles(projectFile.getAbsolutePath());
+
+            if (Objects.equals(projectFile.getParentFile(), vsetFile.getParentFile()))
             {
-                try
-                {
-                    currentProjectFile = projectFile;
-                    currentViewSetFile = vsetFile;
-
-                    RecentProjects.getInstance().addToRecentFiles(projectFile.getAbsolutePath());
-
-                    if (Objects.equals(projectFile.getParentFile(), vsetFile.getParentFile()))
-                    {
-                        // VSET file is the project file or they're in the same directory.
-                        // Use a supporting files directory underneath by default
-                        File supportingFilesDirectory = getDefaultSupportingFilesDirectory(projectFile);
-                        handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, supportingFilesDirectory, loadOptionsModel);
-                    }
-                    else
-                    {
-                        // VSET file is presumably already in a supporting files directory, so just use that directory by default
-                        handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, vsetFile.getParentFile(), loadOptionsModel);
-                    }
-                }
-                catch (UserCancellationException e)
-                {
-                    LOG.info("Project load cancelled", e);
-                    closeProject();
-                    progressMonitor.cancelComplete(e);
-                }
-                catch (Exception e)
-                {
-                    LOG.error("Error loading project", e);
-                    closeProject();
-                    progressMonitor.fail(e);
-                }
-                catch (Error e)
-                {
-                    LOG.error("Error loading project", e);
-                    progressMonitor.fail(e);
-                    //noinspection ProhibitedExceptionThrown
-                    throw e;
-                }
-            });
-
-            // TODO might be some edge case issue here if the tone calibration window was already open (based on old TODO comment)?
+                // VSET file is the project file or they're in the same directory.
+                // Use a supporting files directory underneath by default
+                File supportingFilesDirectory = getDefaultSupportingFilesDirectory(projectFile);
+                handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, supportingFilesDirectory, loadOptionsModel);
+            }
+            else
+            {
+                // VSET file is presumably already in a supporting files directory, so just use that directory by default
+                handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, vsetFile.getParentFile(), loadOptionsModel);
+            }
+        }
+        catch (UserCancellationException e)
+        {
+            LOG.info("Project load cancelled", e);
+            closeProject();
+            progressMonitor.cancelComplete(e);
+        }
+        catch (Exception e)
+        {
+            LOG.error("Error loading project", e);
+            closeProject();
+            progressMonitor.fail(e);
+        }
+        catch (Error e)
+        {
+            LOG.error("Error loading project", e);
+            progressMonitor.fail(e);
+            //noinspection ProhibitedExceptionThrown
+            throw e;
         }
     }
 
@@ -530,21 +602,27 @@ public class IOModel implements IO
         closeProject(() -> {});
     }
 
+    /**
+     *
+     * @param onCloseComplete May block the UI thread.
+     */
     @Override
     public final void closeProject(Runnable onCloseComplete)
     {
         Rendering.clearQueue();
         cancellationMonitor.requestCancellation(() ->
         {
-            // Don't bother notifying if there wasn't something open to begin with.
-            if (currentViewSetFile != null || currentProjectFile != null)
-            {
-                currentViewSetFile = null;
-                currentProjectFile = null;
-                projectClosed.notify(new ProjectClosedEvent());
-            }
+            currentViewSetFile = null;
+            currentProjectFile = null;
 
-            handler.unload(onCloseComplete);
+            // A "project opened" event might have fired even if no view set or project file have been set yet.
+            // Because of this, project closed needs to fire even if no project is open.
+            projectClosed.notify(new ProjectClosedEvent());
+
+            handler.unload(() ->
+            {
+                Global.state().getProjectModel().reset(onCloseComplete); // clear and set up defaults for the next load.
+            });
         });
     }
 
@@ -786,5 +864,80 @@ public class IOModel implements IO
         }
     }
 
+    @Override
+    public final void recalibrateLightIntensity(Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    {
+        Rendering.runLater(() ->
+        {
+            try
+            {
+                ReadonlyImageBasedRenderable<?> mainRenderable = getMainRenderable();
+                if (mainRenderable != null)
+                {
+                    Vector3 lightIntensity = mainRenderable.getResources().determineGlobalLightIntensity();
+                    getLoadedViewSet().setAllLightIntensities(lightIntensity);
+                }
+                else
+                {
+                    LOG.error("No project loaded: light intensity calibration skipped.");
+                }
+                finishedCallback.run();
+            }
+            catch (RuntimeException e)
+            {
+                errorCallback.accept(e);
 
+                //noinspection ProhibitedExceptionThrown
+                throw e;
+            }
+        });
+    }
+
+    @Override
+    public final void awaitRecalibrateLightIntensity()
+    {
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<Throwable> error = new AtomicReference<>();
+
+        // Since we're skipping the whole eyedropper page, we need to calibrate light intensity here instead so that the option has an effect.
+        recalibrateLightIntensity(latch::countDown,
+            throwable ->
+            {
+                error.set(throwable);
+                latch.countDown();
+            });
+
+        // Intentionally wait until recalibration completes:
+        // should not take long and this version wants to block the UI thread to avoid race conditions.
+        try
+        {
+            LOG.info("Awaiting light intensity calibration.");
+            if (latch.await(15L, TimeUnit.SECONDS)) // max 15 second timeout.
+            {
+                if (error.get() == null)
+                {
+                    LOG.info("Light intensity calibration complete.");
+                }
+                else
+                {
+                    String message = "Light intensity recalibration failed.  The project state may not be consistent.  Please try again.";
+                    LOG.error(message, error.get());
+                    throw new IllegalStateException(message, error.get());
+                }
+            }
+            else
+            {
+                String message = "Light intensity recalibration timed out.  The project state may not be consistent.  Please try again.";
+                LOG.error(message);
+                throw new IllegalStateException(message);
+            }
+
+        }
+        catch (InterruptedException e)
+        {
+            String message = "Light intensity recalibration interrupted.  The project state may not be consistent.  Please try again.";
+            LOG.error(message, e);
+            throw new IllegalStateException(message, e);
+        }
+    }
 }

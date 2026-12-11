@@ -73,7 +73,7 @@ public class ObservableTabsModel implements TabsModel
     }
 
     @Override
-    public final <T> void addTab(String tabName, ProjectDataCardFactory<T> cardFactory, String path)
+    public final <T> void addTab(String tabName, ProjectDataCardFactory<T> cardFactory, @Nullable String path)
     {
         ObservableCardsModel<?> newTab = new ObservableCardsModel<>(tabName, path, cardFactory, carouselModel);
         newTab.initialize();

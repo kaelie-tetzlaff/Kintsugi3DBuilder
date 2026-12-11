@@ -26,6 +26,7 @@ import kintsugi3d.gl.opengl.OpenGLTexture3D.DepthStencilBuilder;
 import kintsugi3d.gl.opengl.OpenGLTexture3D.StencilBuilder;
 import kintsugi3d.gl.types.AbstractDataType;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -65,14 +66,14 @@ class OpenGLTextureFactory implements TextureFactory<OpenGLContext>
 
     @Override
     public final @NotNull ColorTextureBuilder<OpenGLContext, ? extends Texture2D<OpenGLContext>> build2DColorTextureFromImageWithMask(
-        @NotNull BufferedImage colorImage, BufferedImage maskImage, boolean flipVertical)
+        @NotNull BufferedImage colorImage, @Nullable BufferedImage maskImage, boolean flipVertical)
     {
         return new OpenGLTexture2DFromFileBuilder(context, GL_TEXTURE_2D, colorImage, maskImage, flipVertical);
     }
 
     @Override
     public final @NotNull ColorTextureBuilder<OpenGLContext, ? extends Texture2D<OpenGLContext>> build2DColorTextureFromStreamWithMask(
-        @NotNull InputStream imageStream, InputStream maskStream, boolean flipVertical) throws IOException
+        @NotNull InputStream imageStream, @Nullable InputStream maskStream, boolean flipVertical) throws IOException
     {
         return new OpenGLTexture2DFromFileBuilder(context, GL_TEXTURE_2D, imageStream, maskStream, flipVertical);
     }

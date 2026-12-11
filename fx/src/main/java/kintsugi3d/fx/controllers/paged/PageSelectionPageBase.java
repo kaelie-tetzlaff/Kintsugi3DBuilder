@@ -18,19 +18,23 @@ package kintsugi3d.fx.controllers.paged;
 import javafx.fxml.FXMLLoader;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map.Entry;
-import java.util.Set;
 
-public abstract class SelectionPageBase<T, ControllerType extends SelectionPageController<T>>
-    extends PageBase<T, T, ControllerType> implements SelectionPage<T>
+public abstract class PageSelectionPageBase<T, ControllerType extends PageSelectionPageController<T>>
+    extends PageBase<T, T, ControllerType> implements PageSelectionPage<T>
 {
     private String prompt = "Select an option:";
+
+    /**
+     * LinkedHashMap implementation used to ensure that choices stay in order.
+     */
     private final HashMap<String, Page<? super T, ?>> choicePages = new LinkedHashMap<>(4);
 
-    SelectionPageBase(FXMLLoader loader)
+    PageSelectionPageBase(FXMLLoader loader)
     {
         super(loader);
     }
@@ -79,7 +83,7 @@ public abstract class SelectionPageBase<T, ControllerType extends SelectionPageC
     }
 
     @Override
-    public final @NotNull Set<Entry<String, Page<? super T, ?>>> getChoices()
+    public final @NotNull Collection<Entry<String, Page<? super T, ?>>> getChoices()
     {
         return Collections.unmodifiableSet(choicePages.entrySet());
     }

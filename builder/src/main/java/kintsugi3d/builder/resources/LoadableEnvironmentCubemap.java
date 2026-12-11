@@ -21,6 +21,7 @@ import kintsugi3d.util.ArrayBackedColorImage;
 import kintsugi3d.util.EncodableColorImage;
 import kintsugi3d.util.EnvironmentMap;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
@@ -79,7 +80,7 @@ class LoadableEnvironmentCubemap<ContextType extends Context<ContextType>> imple
     }
 
     @Override
-    public final void consume(Cubemap<ContextType> resource)
+    public final void consume(@Nullable Cubemap<ContextType> resource)
     {
         lightingResources.takeEnvironmentMap(resource);
     }

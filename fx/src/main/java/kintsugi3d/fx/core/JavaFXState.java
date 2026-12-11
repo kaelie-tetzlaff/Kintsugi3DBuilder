@@ -43,7 +43,10 @@ public final class JavaFXState
         cameraViewListModel = new ObservableViewListModel();
         loadOptionsModel = new ObservableLoadOptionsModel();
         settingsModel = new ObservableGeneralSettingsModel();
+
         projectModel = new ObservableProjectModel();
+        projectModel.reset(); // populate with defaults for the first project.
+
         carouselModel = new ObservableCarouselModel();
         tabModels = new ObservableTabsModel(carouselModel);
         cacheModel = new ObservableCacheModel();

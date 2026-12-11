@@ -49,7 +49,7 @@ public class ObservableActiveShaderModel implements ActiveShaderModel
     }
 
     @Override
-    public final void setActiveShader(ShaderInfo shaderInfo)
+    public final void setActiveShader(@NotNull ShaderInfo shaderInfo)
     {
         userShader.set(shaderInfo);
 

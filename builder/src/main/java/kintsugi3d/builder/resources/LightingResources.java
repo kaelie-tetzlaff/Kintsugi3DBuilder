@@ -127,7 +127,7 @@ public class LightingResources<ContextType extends Context<ContextType>> impleme
      * Assumes ownership of the backplate texture
      * @param newBackplateTexture
      */
-    public final void takeBackplateTexture(Texture2D<ContextType> newBackplateTexture)
+    public final void takeBackplateTexture(@Nullable Texture2D<ContextType> newBackplateTexture)
     {
         if (backplateTexture != null)
         {
@@ -146,7 +146,7 @@ public class LightingResources<ContextType extends Context<ContextType>> impleme
      * Assumes ownership of the environment map resource
      * @param newEnvironmentMap
      */
-    public final void takeEnvironmentMap(Cubemap<ContextType> newEnvironmentMap)
+    public final void takeEnvironmentMap(@Nullable Cubemap<ContextType> newEnvironmentMap)
     {
         if (environmentMap != null)
         {

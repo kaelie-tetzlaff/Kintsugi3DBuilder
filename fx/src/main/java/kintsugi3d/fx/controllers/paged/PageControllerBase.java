@@ -26,10 +26,15 @@ import javafx.scene.control.Alert.AlertType;
 import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
+import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.util.FXWindowHelper;
 import kintsugi3d.fx.core.JavaFXState;
+import kintsugi3d.fx.util.StaticUtilities;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -42,6 +47,8 @@ import java.util.stream.Collectors;
  */
 abstract class PageControllerBase<T, PageType extends Page<?, ?>> implements PageController<T>
 {
+    private static final Logger LOG = LoggerFactory.getLogger(PageControllerBase.class);
+
     private PageFrameController pageFrameController;
     private PageType page;
     private final BooleanProperty canAdvanceProperty = new SimpleBooleanProperty(false);
@@ -240,7 +247,10 @@ abstract class PageControllerBase<T, PageType extends Page<?, ?>> implements Pag
                 Alert alert = new Alert(AlertType.NONE, message, ok);
                 ((ButtonBase) alert.getDialogPane().lookupButton(ok)).setOnAction(event ->
                 {
-                    close();
+                    if (!allowContinue)
+                    {
+                        close();
+                    }
                     alertShown = false;
                 });
                 alert.setTitle(title);
@@ -252,10 +262,27 @@ abstract class PageControllerBase<T, PageType extends Page<?, ?>> implements Pag
     protected final void error(String title, String message)
     {
         alert(title, message, false);
+        LOG.error(message);
     }
 
     protected final void warning(String title, String message)
     {
         alert(title, message, true);
+        LOG.warn(message);
+    }
+
+    protected static boolean confirmCancel()
+    {
+        if (Global.io().isProjectOpen()) // Might have closed the project in which case confirmation is irrelevant
+        {
+            Dialog<ButtonType> alert = StaticUtilities.createConfirmDialog("Settings will be reverted to their previous values.");
+            alert.setHeaderText("Discard changes?");
+            var result = alert.showAndWait();
+            return result.isPresent() && result.get().equals(ButtonType.OK);
+        }
+        else
+        {
+            return true;
+        }
     }
 }
