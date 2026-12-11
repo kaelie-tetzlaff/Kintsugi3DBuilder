@@ -381,6 +381,13 @@ public abstract class CacheModelBase implements CacheModel
         {
             if (!chunk.isDirectory())
             {
+                // The sampled cache folder contains PNG files directly rather than nested
+                // chunk directories; a validated PNG there is safe to delete.
+                if (chunk.getName().toLowerCase(Locale.ROOT).endsWith(".png"))
+                {
+                    deleteLooseFile(directory, chunk);
+                    continue;
+                }
                 throw new NotDirectoryException(String.format("Invalid chunk: %s", chunk.getAbsolutePath()));
             }
             File[] images = chunk.listFiles();
