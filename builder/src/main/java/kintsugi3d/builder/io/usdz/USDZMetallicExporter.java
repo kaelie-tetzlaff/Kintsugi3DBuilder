@@ -30,11 +30,6 @@ public class USDZMetallicExporter extends USDZExporter
     {
     }
 
-    @StandardTextureExport(StandardTexture.OCCLUSION)
-    public void occlusion(TextureInfo occlusion)
-    {
-    }
-
     @StandardTextureExport(StandardTexture.METALLIC)
     public void metallic(TextureInfo metallic)
     {
@@ -46,8 +41,6 @@ public class USDZMetallicExporter extends USDZExporter
         commandList.add("--use-metallic");
         commandList.add("--albedo");
         commandList.add(new File(outputDirectory, getTextureFilename(StandardTexture.ALBEDO.getDetails().name, getTextureFileFormat())).getPath());
-        commandList.add("--occlusion");
-        commandList.add(new File(outputDirectory, getTextureFilename(StandardTexture.OCCLUSION.getDetails().name, getTextureFileFormat())).getPath());
         commandList.add("--metallic");
         commandList.add(new File(outputDirectory, getTextureFilename(StandardTexture.METALLIC.getDetails().name, getTextureFileFormat())).getPath());
     }
