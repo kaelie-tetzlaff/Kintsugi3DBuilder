@@ -55,6 +55,12 @@ public abstract class USDZExporter extends MaterialExporter
     {
     }
 
+    @SuppressWarnings("NoopMethodInAbstractClass")
+    @StandardTextureExport(StandardTexture.OCCLUSION)
+    public void occlusion(TextureInfo occlusion)
+    {
+    }
+
     protected abstract void addCommands(File outputDirectory, List<String> commandList);
 
     @Override
@@ -111,6 +117,8 @@ public abstract class USDZExporter extends MaterialExporter
         command.add(new File(outputDirectory, getTextureFilename(StandardTexture.NORMAL_MAP.getDetails().name, getTextureFileFormat())).getPath());
         command.add("--roughness");
         command.add(new File(outputDirectory, getTextureFilename(StandardTexture.ROUGHNESS.getDetails().name, getTextureFileFormat())).getPath());
+        command.add("--occlusion");
+        command.add(new File(outputDirectory, getTextureFilename(StandardTexture.OCCLUSION.getDetails().name, getTextureFileFormat())).getPath());
         // Add inheritance specified commands
         addCommands(outputDirectory, command);
 
