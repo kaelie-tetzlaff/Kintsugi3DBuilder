@@ -44,36 +44,37 @@ public class KMeansClustering
 
     public final @NotNull List<Vector3> makeClusters(SplittableRandom random, @NotNull List<SimpleMatrix> solutionOut)
     {
-        // k-means++ initialization
+        int[] validIndices = IntStream.range(0, colorMap.size())
+            .filter(index -> colorMap.getAlpha(index) > 0.0)
+            .toArray();
 
-        // Randomly choose the first center.
-        int firstCenterIndex;
-        int failsafeCounter = 0;
-
-        do
-        {
-            firstCenterIndex = random.nextInt(colorMap.size());
-            failsafeCounter++;
-        }
-        while(colorMap.getAlpha(firstCenterIndex) < 1.0 && failsafeCounter <= colorMap.size()); // Make sure the center chosen is valid.
-
-        int basisCount = solutionOut.get(0).getNumElements();
-
-        if (colorMap.getAlpha(firstCenterIndex) < 1.0)
+        if (validIndices.length == 0)
         {
             LOG.warn("Color map for k-means clustering does not contain any valid elements.");
 
             // Just return a list of random colors so that the process can continue.
-            return IntStream.range(0, basisCount)
-                .mapToObj(i ->
-                {
-                    SplittableRandom split = random.split();
-                    return new Vector3((float)split.nextDouble(), (float)split.nextDouble(), (float)split.nextDouble());
-                })
-                .collect(Collectors.toList());
+            return randomColors(random, solutionOut.get(0).getNumElements());
         }
+        else
+        {
+            return makeClusters(random, validIndices, solutionOut);
+        }
+    }
 
+    /**
+     * k-means++ initialization
+     * @param random
+     * @param validIndices
+     * @param solutionOut
+     * @return
+     */
+    private @NotNull List<Vector3> makeClusters(SplittableRandom random, int[] validIndices, @NotNull List<SimpleMatrix> solutionOut)
+    {
+        int basisCount = solutionOut.get(0).getNumElements();
         Vector3[] centers = new Vector3[basisCount];
+
+        // Randomly choose the first center.
+        int firstCenterIndex = validIndices[random.nextInt(validIndices.length)];
         centers[0] = colorMap.getRGB(firstCenterIndex);
 
         // Populate a CDF for the purpose of randomly selecting from a weighted probability distribution.
@@ -173,6 +174,17 @@ public class KMeansClustering
 
         // Return the cluster centers.
         return Arrays.asList(centers);
+    }
+
+    private static @NotNull List<Vector3> randomColors(SplittableRandom random, int count)
+    {
+        return IntStream.range(0, count)
+            .mapToObj(i ->
+            {
+                SplittableRandom split = random.split();
+                return new Vector3((float) split.nextDouble(), (float) split.nextDouble(), (float) split.nextDouble());
+            })
+            .collect(Collectors.toList());
     }
 
     private void buildCDF(Vector3[] centers, int centerCount, double @NotNull [] cdfOut)

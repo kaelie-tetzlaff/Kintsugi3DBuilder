@@ -86,8 +86,7 @@ public class SpecularFitInitializer<ContextType extends Context<ContextType>>
 
             float[] averages = framebuffer.getTextureReaderForColorAttachment(0).readFloatingPointRGBA();
 
-            List<Vector3> centers = new KMeansClustering(new ColorArrayList(averages)).
-                makeClusters(kMeansRandom, solution.getWeightsList());
+            List<Vector3> centers = new KMeansClustering(new ColorArrayList(averages)).makeClusters(kMeansRandom, solution.getWeightsList());
 
             // Initialize weight validity.
             IntStream.range(0, averages.length / 4)
