@@ -88,6 +88,8 @@ public class ImageCache<ContextType extends Context<ContextType>>
 
         // Sample locations depend on the project's random seed, so they are stored alongside the project's
         // supporting files rather than in the cache (so they can be validated against the cached sampled data).
+        // The debug.png mask is instead written directly under the UUID directory (next to the sampled and
+        // blocks folders), where cache cleanup (see CacheModelBase.deleteFitCacheFiles) expects it.
         sampleLocationsFile = new File(resources.getViewSet().getSupportingFilesDirectory(), "sampleLocations.txt");
 
         // Square 2D array to store sampled pixel coords.
@@ -131,8 +133,9 @@ public class ImageCache<ContextType extends Context<ContextType>>
     {
         long randomSeed = resources.getViewSet().getProjectSettings().getLong("randomSeed");
 
-        sampledDir = new File(projectCacheDirectory, String.format("sampled-%d-%d-%s",
-            randomSeed, settings.getSampledSize(), sampleLocationsHash));
+        sampledDir = new File(projectCacheDirectory, String.format("sampled-%dx%d-%d-%d-%s",
+            settings.getTextureWidth(), settings.getTextureHeight(), randomSeed, settings.getSampledSize(),
+            sampleLocationsHash));
         blocksDir = new File(projectCacheDirectory, String.format("blocks-%d-%d-%d",
             settings.getTextureWidth(), settings.getTextureHeight(), settings.getTextureSubdiv()));
     }
@@ -199,6 +202,12 @@ public class ImageCache<ContextType extends Context<ContextType>>
      */
     public final void initialize(@NotNull ProgressMonitor monitor) throws IOException, UserCancellationException
     {
+        initialize(monitor, false, false);
+    }
+
+    public final void initialize(@NotNull ProgressMonitor monitor, boolean forceRegenerateSampled,
+        boolean forceRegenerateBlocks) throws IOException, UserCancellationException
+    {
         // Compute placeholder cache directories in case they weren't computed in the constructor
         // (they will be recomputed with the real sample locations hash after selecting them).
         if (sampledDir == null || blocksDir == null)
@@ -208,8 +217,11 @@ public class ImageCache<ContextType extends Context<ContextType>>
 
         // Determine which parts of the cache are missing or invalid and must be regenerated.
         // The sampled cache and the block cache can each be regenerated independently.
-        boolean regenerateSampled = !sampledDir.isDirectory();
-        boolean regenerateBlocks = !blocksDir.isDirectory();
+        // Directory existence alone doesn't guarantee completion (generation could previously have
+        // been cancelled partway through), so callers can also force regeneration of a component
+        // known to be incomplete.
+        boolean regenerateSampled = forceRegenerateSampled || !sampledDir.isDirectory();
+        boolean regenerateBlocks = forceRegenerateBlocks || !blocksDir.isDirectory();
 
         projectCacheDirectory.mkdirs();
 
@@ -549,7 +561,9 @@ public class ImageCache<ContextType extends Context<ContextType>>
             LOG.warn("Possibly incomplete cache; will try to rebuild.", e);
 
             // Try to reinitialize in case the cache was only partially complete.
-            initialize(new CancellationPassthroughMonitor(monitor));
+            // Force both components to rebuild: directory existence alone doesn't imply the previous
+            // generation finished writing every image (it may have been cancelled partway through).
+            initialize(new CancellationPassthroughMonitor(monitor), true, true);
 
             // If initialize() completed without exceptions, then it should theoretically work now.
             // If not, it's probably a problem unrelated to the cache.
