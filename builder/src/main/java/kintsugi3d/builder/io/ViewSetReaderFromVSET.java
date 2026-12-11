@@ -466,10 +466,14 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
             else
             {
                 long longValue = number.longValue();
+                double doubleValue = number.doubleValue();
 
                 // Make sure that if the number is floating-point, it can be converted to an integral value exactly.
                 //noinspection FloatingPointEquality
-                if ((!(number instanceof Double) && !(number instanceof Float)) || (double)longValue == number.doubleValue())
+                if ((!(number instanceof Double) && !(number instanceof Float)) ||
+                    // Long.MAX_VALUE is a special edge case that is not representable as a double
+                    // but passes the equality test due to how Long.MAX_VALUE is rounded up to a double.
+                    ((double)longValue == doubleValue && doubleValue != (double)Long.MAX_VALUE))
                 {
                     if (type == Long.class)
                     {
