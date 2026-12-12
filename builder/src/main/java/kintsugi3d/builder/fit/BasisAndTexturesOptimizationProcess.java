@@ -24,6 +24,7 @@ import kintsugi3d.builder.resources.project.GraphicsResourcesTextureSpace;
 import kintsugi3d.builder.resources.project.ImageCache;
 import kintsugi3d.builder.resources.project.ReadonlyImageBasedGraphicsResources;
 import kintsugi3d.builder.resources.project.texture.TextureResources;
+import kintsugi3d.builder.util.ProjectRandomFactory;
 import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.interactive.DefaultProgressMonitor;
 import kintsugi3d.gl.interactive.ProgressMonitor;
@@ -119,7 +120,7 @@ public class BasisAndTexturesOptimizationProcess extends SpecularFitProcess
         // Initialize weights using K-means.
         SpecularFitInitializer<ContextType> initializer =
             new SpecularFitInitializer<>(programFactory.wrap(resources), basisOptimizationSettings);
-        initializer.initialize(decomposition);
+        initializer.initialize(ProjectRandomFactory.createRandom(resources.getViewSet(), "SpecularFitInitializer"), decomposition);
 
         if (DEBUG_IMAGES && getOutputDirectory() != null)
         {

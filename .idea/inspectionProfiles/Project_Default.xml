@@ -1,6 +1,7 @@
 <component name="InspectionProjectProfileManager">
   <profile version="1.0">
     <option name="myName" value="Project Default" />
+    <inspection_tool class="1c877f5c-dd3d-3d13-b881-5e950e9e4b90" enabled="true" level="WARNING" enabled_by_default="true" />
     <inspection_tool class="AbsoluteAlignmentInUserInterface" enabled="false" level="WEAK WARNING" enabled_by_default="false" />
     <inspection_tool class="AbstractClassNamingConvention" enabled="true" level="WARNING" enabled_by_default="true">
       <option name="m_minLength" value="3" />
@@ -987,25 +988,25 @@
     <inspection_tool class="SSBasedInspection" enabled="true" level="WARNING" enabled_by_default="true">
       <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" description="Detects uses of Java API methods that are known to use platform-dependent line separators.  " suppressId="PlatformDependentLineSeparatorMethod" text="$out$.println()" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="$out$.print('\n')">
         <constraint name="__context__" within="" contains="" />
-        <constraint name="out" nameOfExprType="java\.io\.Writer" exprTypeWithinHierarchy="true" within="" contains="" />
+        <constraint name="out" nameOfExprType="java\.io\.Writer|java\.io\.PrintStream" exprTypeWithinHierarchy="true" within="" contains="" />
       </replaceConfiguration>
       <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" text="$out$.println(&quot;&quot;)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="$out$.print('\n')">
         <constraint name="__context__" within="" contains="" />
-        <constraint name="out" nameOfExprType="java\.io\.Writer" exprTypeWithinHierarchy="true" within="" contains="" />
+        <constraint name="out" nameOfExprType="java\.io\.Writer|java\.io\.PrintStream" exprTypeWithinHierarchy="true" within="" contains="" />
       </replaceConfiguration>
       <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" text="$out$.println('$content$')" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="$out$.print(&quot;$content$\n&quot;)">
         <constraint name="__context__" within="" contains="" />
-        <constraint name="out" nameOfExprType="java\.io\.Writer" exprTypeWithinHierarchy="true" within="" contains="" />
+        <constraint name="out" nameOfExprType="java\.io\.Writer|java\.io\.PrintStream" exprTypeWithinHierarchy="true" within="" contains="" />
         <constraint name="content" within="" contains="" />
       </replaceConfiguration>
       <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" text="$out$.println(&quot;$content$&quot;)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="$out$.print(&quot;$content$\n&quot;)">
         <constraint name="__context__" within="" contains="" />
-        <constraint name="out" nameOfExprType="java\.io\.Writer" exprTypeWithinHierarchy="true" within="" contains="" />
+        <constraint name="out" nameOfExprType="java\.io\.Writer|java\.io\.PrintStream" exprTypeWithinHierarchy="true" within="" contains="" />
         <constraint name="content" regexp=".+" within="" contains="" />
       </replaceConfiguration>
       <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" text="$out$.println($str$)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="$out$.print($str$ + &quot;\n&quot;)">
         <constraint name="__context__" within="" contains="" />
-        <constraint name="out" nameOfExprType="java\.io\.Writer" exprTypeWithinHierarchy="true" within="" contains="" />
+        <constraint name="out" nameOfExprType="java\.io\.Writer|java\.io\.PrintStream" exprTypeWithinHierarchy="true" within="" contains="" />
         <constraint name="str" regexp="^&quot;(\\.|[^&quot;])*&quot;$" negateName="true" within="" contains="" />
       </replaceConfiguration>
       <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" text="$out$.newLine()" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="$out$.write('\n')">
@@ -1018,6 +1019,33 @@
       <searchConfiguration name="Call to Objects.requireNonNull without custom message." suppressId="RequireNonNullWithoutCustomMessage" text="Objects.requireNonNull($obj$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
         <constraint name="obj" within="" contains="" />
+      </searchConfiguration>
+      <searchConfiguration name="Use of non-reproducible random number generation" suppressId="RandomNumberGeneration" text="java.security.SecureRandom" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+        <constraint name="__context__" within="" contains="" />
+      </searchConfiguration>
+      <searchConfiguration name="Use of non-reproducible random number generation" text="new java.util.Random()" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+        <constraint name="__context__" within="" contains="" />
+      </searchConfiguration>
+      <searchConfiguration name="Use of non-reproducible random number generation" text="Math.random()" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+        <constraint name="__context__" within="" contains="" />
+      </searchConfiguration>
+      <searchConfiguration name="Use of non-reproducible random number generation" text="StrictMath.random()" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+        <constraint name="__context__" within="" contains="" />
+      </searchConfiguration>
+      <searchConfiguration name="Use of non-reproducible random number generation" text="java.util.concurrent.ThreadLocalRandom" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+        <constraint name="__context__" within="" contains="" />
+      </searchConfiguration>
+      <searchConfiguration name="Use of non-reproducible random number generation" text="new java.util.SplittableRandom()" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+        <constraint name="__context__" within="" contains="" />
+      </searchConfiguration>
+      <searchConfiguration name="Use of non-reproducible random number generation" text="Collections.shuffle($list$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+        <constraint name="__context__" within="" contains="" />
+        <constraint name="list" within="" contains="" />
+      </searchConfiguration>
+      <searchConfiguration name="Use of non-reproducible random number generation" text="Collections.shuffle($list$, $random$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+        <constraint name="__context__" within="" contains="" />
+        <constraint name="list" within="" contains="" />
+        <constraint name="random" within="" contains="" />
       </searchConfiguration>
     </inspection_tool>
     <inspection_tool class="SafeLock" enabled="true" level="WARNING" enabled_by_default="true" />
@@ -1239,7 +1267,6 @@
     <inspection_tool class="UnnecessaryThis" enabled="true" level="WARNING" enabled_by_default="true" />
     <inspection_tool class="UnqualifiedFieldAccess" enabled="false" level="WARNING" enabled_by_default="false" editorAttributes="WARNING_ATTRIBUTES" />
     <inspection_tool class="UnqualifiedMethodAccess" enabled="true" level="INFORMATION" enabled_by_default="true" />
-    <inspection_tool class="UnsecureRandomNumberGeneration" enabled="true" level="WARNING" enabled_by_default="true" />
     <inspection_tool class="UnusedAssignment" enabled="true" level="WARNING" enabled_by_default="true">
       <option name="REPORT_PREFIX_EXPRESSIONS" value="true" />
       <option name="REPORT_POSTFIX_EXPRESSIONS" value="true" />

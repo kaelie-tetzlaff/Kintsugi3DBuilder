@@ -120,6 +120,9 @@ public final class DefaultSettings
 
     public static void applyProjectDefaults(@NotNull GeneralSettingsModel settingsModel)
     {
+        // Reproducible random numbers -- explicitly specify Long type since it matters here.
+        settingsModel.createSetting("randomSeed", Long.class, 0L);
+
         // Mask / feathering settings
         settingsModel.createBooleanSetting("occlusionEnabled", true);
         settingsModel.createNumericSetting("occlusionBias", 0.0025f);
