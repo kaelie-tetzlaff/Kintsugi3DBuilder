@@ -105,6 +105,7 @@ class OpenGLShader implements Shader<OpenGLContext>
             {
                 String nextLine = scanner.nextLine();
 
+                // Following the precedent modern C++ which aggressively strips out even Unicode whitespace.
                 String trimmedLine = nextLine.strip();
 
                 if (needsDefines && !trimmedLine.isEmpty() && !trimmedLine.startsWith("#version") && !trimmedLine.startsWith("#extension"))

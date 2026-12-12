@@ -92,6 +92,7 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                 switch(id)
                 {
                     case "U":
+                        // Use more aggressive strip() for maximal likelihood of parse success
                         builder.setUUID(UUID.fromString(scanner.nextLine().strip()));
                         break;
                     case "c":
@@ -138,26 +139,30 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                     }
                     case "m":
                     {
-                        String original = scanner.nextLine().strip();
+                        // Use less aggressive trim() to behave consistently on file paths with Unicode characters regardless of locale.
+                        String original = scanner.nextLine().trim();
                         builder.setGeometryFileName(makePortableFilePath(original));
                             // ^ allow portability from Windows to Mac/Linux and vice-versa
                         break;
                     }
                     case "M":
                     {
-                        builder.setRelativeMasksPathName(makePortableFilePath(scanner.nextLine().strip()));
+                        // Use less aggressive trim() to behave consistently on file paths with Unicode characters regardless of locale.
+                        builder.setRelativeMasksPathName(makePortableFilePath(scanner.nextLine().trim()));
                         // ^ allow portability from Windows to Mac/Linux and vice-versa
                         break;
                     }
                     case "I":
                     {
-                        builder.setRelativeFullResImagePathName(makePortableFilePath(scanner.nextLine().strip()));
+                        // Use less aggressive trim() to behave consistently on file paths with Unicode characters regardless of locale.
+                        builder.setRelativeFullResImagePathName(makePortableFilePath(scanner.nextLine().trim()));
                         // ^ allow portability from Windows to Mac/Linux and vice-versa
                         break;
                     }
                     case "i":
                     {
-                        String filePath = makePortableFilePath(scanner.nextLine().strip());
+                        // Use less aggressive trim() to behave consistently on file paths with Unicode characters regardless of locale.
+                        String filePath = makePortableFilePath(scanner.nextLine().trim());
                         File absoluteFile = new File(filePath);
 
                         if (absoluteFile.exists())
@@ -176,7 +181,8 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                     }
                     case "t":
                     {
-                        builder.setRelativeSupportingFilesPathName(makePortableFilePath(scanner.nextLine().strip()));
+                        // Use less aggressive trim() to behave consistently on file paths with Unicode characters regardless of locale.
+                        builder.setRelativeSupportingFilesPathName(makePortableFilePath(scanner.nextLine().trim()));
                         // ^ allow portability from Windows to Mac/Linux and vice-versa
                         break;
                     }
@@ -320,7 +326,8 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                         int projectionId = scanner.nextInt();
                         int lightId = scanner.nextInt();
 
-                        String imgFilename = makePortableFilePath(scanner.nextLine().strip());
+                        // Use less aggressive trim() to behave consistently on file paths with Unicode characters regardless of locale.
+                        String imgFilename = makePortableFilePath(scanner.nextLine().trim());
 
                         if ("vd".equals(id))
                         {
@@ -341,7 +348,8 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                     {
                         int cameraId = scanner.nextInt();
 
-                        String imgFilename = makePortableFilePath(scanner.nextLine().strip());
+                        // Use less aggressive trim() to behave consistently on file paths with Unicode characters regardless of locale.
+                        String imgFilename = makePortableFilePath(scanner.nextLine().trim());
                         // ^ allow portability from Windows to Mac/Linux and vice-versa
 
                         builder.addMask(cameraId, imgFilename);
@@ -354,7 +362,8 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                             Class<?> type = settings.getType(name);
                             if (type.isAssignableFrom(String.class))
                             {
-                                settings.set(name, scanner.nextLine().strip());
+                                // Use less aggressive trim() to behave consistently on strings with Unicode characters regardless of locale.
+                                settings.set(name, scanner.nextLine().trim());
                             }
                             else if (type.isAssignableFrom(Boolean.class))
                             {
@@ -397,7 +406,8 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                         break;
                     case "zr":
                         // resource file
-                        resourceMap.put(scanner.next(), new File(makePortableFilePath(scanner.nextLine().strip())));
+                        // Use less aggressive trim() to behave consistently on file paths with Unicode characters regardless of locale.
+                        resourceMap.put(scanner.next(), new File(makePortableFilePath(scanner.nextLine().trim())));
                         break;
                     default:
                         // Skip unrecognized line
