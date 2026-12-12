@@ -52,10 +52,7 @@ import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.text.MessageFormat;
-import java.util.Arrays;
-import java.util.Locale;
-import java.util.Scanner;
-import java.util.SplittableRandom;
+import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -75,11 +72,9 @@ public class ImageCache<ContextType extends Context<ContextType>>
 
     private final IntVector2 @NotNull [][] sampledPixelCoords;
 
-    private boolean initialized = false;
-
     // Set to true only if the constructor successfully read sampleLocations.txt. If the file exists but
     // couldn't be read (e.g. truncated by a previous failed write), the sampled cache must be regenerated.
-    private boolean sampleLocationsLoaded = false;
+    private boolean initialized = false;
 
     ImageCache(@NotNull ImageBasedGraphicsResourcesBase<ContextType> resources, @NotNull ReadonlyImageCacheSettings settings)
     {
@@ -114,7 +109,6 @@ public class ImageCache<ContextType extends Context<ContextType>>
                 if (sampledDir.isDirectory() && blocksDir.isDirectory())
                 {
                     initialized = true; // reading sample locations succeeded and both cache folders matched
-                    sampleLocationsLoaded = true;
 
                     LOG.info("Using existing cache.");
                 }
@@ -220,6 +214,9 @@ public class ImageCache<ContextType extends Context<ContextType>>
             computeCacheDirectories(sampleLocationsFile.exists() ? hashSampleLocationsFile() : "pending");
         }
 
+        assert sampledDir != null;
+        assert blocksDir != null;
+
         // Determine which parts of the cache are missing or invalid and must be regenerated.
         // The sampled cache and the block cache can each be regenerated independently.
         // Directory existence alone doesn't guarantee completion (generation could previously have
@@ -227,7 +224,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
         // known to be incomplete.
         // If sampleLocations.txt exists but couldn't be read, the cached sampled data can't be trusted
         // (it may correspond to different or incomplete coordinates), so regenerate it.
-        boolean regenerateSampled = forceRegenerateSampled || !sampleLocationsLoaded && sampleLocationsFile.exists()
+        boolean regenerateSampled = forceRegenerateSampled || !initialized && sampleLocationsFile.exists()
             || !sampledDir.isDirectory();
         boolean regenerateBlocks = forceRegenerateBlocks || !blocksDir.isDirectory();
 
@@ -338,7 +335,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
 
     private void writeSampleLocationsToFile() throws IOException
     {
-        try(PrintStream out = new PrintStream(getSampleLocationsFile(), StandardCharsets.UTF_8))
+        try(PrintStream out = new PrintStream(sampleLocationsFile, StandardCharsets.UTF_8))
         {
             Arrays.stream(sampledPixelCoords)
                 .map(column -> Arrays.stream(column)
@@ -361,7 +358,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
             LOG.warn("Thread interrupted", new Throwable("Thread interrupted"));
         }
 
-        try(Scanner scanner = new Scanner(getSampleLocationsFile(), StandardCharsets.UTF_8))
+        try(Scanner scanner = new Scanner(sampleLocationsFile, StandardCharsets.UTF_8))
         {
             scanner.useLocale(Locale.ROOT);
 
@@ -546,7 +543,8 @@ public class ImageCache<ContextType extends Context<ContextType>>
                 loadOptions.setCompressionRequested(false);
 
                 return new GraphicsResourcesTextureSpace<>(resources.getCommonResources(), this::createSampledGeometryTextures,
-                        sampledDir, loadOptions, settings.getSampledSize(), settings.getSampledSize(), monitor);
+                    Objects.requireNonNull(sampledDir, "Sampled cache directory is unexpectedly null."),
+                    loadOptions, settings.getSampledSize(), settings.getSampledSize(), monitor);
             },
             monitor);
     }
@@ -580,10 +578,10 @@ public class ImageCache<ContextType extends Context<ContextType>>
 
             // If initialize() completed without exceptions, then it should theoretically work now.
             // If not, it's probably a problem unrelated to the cache.
-        }
 
-        // Attempt again without catching any exceptions.
-        return supplier.get();
+            // Attempt again without catching any exceptions.
+            return supplier.get();
+        }
     }
 
     @FunctionalInterface

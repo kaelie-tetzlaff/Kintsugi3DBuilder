@@ -379,45 +379,47 @@ public abstract class CacheModelBase implements CacheModel
 
         for (File chunk : chunks)
         {
-            if (!chunk.isDirectory())
+            if (chunk.isDirectory())
             {
-                // The sampled cache folder contains PNG files directly rather than nested
-                // chunk directories; a validated PNG there is safe to delete.
-                if (chunk.getName().toLowerCase(Locale.ROOT).endsWith(".png"))
+                File[] images = chunk.listFiles();
+                if (images == null)
                 {
-                    deleteLooseFile(directory, chunk);
-                    continue;
+                    throw new NotDirectoryException(String.format("Invalid chunk: %s", chunk.getAbsolutePath()));
                 }
-                throw new NotDirectoryException(String.format("Invalid chunk: %s", chunk.getAbsolutePath()));
-            }
-            File[] images = chunk.listFiles();
-            if (images == null)
-            {
-                throw new NotDirectoryException(String.format("Invalid chunk: %s", chunk.getAbsolutePath()));
-            }
 
-            for (File image : images)
-            {
-                // Extra check due to danger of this operation
-                String imgName = image.toString();
-                if (!imgName.startsWith(directory.toString()))
+                for (File image : images)
                 {
-                    throw new IOException(String.format("Invalid image: %s.  Expected directory: %s,",
-                        imgName, directory));
+                    // Extra check due to danger of this operation
+                    String imgName = image.toString();
+                    if (!imgName.startsWith(directory.toString()))
+                    {
+                        throw new IOException(String.format("Invalid image: %s.  Expected directory: %s,",
+                            imgName, directory));
+                    }
+                    else if (!imgName.toLowerCase(Locale.ROOT).endsWith(".png"))
+                    {
+                        throw new IOException(String.format("Invalid image format: %s", imgName));
+                    }
+                    else if (!image.delete())
+                    {
+                        throw new IOException(String.format("Image couldn't be deleted: %s", image.getAbsolutePath()));
+                    }
                 }
-                if (!imgName.toLowerCase(Locale.ROOT).endsWith(".png"))
+
+                if (!chunk.delete())
                 {
-                    throw new IOException(String.format("Invalid image format: %s", imgName));
-                }
-                if (!image.delete())
-                {
-                    throw new IOException(String.format("Image couldn't be deleted: %s", image.getAbsolutePath()));
+                    throw new IOException(String.format("Directory couldn't be deleted: %s", chunk.getAbsolutePath()));
                 }
             }
-
-            if (!chunk.delete())
+            // The sampled cache folder contains PNG files directly rather than nested
+            // chunk directories; a validated PNG there is safe to delete.
+            else if (chunk.getName().toLowerCase(Locale.ROOT).endsWith(".png"))
             {
-                throw new IOException(String.format("Directory couldn't be deleted: %s", chunk.getAbsolutePath()));
+                deleteLooseFile(directory, chunk);
+            }
+            else
+            {
+                throw new NotDirectoryException(String.format("Invalid chunk: %s", chunk.getAbsolutePath()));
             }
         }
 
