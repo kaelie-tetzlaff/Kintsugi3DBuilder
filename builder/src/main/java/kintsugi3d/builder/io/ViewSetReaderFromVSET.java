@@ -437,6 +437,11 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
         {
             return scanner.nextDouble();
         }
+        else if (scanner.hasNextFloat())
+        {
+            // Only necessary for formatting like "0.5f"
+            return scanner.nextFloat();
+        }
         else
         {
             return null;
