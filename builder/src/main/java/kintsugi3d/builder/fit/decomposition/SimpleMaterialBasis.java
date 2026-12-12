@@ -38,7 +38,7 @@ public class SimpleMaterialBasis implements MutableMaterialBasis
 
     private int enabledMaterialCount;
 
-    SimpleMaterialBasis(DoubleVector3[] diffuseColors, @NotNull List<double[]> redBasis, @NotNull List<double[]> greenBasis, @NotNull List<double[]> blueBasis)
+    public SimpleMaterialBasis(DoubleVector3[] diffuseColors, @NotNull List<double[]> redBasis, @NotNull List<double[]> greenBasis, @NotNull List<double[]> blueBasis)
     {
         enabledMaterialCount = redBasis.size();
         specularResolution = redBasis.get(0).length - 1;
@@ -185,7 +185,7 @@ public class SimpleMaterialBasis implements MutableMaterialBasis
     @Override
     public final void save(File outputDirectory, String filenameOverride)
     {
-        SpecularFitSerializer.serializeBasisFunctions(specularResolution, this, outputDirectory, filenameOverride);
+        SpecularFitSerializer.serializeHDRI(this, outputDirectory, filenameOverride);
     }
 
     /**
