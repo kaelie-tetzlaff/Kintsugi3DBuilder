@@ -40,7 +40,8 @@ public class TextureBlockResourceFactory<ContextType extends Context<ContextType
             .createGeometryFramebuffer(imageCache.getSettings().getTextureWidth(), imageCache.getSettings().getTextureHeight());
     }
 
-    public final GraphicsResourcesTextureSpace<ContextType> createBlockResources(int i, int j, @NotNull ProgressMonitor monitor) throws IOException, UserCancellationException
+    public final GraphicsResourcesTextureSpace<ContextType> createBlockResources(int i, int j, @NotNull ProgressMonitor monitor)
+        throws IOException, UserCancellationException
     {
         return imageCache.createWithRetryAfterCacheRebuild(
             () ->
@@ -55,7 +56,8 @@ public class TextureBlockResourceFactory<ContextType extends Context<ContextType
                 int width = imageCache.getSettings().getBlockStartX(i + 1) - x;
                 int height = imageCache.getSettings().getBlockStartY(j + 1) - y;
 
-                return new GraphicsResourcesTextureSpace<>(commonResources,
+                return GraphicsResourcesTextureSpace.createWithOwnedCommonResources(
+                    commonResources.crop(x, y, width, height),
                     () -> fullGeometryTextures.createViewportCopy(x, y, width, height),
                     imageCache.getBlockDirectory(i, j), loadOptions, width, height, monitor);
             },

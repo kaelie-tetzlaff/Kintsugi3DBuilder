@@ -80,6 +80,12 @@ public abstract class ReadonlyTextureResourcesBase<ContextType extends Context<C
     }
 
     @Override
+    public TextureResources<ContextType> crop(int x, int y, int cropWidth, int cropHeight)
+    {
+        return new CroppedTextureResources<>(this, x, y, cropWidth, cropHeight);
+    }
+
+    @Override
     public final void saveTexture(String texName, String format, File outputDirectory, @Nullable String filenameOverride)
     {
         try

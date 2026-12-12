@@ -36,7 +36,8 @@ import java.text.MessageFormat;
 import java.util.Date;
 import java.util.function.Supplier;
 
-public class GraphicsResourcesTextureSpace<ContextType extends Context<ContextType>> extends ImageBasedGraphicsResourcesBase<ContextType>
+public final class GraphicsResourcesTextureSpace<ContextType extends Context<ContextType>>
+    extends ImageBasedGraphicsResourcesBase<ContextType>
 {
     private static final Logger LOG = LoggerFactory.getLogger(GraphicsResourcesTextureSpace.class);
     /**
@@ -59,7 +60,7 @@ public class GraphicsResourcesTextureSpace<ContextType extends Context<ContextTy
 
     /**
      *
-     * @param sharedResources
+     * @param commonResources
      * @param geometryTextureFactory This instance will take ownership of the textures produced
      * @param textureDirectory
      * @param loadOptions
@@ -68,12 +69,43 @@ public class GraphicsResourcesTextureSpace<ContextType extends Context<ContextTy
      * @param progressMonitor
      * @throws IOException
      */
-    GraphicsResourcesTextureSpace(@NotNull GraphicsResourcesCommon<ContextType> sharedResources,
+    static <ContextType extends Context<ContextType>>
+    GraphicsResourcesTextureSpace<ContextType> createWithOwnedCommonResources(
+        GraphicsResourcesCommon<ContextType> commonResources,
+        Supplier<GeometryTextures<ContextType>> geometryTextureFactory, File textureDirectory,
+        TextureLoadOptions loadOptions, int texWidth, int texHeight, ProgressMonitor progressMonitor) throws UserCancellationException, IOException
+    {
+        return new GraphicsResourcesTextureSpace<>(commonResources, true, geometryTextureFactory,
+            textureDirectory, loadOptions, texWidth, texHeight, progressMonitor);
+    }
+
+    /**
+     *
+     * @param commonResources
+     * @param geometryTextureFactory This instance will not take ownership of the textures produced
+     * @param textureDirectory
+     * @param loadOptions
+     * @param texWidth
+     * @param texHeight
+     * @param progressMonitor
+     * @throws IOException
+     */
+    static <ContextType extends Context<ContextType>>
+    GraphicsResourcesTextureSpace<ContextType> createWithExistingCommonResources(
+        GraphicsResourcesCommon<ContextType> commonResources,
+        Supplier<GeometryTextures<ContextType>> geometryTextureFactory, File textureDirectory,
+        TextureLoadOptions loadOptions, int texWidth, int texHeight, ProgressMonitor progressMonitor) throws UserCancellationException, IOException
+    {
+        return new GraphicsResourcesTextureSpace<>(commonResources, false, geometryTextureFactory,
+            textureDirectory, loadOptions, texWidth, texHeight, progressMonitor);
+    }
+
+    private GraphicsResourcesTextureSpace(@NotNull GraphicsResourcesCommon<ContextType> commonResources, boolean ownerOfCommonResources,
                                   @NotNull Supplier<GeometryTextures<ContextType>> geometryTextureFactory, File textureDirectory,
                                   @NotNull TextureLoadOptions loadOptions, int texWidth, int texHeight, @NotNull ProgressMonitor progressMonitor)
-            throws IOException, UserCancellationException
+        throws IOException, UserCancellationException
     {
-        super(sharedResources, false);
+        super(commonResources, ownerOfCommonResources);
 
         this.texWidth = texWidth;
         this.texHeight = texHeight;
@@ -134,11 +166,11 @@ public class GraphicsResourcesTextureSpace<ContextType extends Context<ContextTy
         progressMonitor.setStage(1, "Finished loading textures.");
 
         geometryTextures = geometryTextureFactory.get();
-        rectangle = sharedResources.getContext().createRectangle();
+        rectangle = commonResources.getContext().createRectangle();
     }
 
     @Override
-    public final ProgramBuilder<ContextType> getShaderProgramBuilder()
+    public ProgramBuilder<ContextType> getShaderProgramBuilder()
     {
         // Determine shader defines here that do not typically change
         // and should apply globally as defaults, but only for texture-space source photos.
@@ -151,7 +183,7 @@ public class GraphicsResourcesTextureSpace<ContextType extends Context<ContextTy
     }
 
     @Override
-    public final void setupShaderProgram(@NotNull Program<ContextType> program)
+    public void setupShaderProgram(@NotNull Program<ContextType> program)
     {
         getCommonResources().setupShaderProgram(program);
         geometryTextures.setupShaderProgram(program);
@@ -159,7 +191,7 @@ public class GraphicsResourcesTextureSpace<ContextType extends Context<ContextTy
     }
 
     @Override
-    public final @NotNull DrawableResource<ContextType> createDrawable(Program<ContextType> program)
+    public @NotNull DrawableResource<ContextType> createDrawable(Program<ContextType> program)
     {
         DrawableResource<ContextType> drawable = getCommonResources().getContext().createDrawable(program);
         drawable.addVertexBuffer("position", rectangle);
@@ -167,13 +199,13 @@ public class GraphicsResourcesTextureSpace<ContextType extends Context<ContextTy
         return drawable;
     }
 
-    public final @NotNull TextureResolution getTextureResolution()
+    public @NotNull TextureResolution getTextureResolution()
     {
         return new TextureResolution(texWidth, texHeight);
     }
 
     @Override
-    public final void close()
+    public void close()
     {
         super.close();
 
