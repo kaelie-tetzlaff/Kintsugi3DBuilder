@@ -77,6 +77,10 @@ public class ImageCache<ContextType extends Context<ContextType>>
 
     private boolean initialized = false;
 
+    // Set to true only if the constructor successfully read sampleLocations.txt. If the file exists but
+    // couldn't be read (e.g. truncated by a previous failed write), the sampled cache must be regenerated.
+    private boolean sampleLocationsLoaded = false;
+
     ImageCache(@NotNull ImageBasedGraphicsResourcesBase<ContextType> resources, @NotNull ReadonlyImageCacheSettings settings)
     {
         context = resources.getContext();
@@ -110,6 +114,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
                 if (sampledDir.isDirectory() && blocksDir.isDirectory())
                 {
                     initialized = true; // reading sample locations succeeded and both cache folders matched
+                    sampleLocationsLoaded = true;
 
                     LOG.info("Using existing cache.");
                 }
@@ -220,7 +225,10 @@ public class ImageCache<ContextType extends Context<ContextType>>
         // Directory existence alone doesn't guarantee completion (generation could previously have
         // been cancelled partway through), so callers can also force regeneration of a component
         // known to be incomplete.
-        boolean regenerateSampled = forceRegenerateSampled || !sampledDir.isDirectory();
+        // If sampleLocations.txt exists but couldn't be read, the cached sampled data can't be trusted
+        // (it may correspond to different or incomplete coordinates), so regenerate it.
+        boolean regenerateSampled = forceRegenerateSampled || !sampleLocationsLoaded && sampleLocationsFile.exists()
+            || !sampledDir.isDirectory();
         boolean regenerateBlocks = forceRegenerateBlocks || !blocksDir.isDirectory();
 
         projectCacheDirectory.mkdirs();
@@ -337,6 +345,11 @@ public class ImageCache<ContextType extends Context<ContextType>>
                     .map(coords -> String.format("%d,%d", coords.x, coords.y))
                     .collect(Collectors.joining(";")))
                 .forEach(out::println);
+
+            if (out.checkError())
+            {
+                throw new IOException("Failed to write sample locations file");
+            }
         }
     }
 
