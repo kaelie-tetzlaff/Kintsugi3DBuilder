@@ -488,7 +488,15 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                 if ((!(number instanceof Double) && !(number instanceof Float)) ||
                     // Long.MAX_VALUE is a special edge case that is not representable as a double
                     // but passes the equality test due to how Long.MAX_VALUE is rounded up to a double.
-                    ((double)longValue == doubleValue && doubleValue != (double)Long.MAX_VALUE))
+                    // Long.MIN_VALUE is ambiguous between truly equalling -2^63,
+                    // or a lower number like -2^63 - 1 which is forced to a double but rounds to -2^63.
+                    // The asymmetry of checking longs at the lower bound and doubles at the upper bound
+                    // is necessary due to the fact that -2^63 is exactly representable as a double, while 2^63 - 1 is not.
+                    // This does mean that Long.MIN_VALUE represented as a double cannot go through this conversion,
+                    // despite being technically numerically equal.
+                    // Hence the range that can be converted from double to long is the symmetric bounds [-2^63+1024, 2^63-1024]
+                    // (excluding numbers unrepresentable as a double due to rounding).
+                    ((double)longValue == doubleValue && longValue != Long.MIN_VALUE && doubleValue != (double)Long.MAX_VALUE))
                 {
                     if (type == Long.class)
                     {
