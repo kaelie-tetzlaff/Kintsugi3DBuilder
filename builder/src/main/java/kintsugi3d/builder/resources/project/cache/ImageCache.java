@@ -612,17 +612,18 @@ public class ImageCache<ContextType extends Context<ContextType>>
             {
                 throw new NotDirectoryException(String.format("Invalid directory: %s", project.getAbsolutePath()));
             }
-            File[] subdirectories = project.listFiles();
-            if (subdirectories == null)
-            {
-                throw new NotDirectoryException(String.format("Invalid directory: %s", project.getAbsolutePath()));
-            }
 
             // Debug image now lives at the root for the project's fit cache.
             File debugImg = new File(project, "debug.png");
             if (debugImg.exists())
             {
                 FileHelper.safeDeleteFile(debugImg, directory);
+            }
+
+            File[] subdirectories = project.listFiles();
+            if (subdirectories == null)
+            {
+                throw new NotDirectoryException(String.format("Failed to list subdirectories of directory: %s", project.getAbsolutePath()));
             }
 
             for (File subdirectory : subdirectories)
