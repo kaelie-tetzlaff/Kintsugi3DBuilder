@@ -711,7 +711,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
             File sampleLocations = new File(targetDirectory, "sampleLocations.txt");
             if (sampleLocations.exists())
             {
-                FileHelper.safeDeleteDirectory(sampleLocations, containingDirectory);
+                FileHelper.safeDeleteFile(sampleLocations, containingDirectory);
             }
 
             // Everything left should be chunks folders (including the sampled folder for legacy caches)
