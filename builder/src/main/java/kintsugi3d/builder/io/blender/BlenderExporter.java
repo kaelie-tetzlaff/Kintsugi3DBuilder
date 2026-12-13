@@ -84,11 +84,11 @@ public class BlenderExporter extends MaterialExporter
         {
             // Delete "corrupt" files
             // A little hacky, but MaterialExporter cannot affect ModelExporter in this method without a serious refactor
-            FileHelper.trySafeDeleteDirectory(model, outputDirectory);
-            FileHelper.trySafeDeleteDirectory(normal, outputDirectory);
-            FileHelper.trySafeDeleteDirectory(diffuse, outputDirectory);
-            FileHelper.trySafeDeleteDirectory(specular, outputDirectory);
-            FileHelper.trySafeDeleteDirectory(roughness, outputDirectory);
+            FileHelper.trySafeDeleteFile(model, outputDirectory);
+            FileHelper.trySafeDeleteFile(normal, outputDirectory);
+            FileHelper.trySafeDeleteFile(diffuse, outputDirectory);
+            FileHelper.trySafeDeleteFile(specular, outputDirectory);
+            FileHelper.trySafeDeleteFile(roughness, outputDirectory);
             throw new UncheckedIOException(new IOException(
                 String.format("Can't find Blender, check Application Settings.  Expected location: %s", blenderLocation)));
         }

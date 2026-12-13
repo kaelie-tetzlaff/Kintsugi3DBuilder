@@ -141,7 +141,7 @@ public final class FileHelper
     {
         try
         {
-            safeDeleteFile(directory, containingDirectory);
+            safeDeleteDirectory(directory, containingDirectory);
             return true;
         }
         catch (IOException e)
