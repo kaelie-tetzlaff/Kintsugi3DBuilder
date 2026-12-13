@@ -32,8 +32,6 @@ import kintsugi3d.builder.resources.project.texture.ImportedMaterialResourcesWra
 import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.builder.util.Kintsugi3DViewerLauncher;
 import kintsugi3d.builder.util.events.*;
-import kintsugi3d.builder.util.events.Observable;
-import kintsugi3d.builder.util.events.Observer;
 import kintsugi3d.gl.builders.ProgramBuilder;
 import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.core.Program;
@@ -55,9 +53,10 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.*;
+import java.util.Collection;
+import java.util.Locale;
 
-final class GraphicsResourcesCommon<ContextType extends Context<ContextType>>
+public final class GraphicsResourcesCommon<ContextType extends Context<ContextType>>
 {
     private static final Logger LOG = LoggerFactory.getLogger(GraphicsResourcesCommon.class);
     /**

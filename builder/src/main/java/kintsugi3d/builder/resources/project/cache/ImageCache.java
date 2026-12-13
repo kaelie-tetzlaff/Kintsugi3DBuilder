@@ -13,7 +13,7 @@
  * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
-package kintsugi3d.builder.resources.project;
+package kintsugi3d.builder.resources.project.cache;
 
 import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.viewset.ReadonlyViewSet;
@@ -21,6 +21,8 @@ import kintsugi3d.builder.core.viewset.View;
 import kintsugi3d.builder.io.LoadOptionsModel;
 import kintsugi3d.builder.io.SimpleLoadOptionsModel;
 import kintsugi3d.builder.io.TextureLoadOptions;
+import kintsugi3d.builder.resources.project.ImageBasedGraphicsResourcesBase;
+import kintsugi3d.builder.resources.project.SingleCalibratedImageResource;
 import kintsugi3d.builder.util.ProjectRandomFactory;
 import kintsugi3d.gl.core.*;
 import kintsugi3d.gl.geometry.GeometryFramebuffer;
@@ -83,6 +85,20 @@ public class ImageCache<ContextType extends Context<ContextType>>
      * couldn't be read (e.g. truncated by a previous failed write), the sampled cache must be regenerated.
      */
     private boolean initialized = false;
+
+    public static @NotNull <ContextType extends Context<ContextType>> ImageCache<ContextType> create(
+        ImageBasedGraphicsResourcesBase<ContextType> resources, @NotNull ReadonlyImageCacheSettings settings, @NotNull ProgressMonitor monitor)
+        throws IOException, UserCancellationException
+    {
+        ImageCache<ContextType> cache = new ImageCache<>(resources, settings);
+
+        if (!cache.initialized)
+        {
+            cache.initialize(monitor);
+        }
+
+        return cache;
+    }
 
     ImageCache(@NotNull ImageBasedGraphicsResourcesBase<ContextType> resources, @NotNull ReadonlyImageCacheSettings settings)
     {

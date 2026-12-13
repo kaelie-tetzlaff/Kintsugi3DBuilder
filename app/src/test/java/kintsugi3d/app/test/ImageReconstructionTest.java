@@ -28,7 +28,10 @@ import kintsugi3d.builder.fit.settings.SpecularFitSettings;
 import kintsugi3d.builder.io.*;
 import kintsugi3d.builder.rendering.ImageReconstruction;
 import kintsugi3d.builder.rendering.ReconstructionView;
-import kintsugi3d.builder.resources.project.*;
+import kintsugi3d.builder.resources.project.GraphicsResourcesAnalytic;
+import kintsugi3d.builder.resources.project.GraphicsResourcesImageSpace;
+import kintsugi3d.builder.resources.project.MeshImportException;
+import kintsugi3d.builder.resources.project.ReadonlyImageBasedGraphicsResources;
 import kintsugi3d.builder.resources.project.texture.ReadonlyTextureResources;
 import kintsugi3d.builder.state.settings.DefaultSettings;
 import kintsugi3d.builder.state.settings.GeneralSettingsModel;
@@ -972,7 +975,7 @@ class ImageReconstructionTest
     private void testFitSynthetic(@NotNull ViewSet viewSet, Function<ProgramBuilder<OpenGLContext>, ProgramBuilder<OpenGLContext>> injectDefines,
                                   @NotNull Consumer<ReadonlyTextureResources<? extends Context<?>>> fitValidation, @NotNull Consumer<ReadonlyColorAppearanceRMSE> rmseValidation, @NotNull String testName)
     {
-        try (ImageBasedGraphicsResources<OpenGLContext> resources = new GraphicsResourcesAnalytic<>(context, viewSet, potatoGeometry, injectDefines))
+        try (GraphicsResourcesAnalytic<OpenGLContext> resources = new GraphicsResourcesAnalytic<>(context, viewSet, potatoGeometry, injectDefines))
         {
             // TODO not yet tested
             File outputDirectory = new File(TEST_OUTPUT_DIR, testName);

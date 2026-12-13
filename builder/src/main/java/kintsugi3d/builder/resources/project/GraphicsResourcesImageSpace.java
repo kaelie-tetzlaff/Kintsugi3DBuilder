@@ -23,6 +23,7 @@ import kintsugi3d.builder.io.*;
 import kintsugi3d.builder.io.metashape.MetashapeModel;
 import kintsugi3d.builder.rendering.GraphicsRequest;
 import kintsugi3d.builder.rendering.Rendering;
+import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.builder.util.ApplicationFolders;
 import kintsugi3d.gl.builders.ColorTextureBuilder;
 import kintsugi3d.gl.builders.ProgramBuilder;
@@ -63,7 +64,8 @@ import java.util.concurrent.ForkJoinPool;
  * @param <ContextType>
  */
 public final class GraphicsResourcesImageSpace<ContextType extends Context<ContextType>>
-    extends ImageBasedGraphicsResourcesBase<ContextType> implements ReadonlyGraphicsResourcesImageSpace<ContextType>
+    extends ImageBasedGraphicsResourcesBase<ContextType>
+    implements ReadonlyGraphicsResourcesImageSpace<ContextType>, ImageBasedGraphicsResources<ContextType>
 {
     private static final boolean MULTITHREAD_PREVIEW_IMAGE_GENERATION = false;
 
@@ -904,6 +906,12 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
                 return ImageFinder.findImageFile(view.getFullResImageFile());
             }
         }
+    }
+
+    @Override
+    public void replaceTextureResources(TextureResources<ContextType> textureResources)
+    {
+        getCommonResources().replaceTextureResources(textureResources);
     }
 
     @Override

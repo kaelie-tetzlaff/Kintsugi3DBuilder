@@ -16,7 +16,7 @@
 package kintsugi3d.builder.fit.settings;
 
 import kintsugi3d.builder.core.texture.TextureResolution;
-import kintsugi3d.builder.resources.project.ReadonlyImageCacheSettings;
+import kintsugi3d.builder.resources.project.cache.ReadonlyImageCacheSettings;
 
 import java.io.File;
 

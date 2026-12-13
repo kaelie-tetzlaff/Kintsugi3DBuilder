@@ -17,8 +17,8 @@ package kintsugi3d.builder.fit;
 
 import kintsugi3d.builder.fit.decomposition.MaterialBasis;
 import kintsugi3d.builder.fit.settings.ReadonlySpecularFitSettings;
-import kintsugi3d.builder.resources.project.ImageCache;
 import kintsugi3d.builder.resources.project.ReadonlyImageBasedGraphicsResources;
+import kintsugi3d.builder.resources.project.cache.ImageCache;
 import kintsugi3d.builder.resources.project.texture.ReadonlyTextureResources;
 import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.gl.core.Context;
