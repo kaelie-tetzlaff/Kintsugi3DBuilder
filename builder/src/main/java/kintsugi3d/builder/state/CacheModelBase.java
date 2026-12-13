@@ -301,6 +301,13 @@ public abstract class CacheModelBase implements CacheModel
                 throw new NotDirectoryException(String.format("Invalid directory: %s", project.getAbsolutePath()));
             }
 
+            // Debug image now lives at the root for the project's fit cache.
+            File debugImg = new File(project, "debug.png");
+            if (debugImg.exists())
+            {
+                safeDeleteFile(debugImg, directory);
+            }
+
             for (File subdirectory : subdirectories)
             {
                 if (isRealDirectory(subdirectory))
@@ -380,7 +387,7 @@ public abstract class CacheModelBase implements CacheModel
         }
         else
         {
-            // debug.png (written next to the sampled and blocks folders for debugging)
+            // Legacy debug.png (used to be written next to the sampled and blocks folders)
             File debugImg = new File(targetDirectory, "debug.png");
             if (debugImg.exists())
             {

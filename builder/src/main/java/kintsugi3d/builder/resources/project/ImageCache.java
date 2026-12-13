@@ -53,6 +53,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.text.MessageFormat;
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -75,8 +76,10 @@ public class ImageCache<ContextType extends Context<ContextType>>
 
     private final IntVector2 @NotNull [][] sampledPixelCoords;
 
-    // Set to true only if the constructor successfully read sampleLocations.txt. If the file exists but
-    // couldn't be read (e.g. truncated by a previous failed write), the sampled cache must be regenerated.
+    /**
+     * Set to true only if the constructor successfully read sampleLocations.txt. If the file exists but
+     * couldn't be read (e.g. truncated by a previous failed write), the sampled cache must be regenerated.
+     */
     private boolean initialized = false;
 
     ImageCache(@NotNull ImageBasedGraphicsResourcesBase<ContextType> resources, @NotNull ReadonlyImageCacheSettings settings)
@@ -105,7 +108,8 @@ public class ImageCache<ContextType extends Context<ContextType>>
             try
             {
                 readSampleLocationsFromFile();
-                computeCacheDirectories(hashSampleLocationsFile());
+                determineSampledCacheDirectory(hashSampleLocationsFile());
+                determineBlocksCacheDirectory();
 
                 // The cache is only valid if the sampled and block directories exist and match the current
                 // random seed, resolutions, and hash of sampleLocations.txt (encoded in their folder names).
@@ -126,18 +130,17 @@ public class ImageCache<ContextType extends Context<ContextType>>
         }
     }
 
-    /**
-     * Computes the sampled and block cache folder names for the current project seed, resolutions, and
-     * hash of sampleLocations.txt. A cache whose folders don't match these names is considered invalid
-     * (this implicitly invalidates legacy caches, which use a different folder naming scheme).
-     */
-    private void computeCacheDirectories(@NotNull String sampleLocationsHash)
+    private void determineSampledCacheDirectory(@NotNull String sampleLocationsHash)
     {
         long randomSeed = resources.getViewSet().getProjectSettings().getLong("randomSeed");
 
         sampledDir = new File(projectCacheDirectory, String.format("%s%dx%d-%d-%d-%s", SAMPLED_PREFIX,
             settings.getTextureWidth(), settings.getTextureHeight(), randomSeed, settings.getSampledSize(),
             sampleLocationsHash));
+    }
+
+    private void determineBlocksCacheDirectory()
+    {
         blocksDir = new File(projectCacheDirectory, String.format("%s%d-%d-%d", BLOCKS_PREFIX,
             settings.getTextureWidth(), settings.getTextureHeight(), settings.getTextureSubdiv()));
     }
@@ -207,49 +210,64 @@ public class ImageCache<ContextType extends Context<ContextType>>
         initialize(monitor, false, false);
     }
 
-    public final void initialize(@NotNull ProgressMonitor monitor, boolean forceRegenerateSampled,
-        boolean forceRegenerateBlocks) throws IOException, UserCancellationException
+    public final void initialize(
+        @NotNull ProgressMonitor monitor, boolean forceRegenerateSampled, boolean forceRegenerateBlocks)
+        throws IOException, UserCancellationException
     {
-        // Compute placeholder cache directories in case they weren't computed in the constructor
-        // (they will be recomputed with the real sample locations hash after selecting them).
-        if (sampledDir == null || blocksDir == null)
+        // If sample locations exists but the sampled directory does not (i.e. if the cache was cleared)
+        // we can determine the sampled cache directory here.
+        if (sampledDir == null && sampleLocationsFile.exists())
         {
-            computeCacheDirectories(sampleLocationsFile.exists() ? hashSampleLocationsFile() : "pending");
+            determineSampledCacheDirectory(hashSampleLocationsFile());
         }
 
-        assert sampledDir != null;
-        assert blocksDir != null;
+        if (blocksDir == null)
+        {
+            determineBlocksCacheDirectory();
+            assert blocksDir != null;
+        }
 
-        // Determine which parts of the cache are missing or invalid and must be regenerated.
-        // The sampled cache and the block cache can each be regenerated independently.
-        // Directory existence alone doesn't guarantee completion (generation could previously have
-        // been cancelled partway through), so callers can also force regeneration of a component
-        // known to be incomplete.
-        // If sampleLocations.txt exists but couldn't be read, the cached sampled data can't be trusted
-        // (it may correspond to different or incomplete coordinates), so regenerate it.
-        boolean regenerateSampled = forceRegenerateSampled || !initialized && sampleLocationsFile.exists()
-            || !sampledDir.isDirectory();
-        boolean regenerateBlocks = forceRegenerateBlocks || !blocksDir.isDirectory();
 
         projectCacheDirectory.mkdirs();
 
         // Make sure backface culling is disabled
         context.getState().disableBackFaceCulling();
 
-        try(FramebufferObject<ContextType> fbo = context.buildFramebufferObject(settings.getTextureWidth(), settings.getTextureHeight())
-                .addColorAttachment(ColorFormat.RGBA8)
-                .createFramebufferObject())
+        int textureWidth = settings.getTextureWidth();
+        int textureHeight = settings.getTextureHeight();
+        try (FramebufferObject<ContextType> fbo = context.buildFramebufferObject(textureWidth, textureHeight)
+            .addColorAttachment(ColorFormat.RGBA8)
+            .createFramebufferObject())
         {
-            if (regenerateSampled)
+            Collection<Function<CacheableImage, CacheGenerator>> cacheGeneratorFactories = new ArrayList<>(2);
+
+            // Determine which parts of the cache are missing or invalid and must be regenerated.
+            // The sampled cache and the block cache can each be regenerated independently.
+            // Directory existence alone doesn't guarantee completion (generation could previously have been canceled partway through),
+            // so callers can also force regeneration of a component known to be incomplete.
+            // If sampleLocations.txt exists but couldn't be read, the cached sampled data can't be trusted
+            // (it may correspond to different or incomplete coordinates), so regenerate it.
+            if (forceRegenerateSampled || (!initialized && sampleLocationsFile.exists()) || sampledDir == null || !sampledDir.isDirectory())
             {
                 // Select new sample locations and derive the (newly-named) sampled cache folder from them.
                 selectSampleLocations(fbo);
-                computeCacheDirectories(hashSampleLocationsFile());
+
+                if (sampledDir == null)
+                {
+                    determineSampledCacheDirectory(hashSampleLocationsFile());
+                    assert sampledDir != null;
+                }
+
                 sampledDir.mkdirs();
+
+                File sampledDirLocal = sampledDir;
+
+                cacheGeneratorFactories.add(image -> new SampledImageGenerator(sampledDirLocal, image));
             }
 
-            if (regenerateBlocks)
+            if (forceRegenerateBlocks || !blocksDir.isDirectory())
             {
+                determineBlocksCacheDirectory();
                 blocksDir.mkdirs();
                 for (int i = 0; i < settings.getTextureSubdiv(); i++)
                 {
@@ -258,20 +276,21 @@ public class ImageCache<ContextType extends Context<ContextType>>
                         getBlockDirectory(i, j).mkdirs();
                     }
                 }
+
+                cacheGeneratorFactories.add(image -> imageBlock -> writeBlockImage(image, imageBlock));
             }
 
-            buildCache(fbo, monitor, regenerateBlocks, regenerateSampled);
+            buildCache(fbo, monitor, cacheGeneratorFactories);
         }
     }
 
     private void selectSampleLocations(@NotNull ReadableFramebuffer<ContextType> fbo) throws IOException
     {
-
         try (ProgramObject<ContextType> maskProgram = context.getShaderProgramBuilder()
             .addShader(ShaderType.VERTEX, new File("shaders/common/texspace_dynamic.vert"))
             .addShader(ShaderType.FRAGMENT, new File("shaders/common/solid.frag"))
             .createProgram();
-            DrawableResource<ContextType> maskDrawable = resources.createDrawable(maskProgram))
+             DrawableResource<ContextType> maskDrawable = resources.createDrawable(maskProgram))
         {
             fbo.clearColorBuffer(0, 0.0f, 0.0f, 0.0f, 0.0f);
             maskProgram.setUniform("color", new Vector4(1.0f));
@@ -338,7 +357,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
 
     private void writeSampleLocationsToFile() throws IOException
     {
-        try(PrintStream out = new PrintStream(sampleLocationsFile, StandardCharsets.UTF_8))
+        try (PrintStream out = new PrintStream(sampleLocationsFile, StandardCharsets.UTF_8))
         {
             Arrays.stream(sampledPixelCoords)
                 .map(column -> Arrays.stream(column)
@@ -361,7 +380,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
             LOG.warn("Thread interrupted", new Throwable("Thread interrupted"));
         }
 
-        try(Scanner scanner = new Scanner(sampleLocationsFile, StandardCharsets.UTF_8))
+        try (Scanner scanner = new Scanner(sampleLocationsFile, StandardCharsets.UTF_8))
         {
             scanner.useLocale(Locale.ROOT);
 
@@ -396,7 +415,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
     }
 
     private void buildCache(@NotNull ReadableFramebuffer<ContextType> fbo, @NotNull ProgressMonitor monitor,
-        boolean writeBlocks, boolean writeSampled)
+                            Collection<Function<CacheableImage, CacheGenerator>> cacheGeneratorFactories)
         throws IOException, UserCancellationException
     {
         LoadOptionsModel loadOptions = new SimpleLoadOptionsModel();
@@ -406,11 +425,11 @@ public class ImageCache<ContextType extends Context<ContextType>>
         loadOptions.setMipmapsRequested(false);
         loadOptions.setDepthImagesRequested(true);
 
-        try(ProgramObject<ContextType> texSpaceProgram = SingleCalibratedImageResource.getShaderProgramBuilder(context, resources.getViewSet(), loadOptions)
+        try (ProgramObject<ContextType> texSpaceProgram = SingleCalibratedImageResource.getShaderProgramBuilder(context, resources.getViewSet(), loadOptions)
             .addShader(ShaderType.VERTEX, new File("shaders/common/texspace_dynamic.vert"))
             .addShader(ShaderType.FRAGMENT, new File("shaders/colorappearance/projtex_single.frag"))
             .createProgram();
-            DrawableResource<ContextType> texSpaceDrawable = resources.createDrawable(texSpaceProgram))
+             DrawableResource<ContextType> texSpaceDrawable = resources.createDrawable(texSpaceProgram))
         {
 
             monitor.setMaxProgress(resources.getViewSet().getViewCount());
@@ -424,17 +443,25 @@ public class ImageCache<ContextType extends Context<ContextType>>
                     view, progressCount + 1, resources.getViewSet().getViewCount()));
                 monitor.allowUserCancellation();
 
-                try (SingleCalibratedImageResource<ContextType> image = resources.createSingleImageResource(view, loadOptions))
+                try (SingleCalibratedImageResource<ContextType> imageResource = resources.createSingleImageResource(view, loadOptions))
                 {
                     fbo.clearColorBuffer(0, 0.0f, 0.0f, 0.0f, 0.0f);
-                    image.setupShaderProgram(texSpaceProgram);
+                    imageResource.setupShaderProgram(texSpaceProgram);
                     texSpaceDrawable.draw(fbo);
 
                     // Force PNG format for lossless encoding
                     String pngFilename = ImageFinder.getImageFileNameWithExtension(view.getImageFile().getName(), "png");
 
                     // "Sampled" image to store randomly selected pixels for preliminary optimization at a lower resolution.
-                    BufferedImage sampled = new BufferedImage(settings.getSampledSize(), settings.getSampledSize(), BufferedImage.TYPE_INT_ARGB);
+                    int sampledSize = settings.getSampledSize();
+                    BufferedImage sampled = new BufferedImage(sampledSize, sampledSize, BufferedImage.TYPE_INT_ARGB);
+
+                    CacheableImage cacheableImage = new CacheableImage(
+                        settings.getTextureWidth(), settings.getTextureHeight(), sampledSize, sampledPixelCoords, pngFilename);
+
+                    Collection<CacheGenerator> generators = cacheGeneratorFactories.stream()
+                        .map(factory -> factory.apply(cacheableImage))
+                        .collect(Collectors.toList());
 
                     int x = 0;
                     int y = 0;
@@ -444,21 +471,6 @@ public class ImageCache<ContextType extends Context<ContextType>>
                     for (int i = 0; i < settings.getTextureSubdiv(); i++)
                     {
                         int xNext = settings.getBlockStartX(i + 1);
-
-                        // xRand < round(texture width * (xSample + 1) / sampled width)
-                        // xRand <= texture width * (xSample + 1) / sampled width - 0.5;
-                        // xSample >= (xRand + 0.5) * sampled width / texture width - 1
-                        // When i = 0: x = 0, xSampleStart should be 0 [ceil(0.5 * sampled width / texture width) - 1 = 1 - 1]
-                        // -------
-                        // xRand >= round(texture width * xSample / sampled width)
-                        // xRand > texture width * xSample / sampled width - 0.5;
-                        // xSample < (xRand + 0.5) * sampled width / texture width
-                        // xRand < xNext, therefore:
-                        // xSample < (xNext - 0.5) * sampled width / texture width
-                        // When i = sampled width - 1: xNext = texture width, xSampleEnd should be sampled width
-                        // [ceil((texture width - 0.5) * sampled width / texture width) = ceil(sampled width - 0.5 * sampled width / textured width)]
-                        int xSampleStart = (int) Math.ceil((x + 0.5) * (double) settings.getSampledSize() / (double) settings.getTextureWidth()) - 1;
-                        int xSampleEnd = (int) Math.ceil((xNext - 0.5) * (double) settings.getSampledSize() / (double) settings.getTextureWidth());
 
                         // Loop over "rows"
                         for (int j = 0; j < settings.getTextureSubdiv(); j++)
@@ -474,37 +486,12 @@ public class ImageCache<ContextType extends Context<ContextType>>
                                 .setDataFromArray(block, width, height)
                                 .flipVertical()
                                 .create();
-//                            blockImage.setRGB(0, 0, width, height, block, 0, width);
 
-                            // Write the block image out to disk
-                            if (writeBlocks)
+                            ImageBlock imageBlock = new ImageBlock(i, j, x, y, xNext, yNext, pngFilename, blockImage);
+
+                            for (CacheGenerator generator : generators)
                             {
-                                ImageIO.write(blockImage, "PNG",
-                                    new File(getBlockDirectory(i, j), pngFilename));
-                            }
-
-                            // See derivations for x above
-                            int ySampleStart = (int) Math.ceil((y + 0.5) * (double) settings.getSampledSize() / (double) settings.getTextureHeight()) - 1;
-                            int ySampleEnd = (int) Math.ceil((yNext - 0.5) * (double) settings.getSampledSize() / (double) settings.getTextureHeight());
-
-                            // Fill in any pixels in the "sampled" image that come from this block, using the pixel coordinates selected randomly earlier.
-                            for (int xSample = xSampleStart; xSample < xSampleEnd; xSample++)
-                            {
-                                for (int ySample = ySampleStart; ySample < ySampleEnd; ySample++)
-                                {
-                                    // Copy the randomly selected pixel into the sampled image.
-                                    IntVector2 coords = sampledPixelCoords[xSample][ySample];
-
-                                    // due to randomness, no guarantee that all coords are in this block
-                                    if (coords.x >= x && coords.x < xNext && coords.y >= y && coords.y < yNext)
-                                    {
-                                        // Make sure to account for the start of the block to avoid out-of-bounds indices after the first block
-                                        // Need to flip both the source and destination y-components (since the block image is already flipped,
-                                        // our coordinates are in non-flipped space, but we ultimately do want the sampled image to also be flipped).
-                                        sampled.setRGB(xSample, settings.getSampledSize() - ySample - 1,
-                                            blockImage.getRGB(coords.x - x, height - (coords.y - y) - 1));
-                                    }
-                                }
+                                generator.accept(imageBlock);
                             }
 
                             // Advance to the next row
@@ -516,9 +503,9 @@ public class ImageCache<ContextType extends Context<ContextType>>
                         y = 0;
                     }
 
-                    if (writeSampled)
+                    for (CacheGenerator generator : generators)
                     {
-                        ImageIO.write(sampled, "PNG", new File(sampledDir, pngFilename));
+                        generator.finish();
                     }
                 }
 
@@ -535,7 +522,94 @@ public class ImageCache<ContextType extends Context<ContextType>>
         }
     }
 
-    public final GraphicsResourcesTextureSpace<ContextType> createSampledResources(@NotNull ProgressMonitor monitor) throws IOException, UserCancellationException
+    @FunctionalInterface
+    private interface CacheGenerator
+    {
+        void accept(ImageBlock imageBlock) throws IOException;
+
+        @SuppressWarnings("RedundantThrows")
+        default void finish() throws IOException
+        {
+        }
+    }
+
+    private static final class SampledImageGenerator implements CacheGenerator
+    {
+        private final File sampledDir;
+        private final CacheableImage image;
+        private final BufferedImage sampled;
+
+        SampledImageGenerator(File sampledDir, CacheableImage image)
+        {
+            this.sampledDir = sampledDir;
+            this.image = image;
+            sampled = new BufferedImage(image.sampledSize, image.sampledSize, BufferedImage.TYPE_INT_ARGB);
+        }
+
+        @Override
+        public void accept(ImageBlock imageBlock)
+        {
+            // xRand < round(texture width * (xSample + 1) / sampled width)
+            // xRand <= texture width * (xSample + 1) / sampled width - 0.5;
+            // xSample >= (xRand + 0.5) * sampled width / texture width - 1
+            // When i = 0: x = 0, xSampleStart should be 0 [ceil(0.5 * sampled width / texture width) - 1 = 1 - 1]
+            // -------
+            // xRand >= round(texture width * xSample / sampled width)
+            // xRand > texture width * xSample / sampled width - 0.5;
+            // xSample < (xRand + 0.5) * sampled width / texture width
+            // xRand < xNext, therefore:
+            // xSample < (xNext - 0.5) * sampled width / texture width
+            // When i = sampled width - 1: xNext = texture width, xSampleEnd should be sampled width
+            // [ceil((texture width - 0.5) * sampled width / texture width) = ceil(sampled width - 0.5 * sampled width / textured width)]
+            int xSampleStart = (int) Math.ceil((imageBlock.x + 0.5) * (double) image.sampledSize / (double) image.textureWidth) - 1;
+            int xSampleEnd = (int) Math.ceil((imageBlock.xNext - 0.5) * (double) image.sampledSize / (double) image.textureWidth);
+            int ySampleStart = (int) Math.ceil((imageBlock.y + 0.5) * (double) image.sampledSize / (double) image.textureHeight) - 1;
+            int ySampleEnd = (int) Math.ceil((imageBlock.yNext - 0.5) * (double) image.sampledSize / (double) image.textureHeight);
+
+            // Fill in any pixels in the "sampled" image that come from this block,
+            // using the pixel coordinates selected randomly earlier.
+            for (int xSample = xSampleStart; xSample < xSampleEnd; xSample++)
+            {
+                for (int ySample = ySampleStart; ySample < ySampleEnd; ySample++)
+                {
+                    // Copy the randomly selected pixel into the sampled image.
+                    IntVector2 coords = image.sampledPixelCoords[xSample][ySample];
+
+                    // due to randomness, no guarantee that all coords are in this block
+                    if (coords.x >= imageBlock.x && coords.x < imageBlock.xNext && coords.y >= imageBlock.y && coords.y < imageBlock.yNext)
+                    {
+                        int width = imageBlock.yNext - imageBlock.y;
+
+                        // Make sure to account for the start of the block to avoid out-of-bounds indices after the first block
+                        // Need to flip both the source and destination y-components (since the block image is already flipped,
+                        // our coordinates are in non-flipped space, but we ultimately do want the sampled image to also be flipped).
+                        sampled.setRGB(xSample, image.sampledSize - ySample - 1,
+                            imageBlock.image.getRGB(coords.x - imageBlock.x, width - (coords.y - imageBlock.y) - 1));
+                    }
+                }
+            }
+        }
+
+        @Override
+        public void finish() throws IOException
+        {
+            ImageIO.write(sampled, "PNG", new File(sampledDir, image.filename));
+        }
+    }
+
+    /**
+     * Write the block image out to disk
+     * @param image
+     * @param imageBlock
+     * @throws IOException
+     */
+    private void writeBlockImage(CacheableImage image, ImageBlock imageBlock) throws IOException
+    {
+        ImageIO.write(imageBlock.image, "PNG", new File(getBlockDirectory(imageBlock.i, imageBlock.j), image.filename));
+    }
+
+    public final GraphicsResourcesTextureSpace<ContextType> createSampledResources(@NotNull ProgressMonitor monitor)
+        throws IOException, UserCancellationException
     {
         return createWithRetryAfterCacheRebuild(
             () ->
@@ -654,6 +728,46 @@ public class ImageCache<ContextType extends Context<ContextType>>
                         contextTypeFramebuffer.getTextureReaderForColorAttachment(2).readFloatingPointRGBA())));
 
             return sampledGeometryTextures;
+        }
+    }
+
+    private static final class ImageBlock
+    {
+        final int i;
+        final int j;
+        final BufferedImage image;
+        final int x;
+        final int y;
+        final int xNext;
+        final int yNext;
+
+        ImageBlock(int i, int j, int x, int y, int xNext, int yNext, String pngFilename, BufferedImage image)
+        {
+            this.i = i;
+            this.j = j;
+            this.image = image;
+            this.x = x;
+            this.y = y;
+            this.xNext = xNext;
+            this.yNext = yNext;
+        }
+    }
+
+    private static class CacheableImage
+    {
+        final int textureWidth;
+        final int textureHeight;
+        final int sampledSize;
+        final IntVector2[][] sampledPixelCoords;
+        final String filename;
+
+        CacheableImage(int textureWidth, int textureHeight, int sampledSize, IntVector2[][] sampledPixelCoords, String filename)
+        {
+            this.textureWidth = textureWidth;
+            this.textureHeight = textureHeight;
+            this.sampledSize = sampledSize;
+            this.sampledPixelCoords = sampledPixelCoords;
+            this.filename = filename;
         }
     }
 }
