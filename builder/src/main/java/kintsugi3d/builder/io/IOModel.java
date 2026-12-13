@@ -27,6 +27,7 @@ import kintsugi3d.builder.io.metashape.MetashapeModel;
 import kintsugi3d.builder.io.metashape.MetashapeTextures;
 import kintsugi3d.builder.rendering.ReadonlyImageBasedRenderable;
 import kintsugi3d.builder.rendering.Rendering;
+import kintsugi3d.builder.resources.project.cache.ImageCache;
 import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.builder.state.shader.ShaderInfo;
 import kintsugi3d.builder.util.ApplicationFolders;
@@ -449,6 +450,9 @@ public class IOModel implements IO
         copyMasks();
         copyModelAndTextures();
 
+        // Remember original sample locations file.
+        File originalSampleLocations = ImageCache.getSampleLocationsFile(viewSet);
+
         RecentProjects.getInstance().setMostRecentDirectory(projectFile.getParentFile());
 
         File filesDirectory = getDefaultSupportingFilesDirectory(projectFile);
@@ -484,6 +488,14 @@ public class IOModel implements IO
 
         // Save textures and basis funtions (will be deferred to graphics thread).
         handler.saveAllMaterialFiles(getLoadedViewSet().getSupportingFilesDirectory(), finishedCallback);
+
+        File newSampleLocations = ImageCache.getSampleLocationsFile(viewSet);
+
+        // After setting new root directory, copy original sample locations file to new location if they're not the same.
+        if (!Objects.equals(originalSampleLocations, newSampleLocations))
+        {
+            Files.copy(originalSampleLocations.toPath(), newSampleLocations.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
 
         // Add to recent files
         RecentProjects.getInstance().addToRecentFiles(projectFile.getAbsolutePath());

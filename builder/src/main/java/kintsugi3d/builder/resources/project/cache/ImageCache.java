@@ -112,7 +112,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
         // supporting files rather than in the cache (so they can be validated against the cached sampled data).
         // The debug.png mask is instead written directly under the UUID directory (next to the sampled and
         // blocks folders), where cache cleanup (see CacheModelBase.deleteFitCacheFiles) expects it.
-        sampleLocationsFile = new File(resources.getViewSet().getSupportingFilesDirectory(), "sampleLocations.txt");
+        sampleLocationsFile = getSampleLocationsFile(resources.getViewSet());
 
         // Square 2D array to store sampled pixel coords.
         sampledPixelCoords = IntStream.range(0, settings.getSampledSize())
@@ -145,6 +145,11 @@ public class ImageCache<ContextType extends Context<ContextType>>
                 Arrays.stream(sampledPixelCoords).forEach(column -> Arrays.fill(column, null));
             }
         }
+    }
+
+    public static <ContextType extends Context<ContextType>> @NotNull File getSampleLocationsFile(@NotNull ReadonlyViewSet viewSet)
+    {
+        return new File(viewSet.getSupportingFilesDirectory(), "sampleLocations.txt");
     }
 
     private void determineSampledCacheDirectory(@NotNull String sampleLocationsHash)
@@ -354,7 +359,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
                 }
             }
 
-            writeSampleLocationsToFile();
+            saveSampleLocationsToFile(sampleLocationsFile);
         }
     }
 
@@ -364,14 +369,14 @@ public class ImageCache<ContextType extends Context<ContextType>>
         return ProjectRandomFactory.createRandom(resources.getViewSet(), "ImageCache");
     }
 
-    private @NotNull File getSampleLocationsFile()
+    public final @NotNull File getSampleLocationsFile()
     {
         return sampleLocationsFile;
     }
 
-    private void writeSampleLocationsToFile() throws IOException
+    public final void saveSampleLocationsToFile(@NotNull File outFile) throws IOException
     {
-        try (PrintStream out = new PrintStream(sampleLocationsFile, StandardCharsets.UTF_8))
+        try (PrintStream out = new PrintStream(outFile, StandardCharsets.UTF_8))
         {
             Arrays.stream(sampledPixelCoords)
                 .map(column -> Arrays.stream(column)
