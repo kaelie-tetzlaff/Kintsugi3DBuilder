@@ -115,7 +115,7 @@ public final class GraphicsResourcesCommon<ContextType extends Context<ContextTy
     private final Observable<MappedChange<String, BasisMaterialInfo>> basisObservable = new SimpleObservable<>();
     private final Observable<MappedChange<String, TextureInfo>> texturesObservable = new SimpleObservable<>();
 
-    GraphicsResourcesCommon(
+    public GraphicsResourcesCommon(
         @NotNull ContextType context, @NotNull ViewSet viewSet, @NotNull VertexGeometry geometry, @NotNull TextureLoadOptions loadOptions)
     {
         this.context = context;
