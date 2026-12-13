@@ -268,12 +268,8 @@ public class ImageCache<ContextType extends Context<ContextType>>
             {
                 // Select new sample locations and derive the (newly-named) sampled cache folder from them.
                 selectSampleLocations(fbo);
-
-                if (sampledDir == null)
-                {
-                    determineSampledCacheDirectory(hashSampleLocationsFile());
-                    assert sampledDir != null;
-                }
+                determineSampledCacheDirectory(hashSampleLocationsFile());
+                assert sampledDir != null;
 
                 sampledDir.mkdirs();
 
