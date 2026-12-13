@@ -36,6 +36,7 @@ import kintsugi3d.gl.nativebuffer.ReadonlyNativeVectorBuffer;
 import kintsugi3d.gl.util.BufferedImageBuilder;
 import kintsugi3d.gl.vecmath.IntVector2;
 import kintsugi3d.gl.vecmath.Vector4;
+import kintsugi3d.util.FileHelper;
 import kintsugi3d.util.ImageFinder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -49,6 +50,7 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.NotDirectoryException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.text.MessageFormat;
@@ -674,6 +676,154 @@ public class ImageCache<ContextType extends Context<ContextType>>
     public final @NotNull TextureBlockResourceFactory<ContextType> createBlockResourceFactory()
     {
         return new TextureBlockResourceFactory<>(resources.getCommonResources(), this);
+    }
+
+    public static void deleteFitCacheFiles(@NotNull File directory, File @NotNull [] projects) throws IOException
+    {
+        for (File project : projects)
+        {
+            LOG.info("Deleting fit cache for {}", project);
+
+            if (!FileHelper.isRealDirectory(project))
+            {
+                throw new NotDirectoryException(String.format("Invalid directory: %s", project.getAbsolutePath()));
+            }
+            File[] subdirectories = project.listFiles();
+            if (subdirectories == null)
+            {
+                throw new NotDirectoryException(String.format("Invalid directory: %s", project.getAbsolutePath()));
+            }
+
+            // Debug image now lives at the root for the project's fit cache.
+            File debugImg = new File(project, "debug.png");
+            if (debugImg.exists())
+            {
+                FileHelper.safeDeleteFile(debugImg, directory);
+            }
+
+            for (File subdirectory : subdirectories)
+            {
+                if (FileHelper.isRealDirectory(subdirectory))
+                {
+                    if (subdirectory.getName().toLowerCase(Locale.ROOT).startsWith(SAMPLED_PREFIX))
+                    {
+                        deleteSampledFitCacheContents(subdirectory, directory);
+                    }
+                    else // Includes both blocks folders and legacy cache folders which also included sampled.
+                    {
+                        deleteBlockFitCacheContents(subdirectory, directory);
+                    }
+                }
+                else
+                {
+                    // No loose files expected
+                    throw new NotDirectoryException(String.format("Invalid directory: %s", subdirectory.getAbsolutePath()));
+                }
+            }
+
+            // Guaranteed to exist barring concurrent filesystem ops, otherwise an exception would have thrown earlier.
+            FileHelper.safeDeleteDirectory(project, directory); // Will only work if directory is empty.
+        }
+    }
+
+    /**
+     * Deletes everything inside one project's fit-cache directory: each sampled/blocks folder and
+     * the images within it, then the folder itself. Stray loose files (e.g. debug.png) are removed too.
+     */
+    private static void deleteSampledFitCacheContents(@NotNull File targetDirectory, @NotNull File containingDirectory) throws IOException
+    {
+        if (!containingDirectory.exists())
+        {
+            throw new IOException("Containing directory does not exist.");
+        }
+        else if (!targetDirectory.exists())
+        {
+            throw new IOException("Cache directory to be deleted does not exist.");
+        }
+        else
+        {
+            // Sampled folder should only contain images.
+            File[] images = targetDirectory.listFiles();
+            if (images == null)
+            {
+                throw new NotDirectoryException(String.format("Invalid directory: %s", targetDirectory.getAbsolutePath()));
+            }
+
+            for (File image : images)
+            {
+                FileHelper.safeDeleteFileWithExtension(image, containingDirectory, ".png");
+            }
+
+            // Guaranteed to exist barring concurrent filesystem ops, given guard condition above.
+            FileHelper.safeDeleteDirectory(targetDirectory, containingDirectory); // Will only work if directory is empty.
+        }
+    }
+
+    /**
+     * Deletes everything inside one project's fit-cache directory: each sampled/blocks folder and
+     * the images within it, then the folder itself. Stray loose files (e.g. debug.png) are removed too.
+     */
+    private static void deleteBlockFitCacheContents(@NotNull File targetDirectory, @NotNull File containingDirectory) throws IOException
+    {
+        if (!containingDirectory.exists())
+        {
+            throw new IOException("Containing directory does not exist.");
+        }
+        else if (!targetDirectory.exists())
+        {
+            throw new IOException("Cache directory to be deleted does not exist.");
+        }
+        else
+        {
+            // Legacy debug.png (used to be written next to the sampled and blocks folders)
+            File debugImg = new File(targetDirectory, "debug.png");
+            if (debugImg.exists())
+            {
+                FileHelper.safeDeleteFile(debugImg, containingDirectory);
+            }
+
+            // Legacy caches (before sample locations moved out of the cache and sampled images separated out)
+            // also stored sampleLocations.txt at the top level of each resolution folder.
+            File sampleLocations = new File(targetDirectory, "sampleLocations.txt");
+            if (sampleLocations.exists())
+            {
+                FileHelper.safeDeleteDirectory(sampleLocations, containingDirectory);
+            }
+
+            // Everything left should be chunks folders (including the sampled folder for legacy caches)
+            File[] chunks = targetDirectory.listFiles();
+            if (chunks == null)
+            {
+                throw new NotDirectoryException(String.format("Invalid directory: %s", targetDirectory.getAbsolutePath()));
+            }
+
+            for (File chunk : chunks)
+            {
+                if (FileHelper.isRealDirectory(chunk))
+                {
+                    File[] images = chunk.listFiles();
+                    if (images == null)
+                    {
+                        throw new NotDirectoryException(String.format("Invalid chunk: %s", chunk.getAbsolutePath()));
+                    }
+
+                    for (File image : images)
+                    {
+                        FileHelper.safeDeleteFileWithExtension(image, containingDirectory, ".png");
+                    }
+
+                    // Guaranteed to exist barring concurrent filesystem ops, since it just came from an enumeration of files.
+                    FileHelper.safeDeleteDirectory(chunk, containingDirectory);
+                }
+                else
+                {
+                    throw new NotDirectoryException(String.format("Invalid chunk: %s", chunk.getAbsolutePath()));
+                }
+            }
+
+            // Guaranteed to exist barring concurrent filesystem ops, given guard condition above.
+            FileHelper.safeDeleteDirectory(targetDirectory, containingDirectory); // Will only work if directory is empty.
+        }
     }
 
     private int getHighResIndexForSample(int sampleIndex)
