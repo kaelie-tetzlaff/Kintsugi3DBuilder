@@ -60,6 +60,9 @@ public class ImageCache<ContextType extends Context<ContextType>>
 {
     private static final Logger LOG = LoggerFactory.getLogger(ImageCache.class);
 
+    public static final String SAMPLED_PREFIX = "sampled-";
+    public static final String BLOCKS_PREFIX = "blocks-";
+
     private final @NotNull ContextType context;
     private final @NotNull ImageBasedGraphicsResourcesBase<ContextType> resources;
     private final @NotNull ReadonlyImageCacheSettings settings;
@@ -132,10 +135,10 @@ public class ImageCache<ContextType extends Context<ContextType>>
     {
         long randomSeed = resources.getViewSet().getProjectSettings().getLong("randomSeed");
 
-        sampledDir = new File(projectCacheDirectory, String.format("sampled-%dx%d-%d-%d-%s",
+        sampledDir = new File(projectCacheDirectory, String.format("%s%dx%d-%d-%d-%s", SAMPLED_PREFIX,
             settings.getTextureWidth(), settings.getTextureHeight(), randomSeed, settings.getSampledSize(),
             sampleLocationsHash));
-        blocksDir = new File(projectCacheDirectory, String.format("blocks-%d-%d-%d",
+        blocksDir = new File(projectCacheDirectory, String.format("%s%d-%d-%d", BLOCKS_PREFIX,
             settings.getTextureWidth(), settings.getTextureHeight(), settings.getTextureSubdiv()));
     }
 

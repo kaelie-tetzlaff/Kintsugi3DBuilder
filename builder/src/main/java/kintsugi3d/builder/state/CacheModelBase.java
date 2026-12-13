@@ -19,6 +19,7 @@ import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.viewset.ViewSet;
 import kintsugi3d.builder.io.RecentProjects;
 import kintsugi3d.builder.io.ViewSetReaderFromVSET;
+import kintsugi3d.builder.resources.project.ImageCache;
 import kintsugi3d.builder.state.settings.GeneralSettingsModel;
 import kintsugi3d.builder.util.ApplicationFolders;
 import org.jetbrains.annotations.NotNull;
@@ -28,9 +29,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
-import java.nio.file.NotDirectoryException;
+import java.nio.file.*;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -254,31 +253,23 @@ public abstract class CacheModelBase implements CacheModel
                 {
                     // Extra check due to danger of this operation
                     String imgName = image.toString();
-                    if (!imgName.startsWith(directory.toString()))
+                    if (imgName.toLowerCase(Locale.ROOT).endsWith(".png"))
                     {
-                        throw new IOException(String.format("Invalid image: %s.  Expected directory: %s",
-                            imgName, directory));
+                        // Guaranteed to exist barring concurrent filesystem ops since it just came from an enumeration of files.
+                        safeDeleteFile(image, directory);
                     }
-                    if (!imgName.toLowerCase(Locale.ROOT).endsWith(".png"))
+                    else
                     {
                         throw new IOException(String.format("Invalid image format: %s", imgName));
                     }
-                    if (!image.delete())
-                    {
-                        throw new IOException(String.format("Image couldn't be deleted: %s", image.getAbsolutePath()));
-                    }
                 }
 
-                if (!resolution.delete()) // Will only work if directory is empty.
-                {
-                    throw new IOException(String.format("Directory couldn't be deleted: %s", resolution.getAbsolutePath()));
-                }
+                // Guaranteed to exist barring concurrent filesystem ops since it just came from an enumeration of files.
+                safeDeleteDirectory(resolution, directory); // Will only work if directory is empty.
             }
 
-            if (!project.delete()) // Will only work if directory is empty.
-            {
-                throw new IOException(String.format("Directory couldn't be deleted: %s", project.getAbsolutePath()));
-            }
+            // Guaranteed to exist barring concurrent filesystem ops, otherwise an exception would have thrown earlier.
+            safeDeleteDirectory(project, directory); // Will only work if directory is empty.
         }
     }
 
@@ -314,20 +305,109 @@ public abstract class CacheModelBase implements CacheModel
             {
                 if (resolution.isDirectory())
                 {
-                    deleteFitCacheContents(directory, resolution);
+                    if (resolution.getName().toLowerCase(Locale.ROOT).startsWith(ImageCache.SAMPLED_PREFIX))
+                    {
+                        // TODO differentiate logic for blocks vs. sampled.
+                        deleteFitCacheContents(resolution, directory);
+                    }
+                    else if (resolution.getName().toLowerCase(Locale.ROOT).startsWith(ImageCache.BLOCKS_PREFIX))
+                    {
+                        deleteFitCacheContents(resolution, directory);
+                    }
                 }
                 else
                 {
-                    // Stray files directly under the project folder (e.g. debug.png written by
-                    // ImageCache next to the sampled and blocks folders) are safe to remove.
-                    deleteLooseFile(directory, resolution);
+                    // No loose files expected
+                    throw new NotDirectoryException(String.format("Invalid directory: %s", resolution.getAbsolutePath()));
                 }
             }
 
-            if (!project.delete()) // Will only work if directory is empty.
+            // Guaranteed to exist barring concurrent filesystem ops, otherwise an exception would have thrown earlier.
+            safeDeleteDirectory(project, directory); // Will only work if directory is empty.
+        }
+    }
+
+    /**
+     * Deletes everything inside one project's fit-cache directory: each sampled/blocks folder and
+     * the images within it, then the folder itself. Stray loose files (e.g. debug.png) are removed too.
+     */
+    private static void deleteFitCacheContents(@NotNull File targetDirectory, @NotNull File containingDirectory) throws IOException
+    {
+        if (!containingDirectory.exists())
+        {
+            throw new IOException("Containing directory does not exist.");
+        }
+        else if (!targetDirectory.exists())
+        {
+            throw new IOException("Cache directory to be deleted does not exist.");
+        }
+        else
+        {
+            // debug.png (written next to the sampled and blocks folders for debugging)
+            File debugImg = new File(targetDirectory, "debug.png");
+            if (debugImg.exists())
             {
-                throw new IOException(String.format("Directory couldn't be deleted: %s", project.getAbsolutePath()));
+                safeDeleteFile(debugImg, containingDirectory);
             }
+
+            // Legacy caches (before sample locations moved out of the cache) also stored
+            // sampleLocations.txt at the top level of each resolution folder.
+            File sampleLocations = new File(targetDirectory, "sampleLocations.txt");
+            if (sampleLocations.exists())
+            {
+                safeDeleteDirectory(sampleLocations, containingDirectory);
+            }
+
+            // Everything left should be chunks folders (including the sampled folder)
+            File[] chunks = targetDirectory.listFiles();
+            if (chunks == null)
+            {
+                throw new NotDirectoryException(String.format("Invalid directory: %s", targetDirectory.getAbsolutePath()));
+            }
+
+            for (File chunk : chunks)
+            {
+                if (chunk.isDirectory())
+                {
+                    File[] images = chunk.listFiles();
+                    if (images == null)
+                    {
+                        throw new NotDirectoryException(String.format("Invalid chunk: %s", chunk.getAbsolutePath()));
+                    }
+
+                    for (File image : images)
+                    {
+                        // Extra check due to danger of this operation
+                        String imgName = image.toString();
+                        if (imgName.toLowerCase(Locale.ROOT).endsWith(".png"))
+                        {
+                            // Guaranteed to exist barring concurrent filesystem ops, since it just came from an enumeration of files.
+                            safeDeleteFile(containingDirectory, image);
+                        }
+                        else
+                        {
+                            throw new IOException(String.format("Invalid image format: %s", imgName));
+                        }
+                    }
+
+                    // Guaranteed to exist barring concurrent filesystem ops, since it just came from an enumeration of files.
+                    safeDeleteDirectory(chunk, containingDirectory);
+                }
+                // The sampled cache folder contains PNG files directly rather than nested
+                // chunk directories; a validated PNG there is safe to delete.
+                else if (chunk.getName().toLowerCase(Locale.ROOT).endsWith(".png"))
+                {
+                    // Guaranteed to exist barring concurrent filesystem ops, since it just came from an enumeration of files.
+                    safeDeleteFile(chunk, containingDirectory);
+                }
+                else
+                {
+                    throw new NotDirectoryException(String.format("Invalid chunk: %s", chunk.getAbsolutePath()));
+                }
+            }
+
+            // Guaranteed to exist barring concurrent filesystem ops, given guard condition above.
+            safeDeleteDirectory(containingDirectory, targetDirectory); // Will only work if directory is empty.
         }
     }
 
@@ -344,105 +424,68 @@ public abstract class CacheModelBase implements CacheModel
     }
 
     /**
-     * Deletes everything inside one project's fit-cache directory: each sampled/blocks folder and
-     * the images within it, then the folder itself. Stray loose files (e.g. debug.png) are removed too.
+     * Ensures that a file is actually within a directory as a safeguard against runaway deletion of files outside the cache.
+     * @param file
+     * @param directory
+     * @return
      */
-    private static void deleteFitCacheContents(@NotNull File directory, @NotNull File resolutionFolder) throws IOException
+    private static boolean isFileContainedByDirectory(@NotNull File file, @NotNull File directory)
     {
-        // debug.png (written next to the sampled and blocks folders for debugging)
-        File debugImg = new File(resolutionFolder, "debug.png");
-        if (!debugImg.toString().startsWith(directory.toString()))
+        try
         {
-            throw new IOException(String.format("Invalid debug image: %s.  Expected directory: %s.",
-                debugImg, directory));
+            Path directoryPath = directory.toPath().toRealPath().toAbsolutePath().normalize();
+            Path filePath = file.toPath().toRealPath().toAbsolutePath().normalize();
+            return filePath.startsWith(directoryPath);
         }
-        if (!debugImg.delete())
+        catch (IOException e)
         {
-            LOG.info("debug.png not found at {}", debugImg.getAbsolutePath());
-        }
-
-        // Legacy caches (before sample locations moved out of the cache) also stored
-        // sampleLocations.txt at the top level of each resolution folder.
-        File sampleLocations = new File(resolutionFolder, "sampleLocations.txt");
-        if (sampleLocations.toString().startsWith(directory.toString()) && sampleLocations.isFile()
-            && !sampleLocations.delete())
-        {
-            LOG.warn("Sample locations files couldn't be deleted: {}", sampleLocations.getAbsolutePath());
-        }
-
-        // Everything left should be chunks folders (including the sampled folder)
-        File[] chunks = resolutionFolder.listFiles();
-        if (chunks == null)
-        {
-            throw new NotDirectoryException(String.format("Invalid directory: %s", resolutionFolder.getAbsolutePath()));
-        }
-
-        for (File chunk : chunks)
-        {
-            if (chunk.isDirectory())
-            {
-                File[] images = chunk.listFiles();
-                if (images == null)
-                {
-                    throw new NotDirectoryException(String.format("Invalid chunk: %s", chunk.getAbsolutePath()));
-                }
-
-                for (File image : images)
-                {
-                    // Extra check due to danger of this operation
-                    String imgName = image.toString();
-                    if (!imgName.startsWith(directory.toString()))
-                    {
-                        throw new IOException(String.format("Invalid image: %s.  Expected directory: %s,",
-                            imgName, directory));
-                    }
-                    else if (!imgName.toLowerCase(Locale.ROOT).endsWith(".png"))
-                    {
-                        throw new IOException(String.format("Invalid image format: %s", imgName));
-                    }
-                    else if (!image.delete())
-                    {
-                        throw new IOException(String.format("Image couldn't be deleted: %s", image.getAbsolutePath()));
-                    }
-                }
-
-                if (!chunk.delete())
-                {
-                    throw new IOException(String.format("Directory couldn't be deleted: %s", chunk.getAbsolutePath()));
-                }
-            }
-            // The sampled cache folder contains PNG files directly rather than nested
-            // chunk directories; a validated PNG there is safe to delete.
-            else if (chunk.getName().toLowerCase(Locale.ROOT).endsWith(".png"))
-            {
-                deleteLooseFile(directory, chunk);
-            }
-            else
-            {
-                throw new NotDirectoryException(String.format("Invalid chunk: %s", chunk.getAbsolutePath()));
-            }
-        }
-
-        if (!resolutionFolder.delete()) // Will only work if directory is empty.
-        {
-            throw new IOException(String.format("Directory couldn't be deleted: %s", resolutionFolder.getAbsolutePath()));
+            LOG.warn("Error resolving toRealPath().");
+            return false;
         }
     }
 
     /**
-     * Safely deletes a loose file sitting directly under a project's fit-cache directory
-     * (e.g. debug.png), verifying it belongs to the expected cache root first.
+     * Safely deletes a loose file contained within a specified directory, verifying it belongs to the expected directory first.
      */
-    private static void deleteLooseFile(@NotNull File directory, @NotNull File file) throws IOException
+    private static void safeDeleteFile(@NotNull File file, @NotNull File expectedDirectory) throws IOException
     {
-        if (!file.toString().startsWith(directory.toString()))
+        if (file.isFile())
         {
-            throw new IOException(String.format("Invalid file: %s.  Expected directory: %s.", file, directory));
+            safeDelete(file, expectedDirectory);
         }
-        if (!file.delete())
+        else
         {
-            throw new IOException(String.format("File couldn't be deleted: %s", file.getAbsolutePath()));
+            throw new IOException(String.format("Expected a single, normal file: %s", file.getAbsolutePath()));
         }
+    }
+
+    /**
+     * Safely deletes an empty directory contained within a specified directory, verifying it belongs to the expected directory first.
+     */
+    private static void safeDeleteDirectory(@NotNull File file, @NotNull File expectedDirectory) throws IOException
+    {
+        if (Files.isDirectory(file.toPath(), LinkOption.NOFOLLOW_LINKS))
+        {
+            safeDelete(file, expectedDirectory);
+        }
+        else
+        {
+            throw new IOException(String.format("Expected an empty directory: %s", file.getAbsolutePath()));
+        }
+    }
+
+
+    private static void safeDelete(@NotNull File file, @NotNull File expectedDirectory) throws IOException
+    {
+        if (isFileContainedByDirectory(file, expectedDirectory))
+        {
+            Files.delete(file.toPath());
+        }
+        else
+        {
+            throw new IOException(String.format("Invalid file: %s.  Expected directory: %s.", file, expectedDirectory));
+        }
+        // Otherwise file deleted successfully.
     }
 
     @Override
