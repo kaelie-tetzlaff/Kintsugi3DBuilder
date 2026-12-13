@@ -492,7 +492,7 @@ public class IOModel implements IO
         File newSampleLocations = ImageCache.getSampleLocationsFile(viewSet);
 
         // After setting new root directory, copy original sample locations file to new location if they're not the same.
-        if (!Objects.equals(originalSampleLocations, newSampleLocations))
+        if (originalSampleLocations.exists() && !Objects.equals(originalSampleLocations, newSampleLocations))
         {
             Files.copy(originalSampleLocations.toPath(), newSampleLocations.toPath(), StandardCopyOption.REPLACE_EXISTING);
         }
