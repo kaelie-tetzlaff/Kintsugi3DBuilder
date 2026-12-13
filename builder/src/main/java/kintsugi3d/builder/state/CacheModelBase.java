@@ -22,6 +22,7 @@ import kintsugi3d.builder.io.ViewSetReaderFromVSET;
 import kintsugi3d.builder.resources.project.ImageCache;
 import kintsugi3d.builder.state.settings.GeneralSettingsModel;
 import kintsugi3d.builder.util.ApplicationFolders;
+import kintsugi3d.util.FileHelper;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -29,7 +30,9 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.*;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.NotDirectoryException;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -206,7 +209,7 @@ public abstract class CacheModelBase implements CacheModel
 
     private static void clearCache(@NotNull File directory, @NotNull Consumer<File[]> deleteMethod) throws IOException
     {
-        if (!isRealDirectory(directory))
+        if (!FileHelper.isRealDirectory(directory))
         {
             throw new NotDirectoryException(String.format("Invalid directory: %s", directory.getAbsolutePath()));
         }
@@ -225,7 +228,7 @@ public abstract class CacheModelBase implements CacheModel
         {
             LOG.info("Deleting preview cache for {}", project);
 
-            if (!isRealDirectory(project))
+            if (!FileHelper.isRealDirectory(project))
             {
                 throw new NotDirectoryException(String.format("Invalid directory: %s", project.getAbsolutePath()));
             }
@@ -238,7 +241,7 @@ public abstract class CacheModelBase implements CacheModel
 
             for (File resolution : resolutions)
             {
-                if (!isRealDirectory(resolution))
+                if (!FileHelper.isRealDirectory(resolution))
                 {
                     throw new NotDirectoryException(String.format("Invalid directory: %s", resolution.getAbsolutePath()));
                 }
@@ -256,7 +259,7 @@ public abstract class CacheModelBase implements CacheModel
                     if (imgName.toLowerCase(Locale.ROOT).endsWith(".png"))
                     {
                         // Guaranteed to exist barring concurrent filesystem ops since it just came from an enumeration of files.
-                        safeDeleteFile(image, directory);
+                        FileHelper.safeDeleteFile(image, directory);
                     }
                     else
                     {
@@ -265,11 +268,11 @@ public abstract class CacheModelBase implements CacheModel
                 }
 
                 // Guaranteed to exist barring concurrent filesystem ops since it just came from an enumeration of files.
-                safeDeleteDirectory(resolution, directory); // Will only work if directory is empty.
+                FileHelper.safeDeleteDirectory(resolution, directory); // Will only work if directory is empty.
             }
 
             // Guaranteed to exist barring concurrent filesystem ops, otherwise an exception would have thrown earlier.
-            safeDeleteDirectory(project, directory); // Will only work if directory is empty.
+            FileHelper.safeDeleteDirectory(project, directory); // Will only work if directory is empty.
         }
     }
 
@@ -291,7 +294,7 @@ public abstract class CacheModelBase implements CacheModel
         {
             LOG.info("Deleting fit cache for {}", project);
 
-            if (!isRealDirectory(project))
+            if (!FileHelper.isRealDirectory(project))
             {
                 throw new NotDirectoryException(String.format("Invalid directory: %s", project.getAbsolutePath()));
             }
@@ -305,12 +308,12 @@ public abstract class CacheModelBase implements CacheModel
             File debugImg = new File(project, "debug.png");
             if (debugImg.exists())
             {
-                safeDeleteFile(debugImg, directory);
+                FileHelper.safeDeleteFile(debugImg, directory);
             }
 
             for (File subdirectory : subdirectories)
             {
-                if (isRealDirectory(subdirectory))
+                if (FileHelper.isRealDirectory(subdirectory))
                 {
                     if (subdirectory.getName().toLowerCase(Locale.ROOT).startsWith(ImageCache.SAMPLED_PREFIX))
                     {
@@ -329,13 +332,8 @@ public abstract class CacheModelBase implements CacheModel
             }
 
             // Guaranteed to exist barring concurrent filesystem ops, otherwise an exception would have thrown earlier.
-            safeDeleteDirectory(project, directory); // Will only work if directory is empty.
+            FileHelper.safeDeleteDirectory(project, directory); // Will only work if directory is empty.
         }
-    }
-
-    private static boolean isRealDirectory(File subdirectory)
-    {
-        return Files.isDirectory(subdirectory.toPath(), LinkOption.NOFOLLOW_LINKS);
     }
 
     /**
@@ -363,11 +361,11 @@ public abstract class CacheModelBase implements CacheModel
 
             for (File image : images)
             {
-                safeDeletePNGImage(image, containingDirectory);
+                FileHelper.safeDeleteFileWithExtension(image, containingDirectory, ".png");
             }
 
             // Guaranteed to exist barring concurrent filesystem ops, given guard condition above.
-            safeDeleteDirectory(targetDirectory, containingDirectory); // Will only work if directory is empty.
+            FileHelper.safeDeleteDirectory(targetDirectory, containingDirectory); // Will only work if directory is empty.
         }
     }
 
@@ -391,7 +389,7 @@ public abstract class CacheModelBase implements CacheModel
             File debugImg = new File(targetDirectory, "debug.png");
             if (debugImg.exists())
             {
-                safeDeleteFile(debugImg, containingDirectory);
+                FileHelper.safeDeleteFile(debugImg, containingDirectory);
             }
 
             // Legacy caches (before sample locations moved out of the cache and sampled images separated out)
@@ -399,7 +397,7 @@ public abstract class CacheModelBase implements CacheModel
             File sampleLocations = new File(targetDirectory, "sampleLocations.txt");
             if (sampleLocations.exists())
             {
-                safeDeleteDirectory(sampleLocations, containingDirectory);
+                FileHelper.safeDeleteDirectory(sampleLocations, containingDirectory);
             }
 
             // Everything left should be chunks folders (including the sampled folder for legacy caches)
@@ -411,7 +409,7 @@ public abstract class CacheModelBase implements CacheModel
 
             for (File chunk : chunks)
             {
-                if (isRealDirectory(chunk))
+                if (FileHelper.isRealDirectory(chunk))
                 {
                     File[] images = chunk.listFiles();
                     if (images == null)
@@ -421,11 +419,11 @@ public abstract class CacheModelBase implements CacheModel
 
                     for (File image : images)
                     {
-                        safeDeletePNGImage(image, containingDirectory);
+                        FileHelper.safeDeleteFileWithExtension(image, containingDirectory, ".png");
                     }
 
                     // Guaranteed to exist barring concurrent filesystem ops, since it just came from an enumeration of files.
-                    safeDeleteDirectory(chunk, containingDirectory);
+                    FileHelper.safeDeleteDirectory(chunk, containingDirectory);
                 }
                 else
                 {
@@ -434,7 +432,7 @@ public abstract class CacheModelBase implements CacheModel
             }
 
             // Guaranteed to exist barring concurrent filesystem ops, given guard condition above.
-            safeDeleteDirectory(targetDirectory, containingDirectory); // Will only work if directory is empty.
+            FileHelper.safeDeleteDirectory(targetDirectory, containingDirectory); // Will only work if directory is empty.
         }
     }
 
@@ -448,84 +446,6 @@ public abstract class CacheModelBase implements CacheModel
         {
             handleCacheCleanupError(e);
         }
-    }
-
-    /**
-     * Ensures that a file is actually within a directory as a safeguard against runaway deletion of files outside the cache.
-     * @param file
-     * @param directory
-     * @return
-     */
-    private static boolean isFileContainedByDirectory(@NotNull File file, @NotNull File directory)
-    {
-        try
-        {
-            Path directoryPath = directory.toPath().toRealPath().toAbsolutePath().normalize();
-            Path filePath = file.toPath().toRealPath().toAbsolutePath().normalize();
-            return filePath.startsWith(directoryPath);
-        }
-        catch (IOException e)
-        {
-            LOG.warn("Error resolving toRealPath().");
-            return false;
-        }
-    }
-
-    private static void safeDeletePNGImage(File image, @NotNull File containingDirectory) throws IOException
-    {
-        if (image.getName().toLowerCase(Locale.ROOT).endsWith(".png"))
-        {
-            // Guaranteed to exist barring concurrent filesystem ops, since it just came from an enumeration of files.
-            safeDeleteFile(image, containingDirectory);
-        }
-        else
-        {
-            throw new IOException(String.format("Invalid image format: %s", image));
-        }
-    }
-
-    /**
-     * Safely deletes a loose file contained within a specified directory, verifying it belongs to the expected directory first.
-     */
-    private static void safeDeleteFile(@NotNull File file, @NotNull File expectedDirectory) throws IOException
-    {
-        if (file.isFile())
-        {
-            safeDelete(file, expectedDirectory);
-        }
-        else
-        {
-            throw new IOException(String.format("Expected a single, normal file: %s", file.getAbsolutePath()));
-        }
-    }
-
-    /**
-     * Safely deletes an empty directory contained within a specified directory, verifying it belongs to the expected directory first.
-     */
-    private static void safeDeleteDirectory(@NotNull File file, @NotNull File expectedDirectory) throws IOException
-    {
-        if (isRealDirectory(file))
-        {
-            safeDelete(file, expectedDirectory);
-        }
-        else
-        {
-            throw new IOException(String.format("Expected an empty directory: %s", file.getAbsolutePath()));
-        }
-    }
-
-
-    private static void safeDelete(@NotNull File file, @NotNull File expectedDirectory) throws IOException
-    {
-        if (isFileContainedByDirectory(file, expectedDirectory))
-        {
-            Files.delete(file.toPath());
-        }
-        else
-        {
-            throw new IOException(String.format("Invalid file: %s.  Expected directory: %s.", file, expectedDirectory));
-        }
-        // Otherwise file deleted successfully.
     }
 
     @Override
@@ -557,12 +477,12 @@ public abstract class CacheModelBase implements CacheModel
                 {
                     File directory = deleteMethod.getKey();
 
-                    if (isRealDirectory(directory))
+                    if (FileHelper.isRealDirectory(directory))
                     {
                         // Select only cache directories that are not in the recently opened projects welcome dialogue.
                         Collection<File> deletableProjects = new HashSet<>(0);
-                        List<File> nonRecentProjects = new ArrayList<>(Arrays.asList(listFiles(directory)));
-                        List<File> oldProjects = new ArrayList<>(Arrays.asList(listFiles(directory)));
+                        List<File> nonRecentProjects = new ArrayList<>(Arrays.asList(listFilesOrThrow(directory)));
+                        List<File> oldProjects = new ArrayList<>(Arrays.asList(listFilesOrThrow(directory)));
 
                         if (settingsModel.getBoolean("recentPromptEnabled"))
                         {
@@ -644,7 +564,7 @@ public abstract class CacheModelBase implements CacheModel
         }
     }
 
-    private static File @NotNull [] listFiles(@NotNull File directory)
+    private static File @NotNull [] listFilesOrThrow(@NotNull File directory)
     {
         return Objects.requireNonNull(directory.listFiles(), "An error occurred while listing files in the cache directory.");
     }
@@ -822,7 +742,7 @@ public abstract class CacheModelBase implements CacheModel
         // but all need to be cleaned up when cleaning down to a size limit.
         for (File directory : getDeleteMethods().keySet())
         {
-            for (File projectCacheDir : listFiles(directory))
+            for (File projectCacheDir : listFilesOrThrow(directory))
             {
                 // The project cache directory name should be the same regardless of which cache (i.e. preview or fit) is being cleaned.
                 String projectID = projectCacheDir.getName();
@@ -1130,14 +1050,14 @@ public abstract class CacheModelBase implements CacheModel
     protected static int getNumCachedProjects()
     {
         return getCleanableCacheDirectories().stream()
-            .mapToInt(dir -> dir.exists() ? listFiles(dir).length : 0)
+            .mapToInt(dir -> dir.exists() ? listFilesOrThrow(dir).length : 0)
             .max().orElse(0);
     }
 
     protected static boolean checkOldFilesExist()
     {
         Collection<File> cacheFiles = getCleanableCacheDirectories().stream()
-            .flatMap(dir -> dir.exists() ? Arrays.stream(listFiles(dir)) : Stream.of())
+            .flatMap(dir -> dir.exists() ? Arrays.stream(listFilesOrThrow(dir)) : Stream.of())
             .collect(Collectors.toList());
 
         Instant limit = LocalDateTime.now().minusDays(Global.state().getSettingsModel().getInt("fileAgeLimit"))
