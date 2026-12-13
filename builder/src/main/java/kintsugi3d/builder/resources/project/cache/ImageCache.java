@@ -45,7 +45,6 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -295,7 +294,8 @@ public class ImageCache<ContextType extends Context<ContextType>>
                     }
                 }
 
-                cacheGeneratorFactories.add(image -> imageBlock -> writeBlockImage(image, imageBlock));
+                cacheGeneratorFactories.add(image -> imageBlock ->
+                    imageBlock.writeBlockImage("PNG", new File(getBlockDirectory(imageBlock.i, imageBlock.j), image.filename)));
             }
 
             buildCache(fbo, monitor, cacheGeneratorFactories);
@@ -505,7 +505,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
                                 .flipVertical()
                                 .create();
 
-                            ImageBlock imageBlock = new ImageBlock(i, j, x, y, xNext, yNext, pngFilename, blockImage);
+                            ImageBlock imageBlock = new ImageBlock(i, j, x, y, xNext, yNext, blockImage);
 
                             for (CacheGenerator generator : generators)
                             {
@@ -538,92 +538,6 @@ public class ImageCache<ContextType extends Context<ContextType>>
             // This should affect whether a cleanup prompt is displayed next time Kintsugi opens.
             Global.state().getCacheModel().requestCacheSizeRefresh();
         }
-    }
-
-    @FunctionalInterface
-    private interface CacheGenerator
-    {
-        void accept(ImageBlock imageBlock) throws IOException;
-
-        @SuppressWarnings("RedundantThrows")
-        default void finish() throws IOException
-        {
-        }
-    }
-
-    private static final class SampledImageGenerator implements CacheGenerator
-    {
-        private final File sampledDir;
-        private final CacheableImage image;
-        private final BufferedImage sampled;
-
-        SampledImageGenerator(File sampledDir, CacheableImage image)
-        {
-            this.sampledDir = sampledDir;
-            this.image = image;
-            sampled = new BufferedImage(image.sampledSize, image.sampledSize, BufferedImage.TYPE_INT_ARGB);
-        }
-
-        @Override
-        public void accept(ImageBlock imageBlock)
-        {
-            // xRand < round(texture width * (xSample + 1) / sampled width)
-            // xRand <= texture width * (xSample + 1) / sampled width - 0.5;
-            // xSample >= (xRand + 0.5) * sampled width / texture width - 1
-            // When i = 0: x = 0, xSampleStart should be 0 [ceil(0.5 * sampled width / texture width) - 1 = 1 - 1]
-            // -------
-            // xRand >= round(texture width * xSample / sampled width)
-            // xRand > texture width * xSample / sampled width - 0.5;
-            // xSample < (xRand + 0.5) * sampled width / texture width
-            // xRand < xNext, therefore:
-            // xSample < (xNext - 0.5) * sampled width / texture width
-            // When i = sampled width - 1: xNext = texture width, xSampleEnd should be sampled width
-            // [ceil((texture width - 0.5) * sampled width / texture width) = ceil(sampled width - 0.5 * sampled width / textured width)]
-            int xSampleStart = (int) Math.ceil((imageBlock.x + 0.5) * (double) image.sampledSize / (double) image.textureWidth) - 1;
-            int xSampleEnd = (int) Math.ceil((imageBlock.xNext - 0.5) * (double) image.sampledSize / (double) image.textureWidth);
-            int ySampleStart = (int) Math.ceil((imageBlock.y + 0.5) * (double) image.sampledSize / (double) image.textureHeight) - 1;
-            int ySampleEnd = (int) Math.ceil((imageBlock.yNext - 0.5) * (double) image.sampledSize / (double) image.textureHeight);
-
-            // Fill in any pixels in the "sampled" image that come from this block,
-            // using the pixel coordinates selected randomly earlier.
-            for (int xSample = xSampleStart; xSample < xSampleEnd; xSample++)
-            {
-                for (int ySample = ySampleStart; ySample < ySampleEnd; ySample++)
-                {
-                    // Copy the randomly selected pixel into the sampled image.
-                    IntVector2 coords = image.sampledPixelCoords[xSample][ySample];
-
-                    // due to randomness, no guarantee that all coords are in this block
-                    if (coords.x >= imageBlock.x && coords.x < imageBlock.xNext && coords.y >= imageBlock.y && coords.y < imageBlock.yNext)
-                    {
-                        int width = imageBlock.yNext - imageBlock.y;
-
-                        // Make sure to account for the start of the block to avoid out-of-bounds indices after the first block
-                        // Need to flip both the source and destination y-components (since the block image is already flipped,
-                        // our coordinates are in non-flipped space, but we ultimately do want the sampled image to also be flipped).
-                        sampled.setRGB(xSample, image.sampledSize - ySample - 1,
-                            imageBlock.image.getRGB(coords.x - imageBlock.x, width - (coords.y - imageBlock.y) - 1));
-                    }
-                }
-            }
-        }
-
-        @Override
-        public void finish() throws IOException
-        {
-            ImageIO.write(sampled, "PNG", new File(sampledDir, image.filename));
-        }
-    }
-
-    /**
-     * Write the block image out to disk
-     * @param image
-     * @param imageBlock
-     * @throws IOException
-     */
-    private void writeBlockImage(CacheableImage image, ImageBlock imageBlock) throws IOException
-    {
-        ImageIO.write(imageBlock.image, "PNG", new File(getBlockDirectory(imageBlock.i, imageBlock.j), image.filename));
     }
 
     public final GraphicsResourcesTextureSpace<ContextType> createSampledResources(@NotNull ProgressMonitor monitor)
@@ -677,12 +591,6 @@ public class ImageCache<ContextType extends Context<ContextType>>
             // Attempt again without catching any exceptions.
             return supplier.get();
         }
-    }
-
-    @FunctionalInterface
-    public interface CacheDependentSupplier<T>
-    {
-        T get() throws IOException, UserCancellationException;
     }
 
     /**
@@ -894,46 +802,6 @@ public class ImageCache<ContextType extends Context<ContextType>>
                         contextTypeFramebuffer.getTextureReaderForColorAttachment(2).readFloatingPointRGBA())));
 
             return sampledGeometryTextures;
-        }
-    }
-
-    private static final class ImageBlock
-    {
-        final int i;
-        final int j;
-        final BufferedImage image;
-        final int x;
-        final int y;
-        final int xNext;
-        final int yNext;
-
-        ImageBlock(int i, int j, int x, int y, int xNext, int yNext, String pngFilename, BufferedImage image)
-        {
-            this.i = i;
-            this.j = j;
-            this.image = image;
-            this.x = x;
-            this.y = y;
-            this.xNext = xNext;
-            this.yNext = yNext;
-        }
-    }
-
-    private static class CacheableImage
-    {
-        final int textureWidth;
-        final int textureHeight;
-        final int sampledSize;
-        final IntVector2[][] sampledPixelCoords;
-        final String filename;
-
-        CacheableImage(int textureWidth, int textureHeight, int sampledSize, IntVector2[][] sampledPixelCoords, String filename)
-        {
-            this.textureWidth = textureWidth;
-            this.textureHeight = textureHeight;
-            this.sampledSize = sampledSize;
-            this.sampledPixelCoords = sampledPixelCoords;
-            this.filename = filename;
         }
     }
 }
