@@ -48,7 +48,7 @@ public final class DirectoryChooserSelection extends FilesystemChooserSelection
         this(selectionPageController, advanceMethod, initialDirectorySupplier, File::getPath);
     }
 
-        public @NotNull DirectoryChooser getDirectoryChooser()
+    public @NotNull DirectoryChooser getDirectoryChooser()
     {
         return directoryChooser;
     }

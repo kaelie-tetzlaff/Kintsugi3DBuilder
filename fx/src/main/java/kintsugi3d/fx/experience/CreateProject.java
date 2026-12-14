@@ -16,9 +16,11 @@
 package kintsugi3d.fx.experience;
 
 import kintsugi3d.fx.controllers.modals.createnewproject.*;
+import kintsugi3d.fx.controllers.modals.createnewproject.inputsources.NonValidatedInputSource;
 import kintsugi3d.fx.controllers.modals.createnewproject.inputsources.ValidatedInputSource;
 import kintsugi3d.fx.controllers.modals.viewselect.OrientationViewSelectController;
 import kintsugi3d.fx.controllers.paged.SimpleDataSourcePage;
+import kintsugi3d.fx.controllers.paged.SimpleDataTransformerPage;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -41,28 +43,25 @@ public class CreateProject extends ExperienceBase
         // selection and Metashape import
         var metashape = buildPagedModal()
             .thenSelect("How are you importing your project?")
-            .choice("Metashape", METASHAPE_IMPORT, SimpleDataSourcePage<ValidatedInputSource, MetashapeImportController>::new);
+            .choice("Metashape", METASHAPE_IMPORT, SimpleDataSourcePage<NonValidatedInputSource, MetashapeImportController>::new)
+            .thenSelectionPage(
+                SimpleDataTransformerPage<NonValidatedInputSource, ValidatedInputSource, PhotosImportController>::new,
+                PhotosImportController::new);
 
         // Masks import linked from Metashape import
         var masks = metashape.thenSelectionPage(MasksImportPageController::new);
 
         // Reality capture and manual import options also link to masks import
-        var manual =
-            masks.<OrientationViewSelectController>then(PRIMARY_VIEW_SELECT)
-                .finish()
-            .choice("Reality Capture", MANUAL_IMPORT, SimpleDataSourcePage<ValidatedInputSource, RealityCaptureImportController>::new,
-                    RealityCaptureImportController::new)
-                .join(masks.getPage())
-            .choice("Manual", MANUAL_IMPORT, SimpleDataSourcePage<ValidatedInputSource, ManualImportController>::new);
-
-        // finish manual import link to masks and wrap up
-        manual.join(masks.getPage())
+        var readyForNextChoice = masks.<OrientationViewSelectController>then(PRIMARY_VIEW_SELECT).finish();
+        readyForNextChoice
+            .choice("Reality Capture", MANUAL_IMPORT,
+                SimpleDataSourcePage<ValidatedInputSource, RealityCaptureImportController>::new,
+                RealityCaptureImportController::new)
+            .join(masks.getPage())
+            .choice("Manual", MANUAL_IMPORT, SimpleDataSourcePage<ValidatedInputSource, ManualImportController>::new).join(masks.getPage())
             .finish()
             .setMinContentWidth(800)
             .setMinContentHeight(512);
-
-        // link back to manual import in case of error
-        metashape.joinFallback("Manual Import", manual.getPage());
     }
 
     private void openHotSwap() throws IOException

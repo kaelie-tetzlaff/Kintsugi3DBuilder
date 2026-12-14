@@ -36,7 +36,7 @@ public class MasksImportPageController extends NonSupplierSelectionPageControlle
         @Override
         public boolean isEnabled()
         {
-            return validateSource().hasProjectMasks();
+            return getSourceNonNull().hasProjectMasks();
         }
 
         @Override
@@ -44,9 +44,9 @@ public class MasksImportPageController extends NonSupplierSelectionPageControlle
         {
             // Project should already have this masks directory initialized from earlier page
             // "null" is the indicator for setMasksDirectory to set back to default, when setMasksEnabled is also true.
-            ValidatedInputSource validatedSource = validateSource();
-            validatedSource.setMasksDirectory(null);
-            validatedSource.setMasksEnabled(true);
+            ValidatedInputSource sourceNonNull = getSourceNonNull();
+            sourceNonNull.setMasksDirectory(null);
+            sourceNonNull.setMasksEnabled(true);
             return true;
         }
     };
@@ -58,9 +58,9 @@ public class MasksImportPageController extends NonSupplierSelectionPageControlle
 
     private final Selection noMasks = () ->
     {
-        ValidatedInputSource validatedSource = validateSource();
-        validatedSource.setMasksDirectory(null);
-        validatedSource.setMasksEnabled(false);
+        ValidatedInputSource sourceNonNull = getSourceNonNull();
+        sourceNonNull.setMasksDirectory(null);
+        sourceNonNull.setMasksEnabled(false);
         return true;
     };
 
@@ -78,12 +78,12 @@ public class MasksImportPageController extends NonSupplierSelectionPageControlle
             customMasks = new DirectoryChooserSelection(this,
                 chosenFile ->
                 {
-                    ValidatedInputSource validatedSource = validateSource();
-                    validatedSource.setMasksDirectory(chosenFile);
-                    validatedSource.setMasksEnabled(true);
+                    ValidatedInputSource sourceNonNull = getSourceNonNull();
+                    sourceNonNull.setMasksDirectory(chosenFile);
+                    sourceNonNull.setMasksEnabled(true);
                     return true;
                 },
-                () -> validateSource().getInitialMasksDirectory()
+                () -> getSourceNonNull().getInitialMasksDirectory()
             );
         }
 
@@ -102,10 +102,10 @@ public class MasksImportPageController extends NonSupplierSelectionPageControlle
     @Override
     public final boolean tryConfirm()
     {
-        return validateSource().confirm();
+        return getSourceNonNull().confirm();
     }
 
-    private @NotNull ValidatedInputSource validateSource()
+    private @NotNull ValidatedInputSource getSourceNonNull()
     {
         return Objects.requireNonNull(source, "Input source was not specified.");
     }
