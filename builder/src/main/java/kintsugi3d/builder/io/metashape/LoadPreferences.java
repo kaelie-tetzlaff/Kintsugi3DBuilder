@@ -27,7 +27,7 @@ import java.util.List;
 public final class LoadPreferences
 {
     private @NotNull Collection<File> disabledImageFiles = new ArrayList<>(8);
-    private File fullResOverride;
+    private @Nullable File fullResOverride;
     private @Nullable String orientationViewName;
     private double orientationViewRotateDegrees = 0;
 
@@ -41,12 +41,12 @@ public final class LoadPreferences
         this.disabledImageFiles = List.copyOf(disabledImageFiles);
     }
 
-    public File getFullResOverride()
+    public @Nullable File getFullResOverride()
     {
         return fullResOverride;
     }
 
-    public void setFullResOverride(File fullResOverride)
+    public void setFullResOverride(@Nullable File fullResOverride)
     {
         this.fullResOverride = fullResOverride;
     }

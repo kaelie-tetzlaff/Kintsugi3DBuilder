@@ -35,6 +35,7 @@ public class ManualInputSource extends NonValidatedInputSourceBase
     private File cameraFile;
     private File meshFile;
     private File photosDir;
+    private File originalPhotosDir;
     private @Nullable File masksDir;
     private boolean masksEnabled;
     private boolean needsUndistort;
@@ -74,9 +75,19 @@ public class ManualInputSource extends NonValidatedInputSourceBase
     }
 
     @Override
-    public final @NotNull ManualInputSource overrideFullResImageDirectory(File directory)
+    public final @NotNull ManualInputSource overrideFullResImageDirectory(@NotNull File directory)
     {
+        // Remember original in case the override is cleared.
+        originalPhotosDir = photosDir;
         photosDir = directory;
+        return this;
+    }
+
+    @Override
+    public final @NotNull ManualInputSource clearFullResImageDirectoryOverride()
+    {
+        // Reset to the directory from before override.
+        photosDir = originalPhotosDir;
         return this;
     }
 

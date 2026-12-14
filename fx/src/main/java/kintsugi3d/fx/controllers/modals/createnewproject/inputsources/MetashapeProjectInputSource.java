@@ -88,9 +88,16 @@ public class MetashapeProjectInputSource extends NonValidatedInputSourceBase
     }
 
     @Override
-    public final @NotNull MetashapeProjectInputSource overrideFullResImageDirectory(File directory)
+    public final @NotNull MetashapeProjectInputSource overrideFullResImageDirectory(@NotNull File directory)
     {
         model.getLoadPreferences().setFullResOverride(directory);
+        return this;
+    }
+
+    @Override
+    public final @NotNull MetashapeProjectInputSource clearFullResImageDirectoryOverride()
+    {
+        model.getLoadPreferences().setFullResOverride(null);
         return this;
     }
 

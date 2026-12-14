@@ -27,13 +27,15 @@ import javafx.stage.FileChooser;
 import javafx.stage.FileChooser.ExtensionFilter;
 import kintsugi3d.builder.io.RecentProjects;
 import kintsugi3d.fx.controllers.modals.createnewproject.inputsources.ManualInputSource;
+import kintsugi3d.fx.controllers.modals.createnewproject.inputsources.ValidatedInputSource;
+import kintsugi3d.fx.controllers.paged.DataSourcePageControllerBase;
 import kintsugi3d.fx.core.FrontendIO;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
 import java.util.List;
 
-class ManualImportControllerBase extends ProjectImportController
+class ManualImportControllerBase extends DataSourcePageControllerBase<ValidatedInputSource>
 {
     private final FileChooser camFileChooser = new FileChooser();
     private final FileChooser objFileChooser = new FileChooser();
@@ -173,7 +175,6 @@ class ManualImportControllerBase extends ProjectImportController
     }
 
     @SuppressWarnings("DesignForExtension")
-    @Override
     protected @NotNull ManualInputSource getData()
     {
         return new ManualInputSource(() -> FrontendIO.getInstance().showSaveProjectDialog(getPageFrameController().getWindow()))
@@ -181,5 +182,18 @@ class ManualImportControllerBase extends ProjectImportController
             .setMeshFile(meshFile)
             .setNeedsUndistort(undistortImagesCheckBox.isSelected())
             .overrideFullResImageDirectory(photosDir);
+    }
+
+    @Override
+    public final boolean tryAdvance()
+    {
+        return getData().tryValidate(getPage()::setOutData, getRootNode().getScene().getWindow());
+    }
+
+    @Override
+    public final boolean tryConfirm()
+    {
+        ValidatedInputSource outData = getPage().getOutData();
+        return outData != null && outData.confirm();
     }
 }

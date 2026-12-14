@@ -33,6 +33,8 @@ import kintsugi3d.builder.io.metashape.MetashapeChunk;
 import kintsugi3d.builder.io.metashape.MetashapeDocument;
 import kintsugi3d.builder.io.metashape.MetashapeModel;
 import kintsugi3d.fx.controllers.modals.createnewproject.inputsources.MetashapeProjectInputSource;
+import kintsugi3d.fx.controllers.modals.createnewproject.inputsources.NonValidatedInputSource;
+import kintsugi3d.fx.controllers.paged.DataSourcePageControllerBase;
 import kintsugi3d.fx.core.FrontendIO;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -41,7 +43,7 @@ import java.io.File;
 import java.util.List;
 import java.util.Objects;
 
-public class MetashapeImportController extends ProjectImportController
+public class MetashapeImportController extends DataSourcePageControllerBase<NonValidatedInputSource>
 {
     @FXML private Label fileNameTxtField;
     @FXML private Pane rootPane;
@@ -113,7 +115,7 @@ public class MetashapeImportController extends ProjectImportController
     }
 
     @Override
-    protected final @NotNull MetashapeProjectInputSource getData()
+    public final boolean tryAdvance()
     {
         MetashapeProjectInputSource inputSource = new MetashapeProjectInputSource(
             () -> FrontendIO.getInstance().showSaveProjectDialog(getPageFrameController().getWindow()));
@@ -124,7 +126,9 @@ public class MetashapeImportController extends ProjectImportController
             inputSource.setMetashapeModel(selectedChunk.getSelectedModel());
         }
 
-        return inputSource;
+        getPage().setOutData(inputSource);
+
+        return true;
     }
 
     private static @Nullable String getModelIDFromSelection(@Nullable String selectionAsString)
