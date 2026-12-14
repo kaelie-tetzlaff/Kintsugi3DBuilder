@@ -33,7 +33,7 @@ public final class FileChooserSelection extends FilesystemChooserSelection
         SelectionPageController<?, ?> selectionPageController, Predicate<File> advanceMethod,
         @Nullable Supplier<File> initialDirectorySupplier, Function<File, String> filenameFormatter)
     {
-        super(selectionPageController, advanceMethod, initialDirectorySupplier, filenameFormatter);
+        super(selectionPageController, advanceMethod, initialDirectorySupplier);
     }
 
     /**

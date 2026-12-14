@@ -67,6 +67,11 @@ public abstract class SelectionPageController<T, PageType extends Page<?, ?>> ex
         toggleGroup.selectedToggleProperty().addListener((observable, oldValue, newValue) ->
             onSelectedToggleChanged(newValue, newValue == null ? null : toggleMapping.get(newValue)));
 
+        // Tooltip in case text is truncated.
+        Tooltip tooltip = new Tooltip();
+        tooltip.textProperty().bind(selectionDetailsLabel.textProperty());
+        selectionDetailsLabel.setTooltip(tooltip);
+
         onInitPage();
     }
 
