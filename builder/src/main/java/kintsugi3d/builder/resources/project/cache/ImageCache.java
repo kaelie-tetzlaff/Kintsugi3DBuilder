@@ -164,7 +164,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
 
     private void determineBlocksCacheDirectory()
     {
-        blocksDir = new File(projectCacheDirectory, String.format("%s%d-%d-%d", BLOCKS_PREFIX,
+        blocksDir = new File(projectCacheDirectory, String.format("%s%dx%d-%d", BLOCKS_PREFIX,
             settings.getTextureWidth(), settings.getTextureHeight(), settings.getTextureSubdiv()));
     }
 
