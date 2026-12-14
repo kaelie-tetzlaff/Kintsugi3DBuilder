@@ -480,6 +480,14 @@ public class IOModel implements IO
         currentProjectFile = projectFile;
         projectSaved.notify(new ProjectSavedEvent(projectFile.getName()));
 
+        File newSampleLocations = ImageCache.getSampleLocationsFile(viewSet);
+
+        // After setting new root directory, copy original sample locations file to new location if they're not the same.
+        if (originalSampleLocations.exists() && !Objects.equals(originalSampleLocations, newSampleLocations))
+        {
+            Files.copy(originalSampleLocations.toPath(), newSampleLocations.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
+
         // Export glTF for Kintsugi 3D Viewer even if not requested
         // TODO: ensure that GLTF texture filenames match default material texture names;
         //  otherwise might not work when launching Kintsugi 3D Viewer from Builder.
@@ -489,14 +497,6 @@ public class IOModel implements IO
 
         // Save textures and basis funtions (will be deferred to graphics thread).
         handler.saveAllMaterialFiles(getLoadedViewSet().getSupportingFilesDirectory(), finishedCallback);
-
-        File newSampleLocations = ImageCache.getSampleLocationsFile(viewSet);
-
-        // After setting new root directory, copy original sample locations file to new location if they're not the same.
-        if (originalSampleLocations.exists() && !Objects.equals(originalSampleLocations, newSampleLocations))
-        {
-            Files.copy(originalSampleLocations.toPath(), newSampleLocations.toPath(), StandardCopyOption.REPLACE_EXISTING);
-        }
 
         // Add to recent files
         RecentProjects.getInstance().addToRecentFiles(projectFile.getAbsolutePath());
