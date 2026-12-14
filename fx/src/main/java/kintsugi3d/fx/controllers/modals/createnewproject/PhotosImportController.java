@@ -32,24 +32,14 @@ public class PhotosImportController extends DataSupplierSelectionPageController<
 {
     private @Nullable NonValidatedInputSource source;
 
-    private final Selection useImported = new Selection()
+    private final Selection useImported = () ->
     {
-        @Override
-        public boolean isEnabled()
-        {
-            return getSourceNonNull().hasProjectMasks();
-        }
-
-        @Override
-        public boolean tryAdvanceAsSelection()
-        {
-            // Project should already have this masks directory initialized from earlier page
-            // "null" is the indicator for setMasksDirectory to set back to default, when setMasksEnabled is also true.
-            NonValidatedInputSource sourceNonNull = getSourceNonNull();
-            sourceNonNull.clearFullResImageDirectoryOverride();
-            sourceNonNull.clearDisabledImages();
-            return sourceNonNull.tryValidate(getPage()::setOutData, getRootNode().getScene().getWindow());
-        }
+        // Project should already have this masks directory initialized from earlier page
+        // "null" is the indicator for setMasksDirectory to set back to default, when setMasksEnabled is also true.
+        NonValidatedInputSource sourceNonNull = getSourceNonNull();
+        sourceNonNull.clearFullResImageDirectoryOverride();
+        sourceNonNull.clearDisabledImages();
+        return sourceNonNull.tryValidate(getPage()::setOutData, getRootNode().getScene().getWindow());
     };
 
     /**

@@ -85,13 +85,18 @@ public abstract class NonValidatedInputSourceBase implements NonValidatedInputSo
                 try
                 {
                     successCallback.accept(validate());
+                    return true;
                 }
                 catch (Exception e2)
                 {
                     handleGenericImportException(e2);
+
+                    // Reset disabled images if it still fails.
+                    clearDisabledImages();
+
+                    return false;
                 }
 
-                return true;
             }
             else
             {
