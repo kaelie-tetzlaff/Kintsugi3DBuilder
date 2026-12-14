@@ -441,6 +441,10 @@ public class IOModel implements IO
     public final void saveProject(@NotNull File projectFile, @Nullable Runnable finishedCallback) throws IOException
     {
         ViewSet viewSet = getLoadedViewSet();
+
+        // Remember original sample locations file before changing the view set location.
+        File originalSampleLocations = ImageCache.getSampleLocationsFile(viewSet);
+
         setViewsetDirectories(projectFile, viewSet);
 
         progressMonitor.setStageCount(1);
@@ -449,9 +453,6 @@ public class IOModel implements IO
 
         copyMasks();
         copyModelAndTextures();
-
-        // Remember original sample locations file.
-        File originalSampleLocations = ImageCache.getSampleLocationsFile(viewSet);
 
         RecentProjects.getInstance().setMostRecentDirectory(projectFile.getParentFile());
 
