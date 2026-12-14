@@ -17,6 +17,7 @@ package kintsugi3d.builder.util;
 
 import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.WindowSynchronization;
+import kintsugi3d.builder.fit.SpecularFitRequest;
 import kintsugi3d.builder.rendering.*;
 import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.interactive.ProgressMonitor;
@@ -28,7 +29,10 @@ import java.io.File;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
 
 public final class CLIArgsProcessor
 {
@@ -40,11 +44,50 @@ public final class CLIArgsProcessor
 
     public static void processArgs(String @NotNull ... args)
     {
-        // Load project if requested
         if (args.length >= 1)
         {
-             LOG.debug("Args: {}", Arrays.toString(args));
-             Global.io().requestLoadExistingProject(new File(args[0])); // Should initialize requestQueue
+            LOG.debug("Args: {}", Arrays.toString(args));
+
+            List<File> projectsToLoad = new ArrayList<>(1);
+            Collection<Method> requestMethods = new ArrayList<>(1);
+
+            for (String arg : args)
+            {
+                if (arg.startsWith("--"))
+                {
+                    if (arg.startsWith("--request"))
+                    {
+                        // Process the request argument
+                        try
+                        {
+                            String requestClassName = arg.substring("--request=".length());
+                            processRequestArg(requestClassName, requestMethods);
+                        }
+                        catch (ClassNotFoundException | NoSuchMethodException e)
+                        {
+                            LOG.error("Error occurred while processing --request argument.", e);
+                        }
+                    }
+                    else if ("--process-textures".equals(arg))
+                    {
+                        try
+                        {
+                            requestMethods.add(SpecularFitRequest.class.getDeclaredMethod("create", String[].class));
+                        }
+                        catch (NoSuchMethodException e)
+                        {
+                            LOG.error("Error occurred while processing --process-textures argument.", e);
+                        }
+                    }
+                }
+                else
+                {
+                    projectsToLoad.add(new File(arg));
+                }
+            }
+
+            // TODO process all projects and request options
+            Global.io().requestLoadExistingProject(projectsToLoad.get(0));
         }
 
         // Execute command if requested, using reflection
@@ -80,6 +123,17 @@ public final class CLIArgsProcessor
             {
                 LOG.error("Reflection error occurred processing arguments:", e);
             }
+        }
+    }
+
+    private static void processRequestArg(String requestClassName, Collection<Method> requestMethods) throws ClassNotFoundException, NoSuchMethodException
+    {
+        Class<?> requestClass = Class.forName(requestClassName);
+        Method createMethod = requestClass.getDeclaredMethod("create", String[].class);
+        if (ProgressMonitoredGraphicsRequest.class.isAssignableFrom(createMethod.getReturnType())
+            && ((createMethod.getModifiers() & (Modifier.PUBLIC | Modifier.STATIC)) == (Modifier.PUBLIC | Modifier.STATIC)))
+        {
+            requestMethods.add(createMethod);
         }
     }
 }
