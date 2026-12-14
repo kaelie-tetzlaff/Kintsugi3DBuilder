@@ -157,7 +157,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
         long randomSeed = resources.getViewSet().getProjectSettings().getLong("randomSeed");
 
         sampledDir = new File(projectCacheDirectory,
-            String.format("%s%d-%d-%d-%d-%s",
+            String.format("%s%dx%d-%d-%d-%s",
                 SAMPLED_PREFIX, settings.getTextureWidth(), settings.getTextureHeight(), randomSeed,
                 settings.getSampledSize(), sampleLocationsHash.substring(0, 16)));
     }
