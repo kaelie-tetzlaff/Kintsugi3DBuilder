@@ -264,4 +264,10 @@ public final class StaticUtilities
     {
         return createConfirmDialog("");
     }
+
+    public static void makeTooltipWrappable(Tooltip tooltip)
+    {
+        tooltip.setWrapText(true);
+        tooltip.setMaxWidth(500);
+    }
 }

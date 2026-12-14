@@ -21,7 +21,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
-import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -31,21 +30,9 @@ public final class DirectoryChooserSelection extends FilesystemChooserSelection
 
     public DirectoryChooserSelection(
         SelectionPageController<?, ?> selectionPageController, Predicate<File> advanceMethod,
-        @Nullable Supplier<File> initialDirectorySupplier, Function<File, String> filenameFormatter)
+        @Nullable Supplier<File> initialDirectorySupplier)
     {
-        super(selectionPageController, advanceMethod, initialDirectorySupplier, filenameFormatter);
-    }
-
-    /**
-     * Uses a default filename formatter that includes the full path.
-     * @param selectionPageController
-     * @param advanceMethod
-     * @param initialDirectorySupplier
-     */
-    public DirectoryChooserSelection(
-        SelectionPageController<?, ?> selectionPageController, Predicate<File> advanceMethod, @Nullable Supplier<File> initialDirectorySupplier)
-    {
-        this(selectionPageController, advanceMethod, initialDirectorySupplier, File::getPath);
+        super(selectionPageController, advanceMethod, initialDirectorySupplier);
     }
 
     public @NotNull DirectoryChooser getDirectoryChooser()
