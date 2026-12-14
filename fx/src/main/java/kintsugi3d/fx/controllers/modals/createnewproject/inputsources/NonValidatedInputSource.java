@@ -15,12 +15,18 @@
 
 package kintsugi3d.fx.controllers.modals.createnewproject.inputsources;
 
+import javafx.stage.Window;
+import org.jetbrains.annotations.NotNull;
+
 import java.io.File;
 import java.util.Collection;
+import java.util.function.Consumer;
 
 public interface NonValidatedInputSource extends InputSource
 {
     File getInitialPhotosDirectory();
+
+    void clearDisabledImages();
 
     void disableImages(Collection<File> imagesToDisable);
 
@@ -29,7 +35,11 @@ public interface NonValidatedInputSource extends InputSource
      * @param directory
      * @throws Exception
      */
-    NonValidatedInputSource overrideFullResImageDirectory(File directory);
+    @NotNull NonValidatedInputSource overrideFullResImageDirectory(@NotNull File directory);
+
+    @NotNull NonValidatedInputSource clearFullResImageDirectoryOverride();
 
     ValidatedInputSource validate() throws Exception;
+
+    boolean tryValidate(Consumer<ValidatedInputSource> successCallback, Window parentWindow);
 }
