@@ -301,7 +301,7 @@ public final class RenderingBootstrap
         }
 
         // Process CLI args after the main window has loaded.
-        CLIArgsProcessor.processArgs(args);
+        CLIArgsProcessor.getInstance().processArgs(args);
 
         try
         {

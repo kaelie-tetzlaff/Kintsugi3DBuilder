@@ -22,6 +22,7 @@ import kintsugi3d.builder.rendering.*;
 import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.interactive.ProgressMonitor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,52 +34,102 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.function.Consumer;
 
 public final class CLIArgsProcessor
 {
     private static final Logger LOG = LoggerFactory.getLogger(CLIArgsProcessor.class);
+    
+    private static final CLIArgsProcessor INSTANCE = new CLIArgsProcessor();
+
+    private static final String REQUEST_ARG = "--request";
+    private static final String PROCESS_TEXTURES_ARG = "--process-textures";
+    private static final String BATCH_ARG = "--batch";
+
+    private final List<File> projectsToLoad = new ArrayList<>(1);
+    private final Collection<Runnable> requestMethods = new ArrayList<>(1);
+
+    /**
+     * For space-style arguments
+     */
+    private @Nullable Arg pendingArg;
+
+    private boolean batch;
 
     private CLIArgsProcessor()
     {
     }
+    
+    public static CLIArgsProcessor getInstance()
+    {
+        return INSTANCE;
+    }
 
-    public static void processArgs(String @NotNull ... args)
+    private static final class Arg
+    {
+        final String name;
+        final Consumer<String> valueConsumer;
+
+        private Arg(String name, Consumer<String> valueConsumer)
+        {
+            this.name = name;
+            this.valueConsumer = valueConsumer;
+        }
+
+        void accept(String value)
+        {
+            valueConsumer.accept(value);
+        }
+    }
+
+    public void processArgs(String @NotNull ... args)
     {
         if (args.length >= 1)
         {
             LOG.debug("Args: {}", Arrays.toString(args));
-
-            List<File> projectsToLoad = new ArrayList<>(1);
-            Collection<Method> requestMethods = new ArrayList<>(1);
-
+            
+            // Make sure lists are empty.
+            projectsToLoad.clear();
+            requestMethods.clear();
+            pendingArg = null;
+            
             for (String arg : args)
             {
                 if (arg.startsWith("--"))
                 {
-                    if (arg.startsWith("--request"))
+                    // Clear any previous pending arg.
+                    if (pendingArg != null)
                     {
-                        // Process the request argument
-                        try
-                        {
-                            String requestClassName = arg.substring("--request=".length());
-                            processRequestArg(requestClassName, requestMethods);
-                        }
-                        catch (ClassNotFoundException | NoSuchMethodException e)
-                        {
-                            LOG.error("Error occurred while processing --request argument.", e);
-                        }
+                        LOG.warn("Argument {} was not given a value and will be ignored.", pendingArg.name);
+                        pendingArg = null; // clear any previously pending arg, which becomes a no-op.
                     }
-                    else if ("--process-textures".equals(arg))
+
+                    if (arg.startsWith(REQUEST_ARG))
                     {
-                        try
-                        {
-                            requestMethods.add(SpecularFitRequest.class.getDeclaredMethod("create", String[].class));
-                        }
-                        catch (NoSuchMethodException e)
-                        {
-                            LOG.error("Error occurred while processing --process-textures argument.", e);
-                        }
+                        processArg(REQUEST_ARG, arg, this::handleRequestArg);
                     }
+                    else if (PROCESS_TEXTURES_ARG.equals(arg))
+                    {
+                        // Simple imperative flag -- no value processing needed.
+                        requestMethods.add(() ->
+                        {
+                            GraphicsRequestQueue requestQueue = Rendering.getRequestQueue();
+                            requestQueue.addTextureReplacementGraphicsRequest(SpecularFitRequest.createBasisAndTexturesOptimizationRequest());
+                        });
+                    }
+                    else if (BATCH_ARG.equals(arg))
+                    {
+                        batch = true;
+                    }
+                    else
+                    {
+                        LOG.warn("Argument {} was not recognized and will be ignored.", arg);
+                    }
+                }
+                else if (pendingArg != null)
+                {
+                    pendingArg.accept(arg);
+                    pendingArg = null;
                 }
                 else
                 {
@@ -89,51 +140,72 @@ public final class CLIArgsProcessor
             // TODO process all projects and request options
             Global.io().requestLoadExistingProject(projectsToLoad.get(0));
         }
-
-        // Execute command if requested, using reflection
-        if (args.length >= 2)
-        {
-            try
-            {
-                Class<?> requestClass = Class.forName(args[1]);
-                Method createMethod = requestClass.getDeclaredMethod("create", String[].class);
-                if (ProgressMonitoredGraphicsRequest.class.isAssignableFrom(createMethod.getReturnType())
-                    && ((createMethod.getModifiers() & (Modifier.PUBLIC | Modifier.STATIC)) == (Modifier.PUBLIC | Modifier.STATIC)))
-                {
-                    GraphicsRequestQueue requestQueue = Rendering.getRequestQueue();
-
-                    // Add request to the queue
-                    requestQueue.addGraphicsRequest((ProgressMonitoredGraphicsRequest) createMethod.invoke(null, (Object[]) args));
-
-                    // Quit after the request finishes
-                    // Use ImageBasedGraphicsRequest (rather than GraphicsRequest) so that it gets queued up after the actual request,
-                    // once the project has finished loading
-                    requestQueue.addBackgroundImageBasedGraphicsRequest(new ImageBasedGraphicsRequest()
-                    {
-                        @Override
-                        public <ContextType extends Context<ContextType>>
-                        void executeRequest(@NotNull ReadonlyImageBasedRenderable<ContextType> instance, @NotNull ProgressMonitor monitor)
-                        {
-                            WindowSynchronization.getInstance().quitWithoutConfirmation();
-                        }
-                    });
-                }
-            }
-            catch (ClassNotFoundException | NoSuchMethodException | IllegalAccessException | InvocationTargetException e)
-            {
-                LOG.error("Reflection error occurred processing arguments:", e);
-            }
-        }
     }
 
-    private static void processRequestArg(String requestClassName, Collection<Method> requestMethods) throws ClassNotFoundException, NoSuchMethodException
+    private static void requestCloseProject()
     {
-        Class<?> requestClass = Class.forName(requestClassName);
-        Method createMethod = requestClass.getDeclaredMethod("create", String[].class);
-        if (ProgressMonitoredGraphicsRequest.class.isAssignableFrom(createMethod.getReturnType())
-            && ((createMethod.getModifiers() & (Modifier.PUBLIC | Modifier.STATIC)) == (Modifier.PUBLIC | Modifier.STATIC)))
+        Global.io().closeProject();
+    }
+
+    private static void requestCloseApp() throws IllegalAccessException, InvocationTargetException
+    {
+        GraphicsRequestQueue requestQueue = Rendering.getRequestQueue();
+
+        // Quit after the request finishes
+        // Use ImageBasedGraphicsRequest (rather than GraphicsRequest) so that it gets queued up after the actual request,
+        // once the project has finished loading
+        requestQueue.addBackgroundImageBasedGraphicsRequest(new ImageBasedGraphicsRequest()
         {
-            requestMethods.add(createMethod);
+            @Override
+            public <ContextType extends Context<ContextType>>
+            void executeRequest(@NotNull ReadonlyImageBasedRenderable<ContextType> instance, @NotNull ProgressMonitor monitor)
+            {
+                WindowSynchronization.getInstance().quitWithoutConfirmation();
+            }
+        });
+    }
+
+    private void processArg(String argKey, String fullArg, Consumer<String> argProcessor)
+    {
+        if (fullArg.startsWith(String.format("%s=", argKey)))
+        {
+            argProcessor.accept(fullArg.substring(argKey.length() + 1));
+        }
+        else if (argKey.equals(fullArg))
+        {
+            pendingArg = new Arg(fullArg, argProcessor);
         }
     }
+
+    private void handleRequestArg(String requestClassName)
+    {
+        GraphicsRequestQueue requestQueue = Rendering.getRequestQueue();
+
+        try
+        {
+            Class<?> requestClass = Class.forName(requestClassName);
+            Method createMethod = requestClass.getDeclaredMethod("create");
+            if (ProgressMonitoredGraphicsRequest.class.isAssignableFrom(createMethod.getReturnType())
+                && ((createMethod.getModifiers() & (Modifier.PUBLIC | Modifier.STATIC)) == (Modifier.PUBLIC | Modifier.STATIC)))
+            {
+                requestMethods.add(() ->
+                {
+                    try
+                    {
+                        //noinspection ConfusingArgumentToVarargsMethod
+                        requestQueue.addGraphicsRequest((ProgressMonitoredGraphicsRequest) createMethod.invoke(null, null));
+                    }
+                    catch (IllegalAccessException | InvocationTargetException e)
+                    {
+                        LOG.error("Error running request {}.", requestClassName, e);
+                    }
+                });
+            }
+        }
+        catch (ClassNotFoundException | NoSuchMethodException e)
+        {
+            LOG.error("Error occurred while processing --request argument.", e);
+        }
+    }
+
 }
