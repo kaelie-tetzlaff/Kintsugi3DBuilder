@@ -19,17 +19,17 @@ import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.metrics.ReadonlyColorAppearanceRMSE;
 import kintsugi3d.builder.fit.decomposition.ReadonlyBasisResources;
 import kintsugi3d.builder.fit.settings.*;
-import kintsugi3d.builder.rendering.TextureReplacementGraphicsRequest;
 import kintsugi3d.builder.rendering.ReadonlyImageBasedRenderable;
+import kintsugi3d.builder.rendering.TextureReplacementGraphicsRequest;
+import kintsugi3d.builder.resources.project.ReadonlyImageBasedGraphicsResources;
+import kintsugi3d.builder.resources.project.texture.ReadonlyTextureResources;
 import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.builder.state.settings.ReadonlyGeneralSettingsModel;
-import kintsugi3d.gl.interactive.ShaderResources;
-import kintsugi3d.builder.resources.project.ReadonlyImageBasedGraphicsResources;
-import kintsugi3d.gl.interactive.ShaderProgramFactory;
-import kintsugi3d.builder.resources.project.texture.ReadonlyTextureResources;
 import kintsugi3d.builder.util.ApplicationFolders;
 import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.interactive.ProgressMonitor;
+import kintsugi3d.gl.interactive.ShaderProgramFactory;
+import kintsugi3d.gl.interactive.ShaderResources;
 import kintsugi3d.gl.interactive.UserCancellationException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -139,10 +139,8 @@ public final class SpecularFitRequest implements TextureReplacementGraphicsReque
         // Specular settings
         int specularMinWidthDiscrete = Math.round(projectSettings.getFloat("specularMinWidthFrac") * basisResolution);
         settings.setSpecularMinWidth(specularMinWidthDiscrete);
-        settings.setSpecularMaxWidth(
-            Math.round(projectSettings.getFloat("specularMaxWidthFrac") * basisResolution));
-        settings.setBasisComplexity(
-            Math.round(projectSettings.getFloat("basisComplexityFrac") * (basisResolution - specularMinWidthDiscrete + 1)));
+        settings.setSpecularMaxWidth(Math.round(projectSettings.getFloat("specularMaxWidthFrac") * basisResolution));
+        settings.setBasisComplexity(Math.round(projectSettings.getFloat("basisComplexityFrac") * (basisResolution - specularMinWidthDiscrete + 1)));
         settings.setMetallicity(projectSettings.getFloat("metallicity"));
 
         return settings;

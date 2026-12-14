@@ -19,8 +19,10 @@ import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.viewset.ViewSet;
 import kintsugi3d.builder.io.RecentProjects;
 import kintsugi3d.builder.io.ViewSetReaderFromVSET;
+import kintsugi3d.builder.resources.project.cache.ImageCache;
 import kintsugi3d.builder.state.settings.GeneralSettingsModel;
 import kintsugi3d.builder.util.ApplicationFolders;
+import kintsugi3d.util.FileHelper;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -207,7 +209,7 @@ public abstract class CacheModelBase implements CacheModel
 
     private static void clearCache(@NotNull File directory, @NotNull Consumer<File[]> deleteMethod) throws IOException
     {
-        if (!directory.isDirectory())
+        if (!FileHelper.isRealDirectory(directory))
         {
             throw new NotDirectoryException(String.format("Invalid directory: %s", directory.getAbsolutePath()));
         }
@@ -226,7 +228,7 @@ public abstract class CacheModelBase implements CacheModel
         {
             LOG.info("Deleting preview cache for {}", project);
 
-            if (!project.isDirectory())
+            if (!FileHelper.isRealDirectory(project))
             {
                 throw new NotDirectoryException(String.format("Invalid directory: %s", project.getAbsolutePath()));
             }
@@ -239,7 +241,7 @@ public abstract class CacheModelBase implements CacheModel
 
             for (File resolution : resolutions)
             {
-                if (!resolution.isDirectory())
+                if (!FileHelper.isRealDirectory(resolution))
                 {
                     throw new NotDirectoryException(String.format("Invalid directory: %s", resolution.getAbsolutePath()));
                 }
@@ -252,33 +254,17 @@ public abstract class CacheModelBase implements CacheModel
 
                 for (File image : images)
                 {
-                    // Extra check due to danger of this operation
-                    String imgName = image.toString();
-                    if (!imgName.startsWith(directory.toString()))
-                    {
-                        throw new IOException(String.format("Invalid image: %s.  Expected directory: %s",
-                            imgName, directory));
-                    }
-                    if (!imgName.toLowerCase(Locale.ROOT).endsWith(".png"))
-                    {
-                        throw new IOException(String.format("Invalid image format: %s", imgName));
-                    }
-                    if (!image.delete())
-                    {
-                        throw new IOException(String.format("Image couldn't be deleted: %s", image.getAbsolutePath()));
-                    }
+                    // Guaranteed to exist barring concurrent filesystem ops since it just came from an enumeration of files.
+                    // Extra check for file extension due to danger of this operation
+                    FileHelper.safeDeleteFileWithExtension(image, directory, ".png");
                 }
 
-                if (!resolution.delete()) // Will only work if directory is empty.
-                {
-                    throw new IOException(String.format("Directory couldn't be deleted: %s", resolution.getAbsolutePath()));
-                }
+                // Guaranteed to exist barring concurrent filesystem ops since it just came from an enumeration of files.
+                FileHelper.safeDeleteDirectory(resolution, directory); // Will only work if directory is empty.
             }
 
-            if (!project.delete()) // Will only work if directory is empty.
-            {
-                throw new IOException(String.format("Directory couldn't be deleted: %s", project.getAbsolutePath()));
-            }
+            // Guaranteed to exist barring concurrent filesystem ops, otherwise an exception would have thrown earlier.
+            FileHelper.safeDeleteDirectory(project, directory); // Will only work if directory is empty.
         }
     }
 
@@ -294,115 +280,11 @@ public abstract class CacheModelBase implements CacheModel
         }
     }
 
-    private static void deleteFitCacheFiles(@NotNull File directory, File @NotNull [] projects) throws IOException
-    {
-        for (File project : projects)
-        {
-            LOG.info("Deleting fit cache for {}", project);
-
-            if (!project.isDirectory())
-            {
-                throw new NotDirectoryException(String.format("Invalid directory: %s", project.getAbsolutePath()));
-            }
-            File[] resolutions = project.listFiles();
-            if (resolutions == null)
-            {
-                throw new NotDirectoryException(String.format("Invalid directory: %s", project.getAbsolutePath()));
-            }
-
-            for (File resolution : resolutions)
-            {
-                if (!resolution.isDirectory())
-                {
-                    throw new NotDirectoryException(String.format("Invalid directory: %s", resolution.getAbsolutePath()));
-                }
-
-                // debug.png
-                File debugImg = new File(resolution, "debug.png");
-                if (!debugImg.toString().startsWith(directory.toString()))
-                {
-                    throw new IOException(String.format("Invalid debug image: %s.  Expected directory: %s.",
-                        debugImg, directory));
-                }
-                if (!debugImg.delete())
-                {
-                    LOG.info("debug.png not found at {}", debugImg.getAbsolutePath());
-                }
-
-                // sampleLocations.txt
-                File sampleLocations = new File(resolution, "sampleLocations.txt");
-                if (!sampleLocations.toString().startsWith(directory.toString()))
-                {
-                    throw new IOException(String.format("Invalid sample locations: %s.  Expected directory: %s.",
-                        sampleLocations, directory));
-                }
-                if (!sampleLocations.delete())
-                {
-                    LOG.warn("Sample locations files couldn't be deleted: {}", sampleLocations.getAbsolutePath());
-                }
-
-                // Everything left should be chunks folders (including the sampled folder)
-                File[] chunks = resolution.listFiles();
-                if (chunks == null)
-                {
-                    throw new NotDirectoryException(String.format("Invalid directory: %s", resolution.getAbsolutePath()));
-                }
-
-                for (File chunk : chunks)
-                {
-                    if (!chunk.isDirectory())
-                    {
-                        throw new NotDirectoryException(String.format("Invalid chunk: %s", chunk.getAbsolutePath()));
-                    }
-                    File[] images = chunk.listFiles();
-                    if (images == null)
-                    {
-                        throw new NotDirectoryException(String.format("Invalid chunk: %s", chunk.getAbsolutePath()));
-                    }
-
-                    for (File image : images)
-                    {
-                        // Extra check due to danger of this operation
-                        String imgName = image.toString();
-                        if (!imgName.startsWith(directory.toString()))
-                        {
-                            throw new IOException(String.format("Invalid image: %s.  Expected directory: %s,",
-                                imgName, directory));
-                        }
-                        if (!imgName.toLowerCase(Locale.ROOT).endsWith(".png"))
-                        {
-                            throw new IOException(String.format("Invalid image format: %s", imgName));
-                        }
-                        if (!image.delete())
-                        {
-                            throw new IOException(String.format("Image couldn't be deleted: %s", image.getAbsolutePath()));
-                        }
-                    }
-
-                    if (!chunk.delete())
-                    {
-                        throw new IOException(String.format("Directory couldn't be deleted: %s", chunk.getAbsolutePath()));
-                    }
-                }
-
-                if (!resolution.delete()) // Will only work if directory is empty.
-                {
-                    throw new IOException(String.format("Directory couldn't be deleted: %s", resolution.getAbsolutePath()));
-                }
-            }
-
-            if (!project.delete()) // Will only work if directory is empty.
-            {
-                throw new IOException(String.format("Directory couldn't be deleted: %s", project.getAbsolutePath()));
-            }
-        }
-    }
-
     private static void tryDeleteFitCacheFiles(@NotNull File directory, File @NotNull [] projects)
     {
         try
         {
-            deleteFitCacheFiles(directory, projects);
+            ImageCache.deleteFitCacheFiles(directory, projects);
         }
         catch (IOException e)
         {
@@ -439,12 +321,12 @@ public abstract class CacheModelBase implements CacheModel
                 {
                     File directory = deleteMethod.getKey();
 
-                    if (directory.isDirectory())
+                    if (FileHelper.isRealDirectory(directory))
                     {
                         // Select only cache directories that are not in the recently opened projects welcome dialogue.
                         Collection<File> deletableProjects = new HashSet<>(0);
-                        List<File> nonRecentProjects = new ArrayList<>(Arrays.asList(listFiles(directory)));
-                        List<File> oldProjects = new ArrayList<>(Arrays.asList(listFiles(directory)));
+                        List<File> nonRecentProjects = new ArrayList<>(Arrays.asList(listFilesOrThrow(directory)));
+                        List<File> oldProjects = new ArrayList<>(Arrays.asList(listFilesOrThrow(directory)));
 
                         if (settingsModel.getBoolean("recentPromptEnabled"))
                         {
@@ -526,7 +408,7 @@ public abstract class CacheModelBase implements CacheModel
         }
     }
 
-    private static File @NotNull [] listFiles(@NotNull File directory)
+    private static File @NotNull [] listFilesOrThrow(@NotNull File directory)
     {
         return Objects.requireNonNull(directory.listFiles(), "An error occurred while listing files in the cache directory.");
     }
@@ -704,7 +586,7 @@ public abstract class CacheModelBase implements CacheModel
         // but all need to be cleaned up when cleaning down to a size limit.
         for (File directory : getDeleteMethods().keySet())
         {
-            for (File projectCacheDir : listFiles(directory))
+            for (File projectCacheDir : listFilesOrThrow(directory))
             {
                 // The project cache directory name should be the same regardless of which cache (i.e. preview or fit) is being cleaned.
                 String projectID = projectCacheDir.getName();
@@ -1012,14 +894,14 @@ public abstract class CacheModelBase implements CacheModel
     protected static int getNumCachedProjects()
     {
         return getCleanableCacheDirectories().stream()
-            .mapToInt(dir -> dir.exists() ? listFiles(dir).length : 0)
+            .mapToInt(dir -> dir.exists() ? listFilesOrThrow(dir).length : 0)
             .max().orElse(0);
     }
 
     protected static boolean checkOldFilesExist()
     {
         Collection<File> cacheFiles = getCleanableCacheDirectories().stream()
-            .flatMap(dir -> dir.exists() ? Arrays.stream(listFiles(dir)) : Stream.of())
+            .flatMap(dir -> dir.exists() ? Arrays.stream(listFilesOrThrow(dir)) : Stream.of())
             .collect(Collectors.toList());
 
         Instant limit = LocalDateTime.now().minusDays(Global.state().getSettingsModel().getInt("fileAgeLimit"))

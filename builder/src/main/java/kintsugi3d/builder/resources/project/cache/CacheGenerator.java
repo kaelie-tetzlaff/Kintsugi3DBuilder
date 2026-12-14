@@ -13,23 +13,17 @@
  * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
-package kintsugi3d.builder.resources.project;
+package kintsugi3d.builder.resources.project.cache;
 
-import java.io.File;
+import java.io.IOException;
 
-public interface ReadonlyImageCacheSettings
+@FunctionalInterface
+interface CacheGenerator
 {
-    File getCacheParentDirectory();
+    void accept(ImageBlock imageBlock) throws IOException;
 
-    int getTextureWidth();
-
-    int getTextureHeight();
-
-    int getTextureSubdiv();
-
-    int getSampledSize();
-
-    int getBlockStartX(int i);
-
-    int getBlockStartY(int j);
+    @SuppressWarnings("RedundantThrows")
+    default void finish() throws IOException
+    {
+    }
 }

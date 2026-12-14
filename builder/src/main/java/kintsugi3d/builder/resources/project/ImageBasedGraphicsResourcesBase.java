@@ -21,12 +21,15 @@ import kintsugi3d.builder.core.viewset.ViewSet;
 import kintsugi3d.builder.fit.decomposition.BasisMaterialInfo;
 import kintsugi3d.builder.io.ReadonlyLoadOptionsModel;
 import kintsugi3d.builder.io.events.ProjectProcessedListener;
+import kintsugi3d.builder.resources.project.cache.ImageCache;
+import kintsugi3d.builder.resources.project.cache.ReadonlyImageCacheSettings;
 import kintsugi3d.builder.resources.project.events.TexturesReplacedListener;
 import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.builder.util.events.EventListeners;
 import kintsugi3d.builder.util.events.MappedChange;
 import kintsugi3d.builder.util.events.Observer;
 import kintsugi3d.gl.core.Context;
+import kintsugi3d.gl.core.ManagedResource;
 import kintsugi3d.gl.geometry.GeometryResources;
 import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
@@ -35,7 +38,8 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 
-abstract class ImageBasedGraphicsResourcesBase<ContextType extends Context<ContextType>> implements ImageBasedGraphicsResources<ContextType>
+public abstract class ImageBasedGraphicsResourcesBase<ContextType extends Context<ContextType>>
+    implements ReadonlyImageBasedGraphicsResources<ContextType>, ManagedResource
 {
     private final GraphicsResourcesCommon<ContextType> commonResources;
 
@@ -44,13 +48,13 @@ abstract class ImageBasedGraphicsResourcesBase<ContextType extends Context<Conte
      */
     private final boolean ownerOfCommonResources;
 
-    ImageBasedGraphicsResourcesBase(GraphicsResourcesCommon<ContextType> commonResources, boolean ownerOfCommonResources)
+    protected ImageBasedGraphicsResourcesBase(GraphicsResourcesCommon<ContextType> commonResources, boolean ownerOfCommonResources)
     {
         this.commonResources = commonResources;
         this.ownerOfCommonResources = ownerOfCommonResources;
     }
 
-    final GraphicsResourcesCommon<ContextType> getCommonResources()
+    public final GraphicsResourcesCommon<ContextType> getCommonResources()
     {
         return commonResources;
     }
@@ -93,6 +97,7 @@ abstract class ImageBasedGraphicsResourcesBase<ContextType extends Context<Conte
      * @return
      * @throws IOException
      */
+    @Override
     public final @NotNull SingleCalibratedImageResource<ContextType> createSingleImageResource(@NotNull View view, @NotNull ReadonlyLoadOptionsModel loadOptions)
         throws IOException
     {
@@ -103,14 +108,7 @@ abstract class ImageBasedGraphicsResourcesBase<ContextType extends Context<Conte
     public final @NotNull ImageCache<ContextType> cache(@NotNull ReadonlyImageCacheSettings settings, @NotNull ProgressMonitor monitor)
         throws IOException, UserCancellationException
     {
-        ImageCache<ContextType> cache = new ImageCache<>(this, settings);
-
-        if (!cache.isInitialized())
-        {
-            cache.initialize(monitor);
-        }
-
-        return cache;
+        return ImageCache.create(this, settings, monitor);
     }
 
     @Override
@@ -135,12 +133,6 @@ abstract class ImageBasedGraphicsResourcesBase<ContextType extends Context<Conte
     public final @NotNull EventListeners<TexturesReplacedListener> texturesReplacedListeners()
     {
         return commonResources.texturesReplacedListeners();
-    }
-
-    @Override
-    public final void replaceTextureResources(TextureResources<ContextType> textureResources)
-    {
-        commonResources.replaceTextureResources(textureResources);
     }
 
     @SuppressWarnings("DesignForExtension")

@@ -68,7 +68,7 @@ public final class SearchableListView<T> extends SearchableView
         listView.getItems().clear();
         listView.getItems().addAll(backup);
 
-        String searchTxt = getSearchTextInput().getText().trim();
+        String searchTxt = getSearchTextInput().getText().strip();
         if (searchTxt.isBlank())
         {
             return;

@@ -837,6 +837,10 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
         {
             currentInstance.close();
         }
+
+        renderableInstance = null;
+        loadedViewSet = null;
+        loadedGeometry = null;
     }
 
     private static final class RenderViewCameraModel implements ReadonlyCameraModel

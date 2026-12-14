@@ -21,6 +21,7 @@ import kintsugi3d.builder.core.texture.StandardTexture;
 import kintsugi3d.builder.io.gltf.MaterialExporter;
 import kintsugi3d.builder.io.gltf.StandardTextureExport;
 import kintsugi3d.builder.util.ApplicationFolders;
+import kintsugi3d.util.FileHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -83,11 +84,11 @@ public class BlenderExporter extends MaterialExporter
         {
             // Delete "corrupt" files
             // A little hacky, but MaterialExporter cannot affect ModelExporter in this method without a serious refactor
-            model.delete();
-            normal.delete();
-            diffuse.delete();
-            specular.delete();
-            roughness.delete();
+            FileHelper.trySafeDeleteFile(model, outputDirectory);
+            FileHelper.trySafeDeleteFile(normal, outputDirectory);
+            FileHelper.trySafeDeleteFile(diffuse, outputDirectory);
+            FileHelper.trySafeDeleteFile(specular, outputDirectory);
+            FileHelper.trySafeDeleteFile(roughness, outputDirectory);
             throw new UncheckedIOException(new IOException(
                 String.format("Can't find Blender, check Application Settings.  Expected location: %s", blenderLocation)));
         }

@@ -30,7 +30,14 @@ public interface GeneralSettingsModel extends ReadonlyGeneralSettingsModel
 {
     <T> void set(String name, @Nullable T value);
     void copyAllFrom(ReadonlyGeneralSettingsModel other);
+
     void createSetting(String name, Class<?> type, @Nullable Object initialValue, boolean serialize);
+
+    default void createSetting(String name, Class<?> type, @Nullable Object initialValue)
+    {
+        createSetting(name, type, initialValue, false);
+    }
+
     default void createBooleanSetting(String name, boolean initialValue)
     {
         createBooleanSetting(name, initialValue, false);

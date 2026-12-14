@@ -13,11 +13,14 @@
  * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
-package kintsugi3d.builder.resources.project;
+package kintsugi3d.builder.resources.project.cache;
 
 import kintsugi3d.builder.core.texture.TextureResolution;
 import kintsugi3d.builder.core.viewset.View;
 import kintsugi3d.builder.io.TextureLoadOptions;
+import kintsugi3d.builder.resources.project.ColorAppearanceMode;
+import kintsugi3d.builder.resources.project.GraphicsResourcesCommon;
+import kintsugi3d.builder.resources.project.ImageBasedGraphicsResourcesBase;
 import kintsugi3d.gl.builders.ColorTextureBuilder;
 import kintsugi3d.gl.builders.ProgramBuilder;
 import kintsugi3d.gl.core.*;

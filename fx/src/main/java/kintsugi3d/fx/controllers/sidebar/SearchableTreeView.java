@@ -63,7 +63,7 @@ public final class SearchableTreeView extends SearchableView
     {
         treeView.setRoot(deepCopy(backupRoot));
 
-        String searchTxt = getSearchTextInput().getText().trim();
+        String searchTxt = getSearchTextInput().getText().strip();
         if (searchTxt.isBlank())
         {
             treeView.getRoot().setExpanded(true);

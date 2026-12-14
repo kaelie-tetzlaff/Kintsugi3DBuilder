@@ -24,6 +24,9 @@ import kintsugi3d.gl.vecmath.Matrix4;
 import kintsugi3d.gl.vecmath.Vector3;
 import kintsugi3d.gl.vecmath.Vector4;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -37,6 +40,8 @@ import java.util.*;
  */
 public final class ViewSetReaderFromVSET implements ViewSetReader
 {
+    private static final Logger LOG = LoggerFactory.getLogger(ViewSetReaderFromVSET.class);
+
     private static final ViewSetReaderFromVSET INSTANCE = new ViewSetReaderFromVSET();
 
     public static ViewSetReaderFromVSET getInstance()
@@ -87,7 +92,8 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                 switch(id)
                 {
                     case "U":
-                        builder.setUUID(UUID.fromString(scanner.nextLine().trim()));
+                        // Use more aggressive strip() for maximal likelihood of parse success
+                        builder.setUUID(UUID.fromString(scanner.nextLine().strip()));
                         break;
                     case "c":
                     {
@@ -133,6 +139,7 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                     }
                     case "m":
                     {
+                        // Use less aggressive trim() to behave consistently on file paths with Unicode characters regardless of locale.
                         String original = scanner.nextLine().trim();
                         builder.setGeometryFileName(makePortableFilePath(original));
                             // ^ allow portability from Windows to Mac/Linux and vice-versa
@@ -140,18 +147,21 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                     }
                     case "M":
                     {
+                        // Use less aggressive trim() to behave consistently on file paths with Unicode characters regardless of locale.
                         builder.setRelativeMasksPathName(makePortableFilePath(scanner.nextLine().trim()));
                         // ^ allow portability from Windows to Mac/Linux and vice-versa
                         break;
                     }
                     case "I":
                     {
+                        // Use less aggressive trim() to behave consistently on file paths with Unicode characters regardless of locale.
                         builder.setRelativeFullResImagePathName(makePortableFilePath(scanner.nextLine().trim()));
                         // ^ allow portability from Windows to Mac/Linux and vice-versa
                         break;
                     }
                     case "i":
                     {
+                        // Use less aggressive trim() to behave consistently on file paths with Unicode characters regardless of locale.
                         String filePath = makePortableFilePath(scanner.nextLine().trim());
                         File absoluteFile = new File(filePath);
 
@@ -171,6 +181,7 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                     }
                     case "t":
                     {
+                        // Use less aggressive trim() to behave consistently on file paths with Unicode characters regardless of locale.
                         builder.setRelativeSupportingFilesPathName(makePortableFilePath(scanner.nextLine().trim()));
                         // ^ allow portability from Windows to Mac/Linux and vice-versa
                         break;
@@ -315,6 +326,7 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                         int projectionId = scanner.nextInt();
                         int lightId = scanner.nextInt();
 
+                        // Use less aggressive trim() to behave consistently on file paths with Unicode characters regardless of locale.
                         String imgFilename = makePortableFilePath(scanner.nextLine().trim());
 
                         if ("vd".equals(id))
@@ -336,6 +348,7 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                     {
                         int cameraId = scanner.nextInt();
 
+                        // Use less aggressive trim() to behave consistently on file paths with Unicode characters regardless of locale.
                         String imgFilename = makePortableFilePath(scanner.nextLine().trim());
                         // ^ allow portability from Windows to Mac/Linux and vice-versa
 
@@ -349,7 +362,8 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                             Class<?> type = settings.getType(name);
                             if (type.isAssignableFrom(String.class))
                             {
-                                settings.set(name, scanner.next());
+                                // Use less aggressive trim() to behave consistently on strings with Unicode characters regardless of locale.
+                                settings.set(name, scanner.nextLine().trim());
                             }
                             else if (type.isAssignableFrom(Boolean.class))
                             {
@@ -357,43 +371,42 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                                 settings.set(name, Boolean.parseBoolean(scanner.next()));
                                 scanner.nextLine(); // Ignore rest of line
                             }
-                            else if (type.isAssignableFrom(Double.class))
+                            else if (Number.class.isAssignableFrom(type))
                             {
-                                // integer setting
-                                settings.set(name, Double.parseDouble(scanner.next()));
-                                scanner.nextLine(); // Ignore rest of line
+                                // Must be a number.
+                                Number nextNumber = tryNextNumber(scanner);
+                                @SuppressWarnings("unchecked")
+                                Number convertedValue = convertNumber(nextNumber, (Class<? extends Number>) type);
+
+                                if (convertedValue != null)
+                                {
+                                    settings.set(name, convertedValue);
+                                    scanner.nextLine(); // Ignore rest of line
+                                }
+                                else if (nextNumber != null)
+                                {
+                                    LOG.warn("Could not parse setting \"{}={}\" as numeric type {}.", name, nextNumber, type);
+                                    scanner.nextLine(); // Ignore rest of line
+                                }
+                                else
+                                {
+                                    LOG.warn("Could not parse setting \"{}\" as any numeric type: {}", name, scanner.nextLine());
+                                }
                             }
-                            else if (type.isAssignableFrom(Float.class))
+                            else
                             {
-                                // integer setting
-                                settings.set(name, Float.parseFloat(scanner.next()));
-                                scanner.nextLine(); // Ignore rest of line
+                                LOG.warn("Setting type for \"{}\" not supported in view set files: {}", name, type);
                             }
-                            else if (type.isAssignableFrom(Long.class))
-                            {
-                                // integer setting
-                                settings.set(name, Long.parseLong(scanner.next()));
-                                scanner.nextLine(); // Ignore rest of line
-                            }
-                            else if (type.isAssignableFrom(Integer.class))
-                            {
-                                settings.set(name, Integer.parseInt(scanner.next()));
-                                scanner.nextLine(); // Ignore rest of line
-                            }
-                            else if (type.isAssignableFrom(Short.class))
-                            {
-                                settings.set(name, Short.parseShort(scanner.next()));
-                                scanner.nextLine(); // Ignore rest of line
-                            }
-                            else if (type.isAssignableFrom(Byte.class))
-                            {
-                                settings.set(name, Byte.parseByte(scanner.next()));
-                                scanner.nextLine(); // Ignore rest of line
-                            }
+                        }
+                        else
+                        {
+                            LOG.warn("Setting does not exist: {}", name);
+                            scanner.nextLine();
                         }
                         break;
                     case "zr":
                         // resource file
+                        // Use less aggressive trim() to behave consistently on file paths with Unicode characters regardless of locale.
                         resourceMap.put(scanner.next(), new File(makePortableFilePath(scanner.nextLine().trim())));
                         break;
                     default:
@@ -418,6 +431,95 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
 
         builder.setTonemapping(linearLuminanceValues, encodedLuminanceValues);
         return builder;
+    }
+
+    private static @Nullable Number tryNextNumber(Scanner scanner)
+    {
+        if (scanner.hasNextInt())
+        {
+            return scanner.nextInt();
+        }
+        else if (scanner.hasNextLong())
+        {
+            return scanner.nextLong();
+        }
+        else if (scanner.hasNextDouble())
+        {
+            return scanner.nextDouble();
+        }
+        else if (scanner.hasNextFloat())
+        {
+            // Only necessary for formatting like "0.5f"
+            return scanner.nextFloat();
+        }
+        else
+        {
+            return null;
+        }
+    }
+
+    private static @Nullable Number convertNumber(@Nullable Number number, Class<? extends Number> type)
+    {
+        if (number == null || type.isAssignableFrom(number.getClass()))
+        {
+            // Avoid changes if not necessary (if the types already match, or type is generic enough it doesn't matter).
+            return number;
+        }
+        else
+        {
+            // If we didn't fall into the first case, then type is not assignable from number (whose type is a concrete subclass of Number).
+            // Therefore, the only other possibility that can possibly be satisfied is that it is a specific subclass that we can convert to.
+            // Order should not matter for these cases since only one of these type conditions can be satisfied at a time.
+            if (type == Double.class)
+            {
+                return number.doubleValue();
+            }
+            else if (type == Float.class)
+            {
+                return number.floatValue();
+            }
+            else
+            {
+                long longValue = number.longValue();
+                double doubleValue = number.doubleValue();
+
+                // Make sure that if the number is floating-point, it can be converted to an integral value exactly.
+                //noinspection FloatingPointEquality
+                if ((!(number instanceof Double) && !(number instanceof Float)) ||
+                    // Long.MAX_VALUE is a special edge case that is not representable as a double
+                    // but passes the equality test due to how Long.MAX_VALUE is rounded up to a double.
+                    // Long.MIN_VALUE is ambiguous between truly equalling -2^63,
+                    // or a lower number like -2^63 - 1 which is forced to a double but rounds to -2^63.
+                    // The asymmetry of checking longs at the lower bound and doubles at the upper bound
+                    // is necessary due to the fact that -2^63 is exactly representable as a double, while 2^63 - 1 is not.
+                    // This does mean that Long.MIN_VALUE represented as a double cannot go through this conversion,
+                    // despite being technically numerically equal.
+                    // Hence the range that can be converted from double to long is the symmetric bounds [-2^63+1024, 2^63-1024]
+                    // (excluding numbers unrepresentable as a double due to rounding).
+                    ((double)longValue == doubleValue && longValue != Long.MIN_VALUE && doubleValue != (double)Long.MAX_VALUE))
+                {
+                    if (type == Long.class)
+                    {
+                        return longValue;
+                    }
+                    else if (type == Integer.class)
+                    {
+                        return longValue >= Integer.MIN_VALUE && longValue <= Integer.MAX_VALUE ? number.intValue() : null;
+                    }
+                    else if (type == Short.class)
+                    {
+                        return longValue >= Short.MIN_VALUE && longValue <= Short.MAX_VALUE ? number.shortValue() : null;
+                    }
+                    else if (type == Byte.class)
+                    {
+                        return longValue >= Byte.MIN_VALUE && longValue <= Byte.MAX_VALUE ? number.byteValue() : null;
+                    }
+                }
+
+                // Failure case
+                return null;
+            }
+        }
     }
 
     private static @NotNull String makePortableFilePath(@NotNull String original)

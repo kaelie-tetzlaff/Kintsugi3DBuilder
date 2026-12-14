@@ -16,14 +16,18 @@
 package kintsugi3d.builder.resources.project;
 
 import kintsugi3d.builder.core.viewset.ReadonlyViewSet;
+import kintsugi3d.builder.core.viewset.View;
+import kintsugi3d.builder.io.ReadonlyLoadOptionsModel;
 import kintsugi3d.builder.io.events.ProjectProcessedListener;
+import kintsugi3d.builder.resources.project.cache.ImageCache;
+import kintsugi3d.builder.resources.project.cache.ReadonlyImageCacheSettings;
 import kintsugi3d.builder.resources.project.events.TexturesReplacedListener;
 import kintsugi3d.builder.resources.project.stream.GraphicsStreamFactory;
 import kintsugi3d.builder.resources.project.texture.ReadonlyTextureResources;
 import kintsugi3d.builder.util.events.EventListeners;
 import kintsugi3d.gl.core.Context;
-import kintsugi3d.gl.interactive.ShaderResources;
 import kintsugi3d.gl.interactive.ProgressMonitor;
+import kintsugi3d.gl.interactive.ShaderResources;
 import kintsugi3d.gl.interactive.UserCancellationException;
 import kintsugi3d.gl.vecmath.IntVector2;
 import org.jetbrains.annotations.NotNull;
@@ -70,6 +74,9 @@ public interface ReadonlyImageBasedGraphicsResources<ContextType extends Context
     {
         return new GraphicsStreamFactory<>(this);
     }
+
+    @NotNull SingleCalibratedImageResource<ContextType> createSingleImageResource(@NotNull View view, @NotNull ReadonlyLoadOptionsModel loadOptions)
+        throws IOException;
 
     ImageCache<ContextType> cache(ReadonlyImageCacheSettings settings, @NotNull ProgressMonitor monitor) throws IOException, UserCancellationException;
 }

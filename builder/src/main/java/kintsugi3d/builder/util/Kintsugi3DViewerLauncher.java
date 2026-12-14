@@ -124,6 +124,7 @@ public final class Kintsugi3DViewerLauncher
 
         if (viewerLocation.isPresent())
         {
+            // Use less aggressive trim() to behave consistently on file paths with Unicode characters regardless of locale.
             File directory = new File(viewerLocation.get().trim());
 
             if (directory.exists() && directory.isDirectory())

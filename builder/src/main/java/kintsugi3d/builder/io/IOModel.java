@@ -27,6 +27,7 @@ import kintsugi3d.builder.io.metashape.MetashapeModel;
 import kintsugi3d.builder.io.metashape.MetashapeTextures;
 import kintsugi3d.builder.rendering.ReadonlyImageBasedRenderable;
 import kintsugi3d.builder.rendering.Rendering;
+import kintsugi3d.builder.resources.project.cache.ImageCache;
 import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.builder.state.shader.ShaderInfo;
 import kintsugi3d.builder.util.ApplicationFolders;
@@ -440,6 +441,10 @@ public class IOModel implements IO
     public final void saveProject(@NotNull File projectFile, @Nullable Runnable finishedCallback) throws IOException
     {
         ViewSet viewSet = getLoadedViewSet();
+
+        // Remember original sample locations file before changing the view set location.
+        File originalSampleLocations = ImageCache.getSampleLocationsFile(viewSet);
+
         setViewsetDirectories(projectFile, viewSet);
 
         progressMonitor.setStageCount(1);
@@ -474,6 +479,21 @@ public class IOModel implements IO
 
         currentProjectFile = projectFile;
         projectSaved.notify(new ProjectSavedEvent(projectFile.getName()));
+
+        File newSampleLocations = ImageCache.getSampleLocationsFile(viewSet);
+
+        // After setting new root directory, copy original sample locations file to new location if they're not the same.
+        if (originalSampleLocations.exists() && !Objects.equals(originalSampleLocations, newSampleLocations))
+        {
+            try
+            {
+                Files.copy(originalSampleLocations.toPath(), newSampleLocations.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+            catch (IOException e)
+            {
+                LOG.error("Error occurred while copying sample locations file.", e);
+            }
+        }
 
         // Export glTF for Kintsugi 3D Viewer even if not requested
         // TODO: ensure that GLTF texture filenames match default material texture names;

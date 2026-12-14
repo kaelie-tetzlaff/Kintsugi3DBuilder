@@ -100,7 +100,7 @@ public final class SpecularFitSerializer
                     out.print(material.evaluateSpecularRed(m));
                 }
 
-                out.println();
+                out.print('\n');
 
                 // Green
                 if (isEnabled)
@@ -118,7 +118,7 @@ public final class SpecularFitSerializer
                     out.print(material.evaluateSpecularGreen(m));
                 }
 
-                out.println();
+                out.print('\n');
 
                 // Blue
                 if (isEnabled)
@@ -136,7 +136,7 @@ public final class SpecularFitSerializer
                     out.print(material.evaluateSpecularBlue(m));
                 }
 
-                out.println();
+                out.print('\n');
             }
 
             // Write diffuse last for consistency with prior versions
@@ -156,7 +156,7 @@ public final class SpecularFitSerializer
                     out.printf("DiffuseDisabled#%s, %f, %f, %f", name, diffuseColor.x, diffuseColor.y, diffuseColor.z);
                 }
 
-                out.println();
+                out.print('\n');
             }
         }
         catch (IOException e)
