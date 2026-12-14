@@ -22,6 +22,7 @@ import javafx.scene.control.*;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import kintsugi3d.fx.util.StaticUtilities;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -69,6 +70,7 @@ public abstract class SelectionPageController<T, PageType extends Page<?, ?>> ex
 
         // Tooltip in case text is truncated.
         Tooltip tooltip = new Tooltip();
+        StaticUtilities.makeTooltipWrappable(tooltip);
         tooltip.textProperty().bind(selectionDetailsLabel.textProperty());
         selectionDetailsLabel.setTooltip(tooltip);
 
