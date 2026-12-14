@@ -485,7 +485,14 @@ public class IOModel implements IO
         // After setting new root directory, copy original sample locations file to new location if they're not the same.
         if (originalSampleLocations.exists() && !Objects.equals(originalSampleLocations, newSampleLocations))
         {
-            Files.copy(originalSampleLocations.toPath(), newSampleLocations.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            try
+            {
+                Files.copy(originalSampleLocations.toPath(), newSampleLocations.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+            catch (IOException e)
+            {
+                LOG.error("Error occurred while copying sample locations file.", e);
+            }
         }
 
         // Export glTF for Kintsugi 3D Viewer even if not requested
