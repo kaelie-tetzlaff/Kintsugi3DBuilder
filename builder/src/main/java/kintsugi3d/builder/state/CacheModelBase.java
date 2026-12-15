@@ -374,7 +374,7 @@ public abstract class CacheModelBase implements CacheModel
                                 && cacheSizeGB > 0 && cacheSizeGB > settingsModel.getFloat("cacheSizeLimit"))
                             {
                                 // This method will keep deleting projects until we're within the cache size limit.
-                                cleanUpBySizeLimit();
+                                tryCleanUpBySizeLimit();
 
                                 // Refresh the cache size again to display the final reduced size.
                                 // Force a refresh if a cache size calculation is in progress to make sure that it doesn't get stuck on stale data.
@@ -448,7 +448,19 @@ public abstract class CacheModelBase implements CacheModel
         }
     }
 
-    private void cleanUpBySizeLimit()
+    private void tryCleanUpBySizeLimit()
+    {
+        try
+        {
+            cleanUpBySizeLimit();
+        }
+        catch (IOException e)
+        {
+            handleCacheCleanupError(e);
+        }
+    }
+
+    private void cleanUpBySizeLimit() throws IOException
     {
         Map<String, Collection<File>> cleanableCacheProjects = getCleanableCacheProjects();
 
@@ -494,7 +506,7 @@ public abstract class CacheModelBase implements CacheModel
                         {
                             try
                             {
-                                cleanUpBySizeLimit();
+                                tryCleanUpBySizeLimit();
                             }
                             finally
                             {
@@ -574,7 +586,7 @@ public abstract class CacheModelBase implements CacheModel
         LOG.warn("Another cache cleanup process is already running.");
     }
 
-    private static @NotNull Map<String, Collection<File>> getCleanableCacheProjects()
+    private static @NotNull Map<String, Collection<File>> getCleanableCacheProjects() throws IOException
     {
         Map<String, Collection<File>> cleanableCacheProjects = new HashMap<>(getNumCachedProjects());
 
@@ -583,24 +595,17 @@ public abstract class CacheModelBase implements CacheModel
         // but all need to be cleaned up when cleaning down to a size limit.
         for (File directory : getDeleteMethods().keySet())
         {
-            try
+            for (File projectCacheDir : FileHelper.listNonJunkFilesOrThrow(directory))
             {
-                for (File projectCacheDir : FileHelper.listNonJunkFilesOrThrow(directory))
-                {
-                    // The project cache directory name should be the same regardless of which cache (i.e. preview or fit) is being cleaned.
-                    String projectID = projectCacheDir.getName();
-                    // i.e. a list that will contain the fit and preview directories for a given project
-                    Collection<File> projectDirList = cleanableCacheProjects.computeIfAbsent(
-                        // Create the ArrayList if not already in the map.
-                        projectID, id -> new ArrayList<>(getCleanableCacheDirectories().size()));
+                // The project cache directory name should be the same regardless of which cache (i.e. preview or fit) is being cleaned.
+                String projectID = projectCacheDir.getName();
+                // i.e. a list that will contain the fit and preview directories for a given project
+                Collection<File> projectDirList = cleanableCacheProjects.computeIfAbsent(
+                    // Create the ArrayList if not already in the map.
+                    projectID, id -> new ArrayList<>(getCleanableCacheDirectories().size()));
 
-                    // Add the current directory to the list
-                    projectDirList.add(projectCacheDir);
-                }
-            }
-            catch (IOException e)
-            {
-                handleCacheCleanupError(e);
+                // Add the current directory to the list
+                projectDirList.add(projectCacheDir);
             }
         }
         return cleanableCacheProjects;
