@@ -595,17 +595,24 @@ public abstract class CacheModelBase implements CacheModel
         // but all need to be cleaned up when cleaning down to a size limit.
         for (File directory : getDeleteMethods().keySet())
         {
-            for (File projectCacheDir : FileHelper.listNonJunkFilesOrThrow(directory))
+            if (directory.exists())
             {
-                // The project cache directory name should be the same regardless of which cache (i.e. preview or fit) is being cleaned.
-                String projectID = projectCacheDir.getName();
-                // i.e. a list that will contain the fit and preview directories for a given project
-                Collection<File> projectDirList = cleanableCacheProjects.computeIfAbsent(
-                    // Create the ArrayList if not already in the map.
-                    projectID, id -> new ArrayList<>(getCleanableCacheDirectories().size()));
+                for (File projectCacheDir : FileHelper.listNonJunkFilesOrThrow(directory))
+                {
+                    // The project cache directory name should be the same regardless of which cache (i.e. preview or fit) is being cleaned.
+                    String projectID = projectCacheDir.getName();
+                    // i.e. a list that will contain the fit and preview directories for a given project
+                    Collection<File> projectDirList = cleanableCacheProjects.computeIfAbsent(
+                        // Create the ArrayList if not already in the map.
+                        projectID, id -> new ArrayList<>(getCleanableCacheDirectories().size()));
 
-                // Add the current directory to the list
-                projectDirList.add(projectCacheDir);
+                    // Add the current directory to the list
+                    projectDirList.add(projectCacheDir);
+                }
+            }
+            else
+            {
+                LOG.info("Cache directory {} does not exist; skipping.", directory);
             }
         }
         return cleanableCacheProjects;
