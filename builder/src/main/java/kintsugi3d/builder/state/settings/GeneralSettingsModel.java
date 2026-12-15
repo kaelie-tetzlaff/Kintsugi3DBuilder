@@ -23,11 +23,25 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
+import java.util.Locale;
+import java.util.regex.Pattern;
 
 @JsonSerialize(as = GeneralSettingsModel.class, using = SettingsModelSerializer.class)
 @JsonDeserialize(as = GeneralSettingsModel.class, using = SettingsModelDeserializer.class)
 public interface GeneralSettingsModel extends ReadonlyGeneralSettingsModel
 {
+    Pattern SPACER_PATTERN = Pattern.compile("[-_]");
+
+    /**
+     * Convert to lowercase and removes hyphens and underscores to get the canonical name of a setting.
+     * @param argName
+     * @return
+     */
+    static @NotNull String getCanonicalName(String argName)
+    {
+        return SPACER_PATTERN.matcher(argName.toLowerCase(Locale.ROOT)).replaceAll("");
+    }
+
     <T> void set(String name, @Nullable T value);
     void copyAllFrom(ReadonlyGeneralSettingsModel other);
 
