@@ -15,9 +15,9 @@
 
 package kintsugi3d.builder.io.usdz;
 
+import de.javagl.jgltf.impl.v2.TextureInfo;
 import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.texture.StandardTexture;
-import kintsugi3d.builder.core.texture.TextureInfo;
 import kintsugi3d.builder.io.gltf.MaterialExporter;
 import kintsugi3d.builder.io.gltf.StandardTextureExport;
 import kintsugi3d.builder.util.ApplicationFolders;
@@ -157,7 +157,7 @@ public abstract class USDZExporter extends MaterialExporter
         // Cleanup temp files
         try
         {
-            for (TextureInfo texture : getTextureResources().getTextures().keySet())
+            for (kintsugi3d.builder.core.texture.TextureInfo texture : getTextureResources().getTextures().keySet())
             {
                 String textureName = texture.name;
                 if (textureName != null)
