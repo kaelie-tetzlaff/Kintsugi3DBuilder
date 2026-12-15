@@ -36,13 +36,13 @@ public class MetashapeDocument
 {
     private static final Logger LOG = LoggerFactory.getLogger(MetashapeDocument.class);
 
-    private final String psxFilePath;
+    private final @NotNull String psxFilePath;
 
-    private List<MetashapeChunk> chunks;
+    private @Nullable List<MetashapeChunk> chunks;
 
     private int activeChunkID;
 
-    public MetashapeDocument(String path)
+    public MetashapeDocument(@NotNull String path)
     {
         psxFilePath = path;
 
@@ -95,7 +95,8 @@ public class MetashapeDocument
 
     public final @Nullable String getChunkNameFromID(int id)
     {
-        Optional<@NotNull MetashapeChunk> chunk = chunks.stream()
+        Optional<@NotNull MetashapeChunk> chunk =
+            getChunks().stream()
             .filter(c -> c.getID() == id)
             .findFirst();
 
@@ -149,19 +150,26 @@ public class MetashapeDocument
         return new File(psxFilePath);
     }
 
-    public final String getPsxFilePath()
+    public final @NotNull String getPsxFilePath()
     {
         return psxFilePath;
     }
 
     public final @NotNull List<MetashapeChunk> getChunks()
     {
-        return Collections.unmodifiableList(chunks);
+        return Collections.unmodifiableList(
+            Objects.requireNonNull(chunks, "Chunks were not successfully loaded."));
     }
+
+    public final @Nullable List<MetashapeChunk> tryGetChunks()
+    {
+        return chunks == null ? null : Collections.unmodifiableList(chunks);
+    }
+
 
     public final void selectChunk(@Nullable String selectedChunkLabel)
     {
-        chunks.stream()
+        getChunks().stream()
             .filter(chunk -> Objects.equals(chunk.getLabel(), selectedChunkLabel))
             .findFirst()
             .ifPresent(metashapeChunk -> activeChunkID = metashapeChunk.getID());
@@ -169,7 +177,7 @@ public class MetashapeDocument
 
     public final @Nullable MetashapeChunk getSelectedChunk()
     {
-        return chunks.stream()
+        return getChunks().stream()
             .filter(chunk -> chunk.getID() == activeChunkID)
             .findFirst()
             .orElse(null);
