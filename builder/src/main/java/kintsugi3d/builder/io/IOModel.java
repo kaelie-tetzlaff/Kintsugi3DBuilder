@@ -209,23 +209,48 @@ public class IOModel implements IO
         return currentProjectFile != null;
     }
 
-    private static void notifyCallback(Runnable finishedCallback, Consumer<Throwable> errorCallback, @Nullable Throwable failure)
+    private static void notifyCallback(Runnable finishedCallback)
     {
         try
         {
-            if (failure == null)
-            {
-                finishedCallback.run();
-            }
-            else
-            {
-                errorCallback.accept(failure);
-            }
+            finishedCallback.run();
         }
-        catch (RuntimeException | AssertionError e)
+        catch (RuntimeException e)
         {
-            LOG.error("Project load callback failed.", e);
+            callbackFailed(e);
         }
+        catch (AssertionError e)
+        {
+            callbackFailed(e);
+            throw e;
+        }
+    }
+
+    private static void notifyCallback(Consumer<Throwable> errorCallback, @NotNull Throwable failure)
+    {
+        try
+        {
+            errorCallback.accept(failure);
+        }
+        catch (RuntimeException e)
+        {
+            callbackFailed(e);
+        }
+        catch (AssertionError e)
+        {
+            callbackFailed(e);
+            throw e;
+        }
+    }
+
+    private static void callbackFailed(Throwable e)
+    {
+        LOG.error("Project load callback failed.", e);
+    }
+
+    private void requestLoad(Runnable loader, Consumer<Throwable> errorCallback)
+    {
+        requestLoad("(Untitled)", loader, errorCallback);
     }
 
     private void requestLoad(String projectName, Runnable loader, Consumer<Throwable> errorCallback)
@@ -234,7 +259,7 @@ public class IOModel implements IO
         if (Rendering.hasBlockingRequest())
         {
             progressMonitor.blocked();
-            notifyCallback(() -> {}, errorCallback, new IllegalStateException("Another graphics request is in progress."));
+            notifyCallback(errorCallback, new IllegalStateException("Another graphics request is in progress."));
             return;
         }
 
@@ -253,7 +278,7 @@ public class IOModel implements IO
                 catch (RuntimeException | Error e)
                 {
                     progressMonitor.fail(e);
-                    notifyCallback(() -> {}, errorCallback, e);
+                    notifyCallback(errorCallback, e);
                     throw e;
                 }
                 loader.run();
@@ -271,32 +296,30 @@ public class IOModel implements IO
     public final void requestLoadFromLooseFiles(File newProjectFile, String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions,
         Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        requestLoad("(Untitled)", () ->
+        requestLoad(() ->
         {
             try
             {
                 handler.loadFromLooseFiles(newProjectFile, internalName, xmlFile, viewSetLoadOptions, loadOptionsModel);
-                notifyCallback(finishedCallback, errorCallback, null);
+                notifyCallback(finishedCallback);
             }
             catch (UserCancellationException e)
             {
                 LOG.error("loadFromLooseFiles cancelled", e);
                 closeProject();
                 progressMonitor.cancelComplete(e);
-                notifyCallback(finishedCallback, errorCallback, e);
+                notifyCallback(errorCallback, e);
             }
             catch (Exception e)
             {
                 LOG.error("loadFromLooseFiles failed", e);
                 closeProject();
                 progressMonitor.fail(e);
-                notifyCallback(finishedCallback, errorCallback, e);
+                notifyCallback(errorCallback, e);
             }
             catch (Error e)
             {
-                LOG.error("Error loading project", e);
-                progressMonitor.fail(e);
-                notifyCallback(finishedCallback, errorCallback, e);
+                handleCriticalError(errorCallback, e);
                 //noinspection ProhibitedExceptionThrown
                 throw e;
             }
@@ -313,33 +336,31 @@ public class IOModel implements IO
     public final void requestHotSwapLooseFiles(String internalName, File xmlFile, @NotNull ViewSetLoadOptions viewSetLoadOptions,
         Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        requestLoad("(Untitled)", () ->
+        requestLoad(() ->
         {
             try
             {
                 viewSetLoadOptions.setUUID(getLoadedViewSetOrNull() != null ? getLoadedViewSetOrNull().getUUID() : null);
                 handler.loadFromLooseFiles(currentProjectFile, internalName, xmlFile, viewSetLoadOptions, loadOptionsModel);
-                notifyCallback(finishedCallback, errorCallback, null);
+                notifyCallback(finishedCallback);
             }
             catch (UserCancellationException e)
             {
                 LOG.error("hotSwapLooseFiles cancelled", e);
                 closeProject();
                 progressMonitor.cancelComplete(e);
-                notifyCallback(finishedCallback, errorCallback, e);
+                notifyCallback(errorCallback, e);
             }
             catch (Exception e)
             {
                 LOG.error("hotSwapLooseFiles failed", e);
                 closeProject();
                 progressMonitor.fail(e);
-                notifyCallback(finishedCallback, errorCallback, e);
+                notifyCallback(errorCallback, e);
             }
             catch (Error e)
             {
-                LOG.error("Error loading project", e);
-                progressMonitor.fail(e);
-                notifyCallback(finishedCallback, errorCallback, e);
+                handleCriticalError(errorCallback, e);
                 //noinspection ProhibitedExceptionThrown
                 throw e;
             }
@@ -356,32 +377,30 @@ public class IOModel implements IO
     public final void requestLoadFromMetashapeModel(File newProjectFile, MetashapeModel model,
         Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        requestLoad("(Untitled)", () ->
+        requestLoad(() ->
         {
             try
             {
                 handler.loadFromMetashapeModel(newProjectFile, model, loadOptionsModel);
-                notifyCallback(finishedCallback, errorCallback, null);
+                notifyCallback(finishedCallback);
             }
             catch (UserCancellationException e)
             {
                 LOG.error("loadFromMetashapeModel cancelled", e);
                 closeProject();
                 progressMonitor.cancelComplete(e);
-                notifyCallback(finishedCallback, errorCallback, e);
+                notifyCallback(errorCallback, e);
             }
             catch (Exception e)
             {
                 LOG.error("loadFromMetashapeModel failed", e);
                 closeProject();
                 progressMonitor.fail(e);
-                notifyCallback(finishedCallback, errorCallback, e);
+                notifyCallback(errorCallback, e);
             }
             catch (Error e)
             {
-                LOG.error("Error loading project", e);
-                progressMonitor.fail(e);
-                notifyCallback(finishedCallback, errorCallback, e);
+                handleCriticalError(errorCallback, e);
                 //noinspection ProhibitedExceptionThrown
                 throw e;
             }
@@ -437,13 +456,11 @@ public class IOModel implements IO
         }
         catch (Error e)
         {
-            LOG.error("Error loading project", e);
-            progressMonitor.fail(e);
-            notifyCallback(finishedCallback, errorCallback, e);
+            handleCriticalError(errorCallback, e);
+            //noinspection ProhibitedExceptionThrown
             throw e;
         }
     }
-
     private void requestViewSetLoad(@NotNull File projectFile, File vsetFile, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
         new Thread(() -> loadViewSetFile(projectFile, vsetFile, finishedCallback, errorCallback), VIEW_SET_LOADING_THREAD_NAME).start();
@@ -454,8 +471,16 @@ public class IOModel implements IO
         closeProject();
         progressMonitor.fail(e);
         Global.state().getProjectModel().error(OPEN_PROJECT_ERROR_MESSAGE, e);
-        notifyCallback(() -> {}, errorCallback, e);
+        notifyCallback(errorCallback, e);
     }
+
+    private void handleCriticalError(Consumer<Throwable> errorCallback, Error e)
+    {
+        LOG.error("Error loading project", e);
+        progressMonitor.fail(e);
+        notifyCallback(errorCallback, e);
+    }
+
 
     private void loadViewSetFile(@NotNull File projectFile, @NotNull File vsetFile,
         Runnable finishedCallback, Consumer<Throwable> errorCallback)
@@ -479,27 +504,25 @@ public class IOModel implements IO
                 // VSET file is presumably already in a supporting files directory, so just use that directory by default
                 handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, vsetFile.getParentFile(), loadOptionsModel);
             }
-            notifyCallback(finishedCallback, errorCallback, null);
+            notifyCallback(finishedCallback);
         }
         catch (UserCancellationException e)
         {
             LOG.info("Project load cancelled", e);
             closeProject();
             progressMonitor.cancelComplete(e);
-            notifyCallback(finishedCallback, errorCallback, e);
+            notifyCallback(errorCallback, e);
         }
         catch (Exception e)
         {
             LOG.error("Error loading project", e);
             closeProject();
             progressMonitor.fail(e);
-            notifyCallback(finishedCallback, errorCallback, e);
+            notifyCallback(errorCallback, e);
         }
         catch (Error e)
         {
-            LOG.error("Error loading project", e);
-            progressMonitor.fail(e);
-            notifyCallback(finishedCallback, errorCallback, e);
+            handleCriticalError(errorCallback, e);
             //noinspection ProhibitedExceptionThrown
             throw e;
         }

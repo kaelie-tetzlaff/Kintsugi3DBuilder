@@ -123,23 +123,43 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         }
     }
 
-    private static void notifyCallback(Runnable finishedCallback, Consumer<Throwable> errorCallback, Throwable failure)
+    private static void notifyCallback(Consumer<Throwable> errorCallback, @NotNull Throwable failure)
     {
         try
         {
-            if (failure == null)
-            {
-                finishedCallback.run();
-            }
-            else
-            {
-                errorCallback.accept(failure);
-            }
+            errorCallback.accept(failure);
         }
-        catch (RuntimeException | AssertionError e)
+        catch (RuntimeException e)
         {
-            LOG.error("Graphics request callback failed.", e);
+            callbackFailed(e);
         }
+        catch (AssertionError e)
+        {
+            callbackFailed(e);
+            throw e;
+        }
+    }
+
+    private static void notifyCallback(Runnable finishedCallback)
+    {
+        try
+        {
+            finishedCallback.run();
+        }
+        catch (RuntimeException e)
+        {
+            callbackFailed(e);
+        }
+        catch (AssertionError e)
+        {
+            callbackFailed(e);
+            throw e;
+        }
+    }
+
+    private static void callbackFailed(Throwable e)
+    {
+        LOG.error("Graphics request callback failed.", e);
     }
 
     @Override
@@ -161,7 +181,8 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         if (renderableManager.getMainRenderable() == null)
         {
             // Instance is currently null, wait for a load and then call this function again (recursive-ish)
-            renderableManager.addMainRenderableLoadCallback(instance -> addBackgroundImageBasedGraphicsRequest(request, finishedCallback, errorCallback));
+            renderableManager.addMainRenderableLoadCallback(instance ->
+                addBackgroundImageBasedGraphicsRequest(request, finishedCallback, errorCallback));
         }
         else
         {
@@ -174,29 +195,30 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                     if (mainRenderable == null)
                     {
                         // Instance is currently null, wait for a load and then call this function again (recursive-ish)
-                        renderableManager.addMainRenderableLoadCallback(instance -> addBackgroundImageBasedGraphicsRequest(request, finishedCallback, errorCallback));
+                        renderableManager.addMainRenderableLoadCallback(instance ->
+                            addBackgroundImageBasedGraphicsRequest(request, finishedCallback, errorCallback));
                     }
                     else
                     {
                         // Suppress warning about catching and not rethrowing AssertionError.
-                        // The request should effectively be regarded a "sandbox" where a critical logic error should not result in the application terminating.
+                        // The request should effectively be regarded a "sandbox" where a critical logic error
+                        // should not result in the application terminating.
                         //noinspection ErrorNotRethrown
-                        Throwable failure = null;
                         try
                         {
                             request.executeRequest(mainRenderable, new DefaultProgressMonitor());
+                            notifyCallback(finishedCallback);
                         }
                         catch (UserCancellationException e)
                         {
                             logCancellation(e);
-                            failure = e;
+                            notifyCallback(errorCallback, e);
                         }
                         catch (Exception | AssertionError e)
                         {
                             logException(e);
-                            failure = e;
+                            notifyCallback(errorCallback, e);
                         }
-                        notifyCallback(finishedCallback, errorCallback, failure);
                     }
                 });
             }
@@ -222,7 +244,9 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         if (renderableManager.getMainRenderable() == null)
         {
             // Instance is currently null, wait for a load and then call this function again (recursive-ish)
-            renderableManager.addMainRenderableLoadCallback(instance -> addImageBasedGraphicsRequest(request, finishedCallback, errorCallback));
+            renderableManager.addMainRenderableLoadCallback(
+                instance -> addImageBasedGraphicsRequest(request, finishedCallback, errorCallback));
+            return false;
         }
         else
         {
@@ -235,66 +259,70 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                     currentBlockingRequest.set(request);
                 }
             }
+
             if (blocked)
             {
                 progressMonitor.blocked();
-                notifyCallback(finishedCallback, errorCallback, new IllegalStateException("Another graphics request is in progress."));
+                notifyCallback(errorCallback, new IllegalStateException("Another graphics request is in progress."));
                 return false;
             }
-
-            synchronized (requestList)
+            else
             {
-                requestList.add(() ->
+                synchronized (requestList)
                 {
-                    // Check again for null, just in case
-                    ImageBasedRenderable<ContextType> mainRenderable = renderableManager.getMainRenderable();
-                    if (mainRenderable == null)
+                    requestList.add(() ->
                     {
-                        // Clear blocking request so that it can be registered again on the reattempt.
-                        currentBlockingRequest.set(null);
-
-                        // Instance is currently null, wait for a load and then call this function again (recursive-ish)
-                        renderableManager.addMainRenderableLoadCallback(instance -> addImageBasedGraphicsRequest(request, finishedCallback, errorCallback));
-                    }
-                    else
-                    {
-                        // Suppress warning about catching and not rethrowing AssertionError.
-                        // The request should effectively be regarded a "sandbox" where a critical logic error should not result in the application terminating.
-                        //noinspection ErrorNotRethrown
-                        Throwable failure = null;
-                        try
+                        // Check again for null, just in case
+                        ImageBasedRenderable<ContextType> mainRenderable = renderableManager.getMainRenderable();
+                        if (mainRenderable == null)
                         {
-                            progressMonitor.start();
-                            request.executeRequest(mainRenderable, progressMonitor);
-                            progressMonitor.complete();
-                        }
-                        catch (UserCancellationException e)
-                        {
-                            handleCancellation(e);
-                            failure = e;
-                        }
-                        catch (Exception | AssertionError e)
-                        {
-                            handleException(e);
-                            failure = e;
-                        }
-                        finally
-                        {
+                            // Clear blocking request so that it can be registered again on the reattempt.
                             currentBlockingRequest.set(null);
+
+                            // Instance is currently null, wait for a load and then call this function again (recursive-ish)
+                            renderableManager.addMainRenderableLoadCallback(instance ->
+                                addImageBasedGraphicsRequest(request, finishedCallback, errorCallback));
                         }
-                        notifyCallback(finishedCallback, errorCallback, failure);
-                    }
-                });
+                        else
+                        {
+                            // Suppress warning about catching and not rethrowing AssertionError.
+                            // The request should effectively be regarded a "sandbox" where a critical logic error
+                            // should not result in the application terminating.
+                            //noinspection ErrorNotRethrown
+                            try
+                            {
+                                progressMonitor.start();
+                                request.executeRequest(mainRenderable, progressMonitor);
+                                progressMonitor.complete();
+                                notifyCallback(finishedCallback);
+                            }
+                            catch (UserCancellationException e)
+                            {
+                                handleCancellation(e);
+                                notifyCallback(errorCallback, e);
+                            }
+                            catch (Exception | AssertionError e)
+                            {
+                                handleException(e);
+                                notifyCallback(errorCallback, e);
+                            }
+                            finally
+                            {
+                                currentBlockingRequest.set(null);
+                            }
+                        }
+                    });
+                }
+
+                // Notify listeners
+                for (Runnable r : requestAddedListeners)
+                {
+                    r.run();
+                }
+
+                return true;
             }
         }
-
-        // Notify listeners
-        for (Runnable r :  requestAddedListeners)
-        {
-            r.run();
-        }
-
-        return true;
     }
 
     @Override
@@ -311,7 +339,8 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         {
             // Instance is currently null, wait for a load and then call this function again (recursive-ish)
             renderableManager.addMainRenderableLoadCallback(
-                instance -> addBackgroundTextureReplacementGraphicsRequest(request, finishedCallback, errorCallback));
+                instance ->
+                    addBackgroundTextureReplacementGraphicsRequest(request, finishedCallback, errorCallback));
         }
         else
         {
@@ -325,30 +354,31 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                     {
                         // Instance is currently null, wait for a load and then call this function again (recursive-ish)
                         renderableManager.addMainRenderableLoadCallback(
-                            instance -> addBackgroundTextureReplacementGraphicsRequest(request, finishedCallback, errorCallback));
+                            instance ->
+                                addBackgroundTextureReplacementGraphicsRequest(request, finishedCallback, errorCallback));
                     }
                     else
                     {
                         // Suppress warning about catching and not rethrowing AssertionError.
-                        // The request should effectively be regarded a "sandbox" where a critical logic error should not result in the application terminating.
+                        // The request should effectively be regarded a "sandbox" where a critical logic error
+                        // should not result in the application terminating.
                         //noinspection ErrorNotRethrown
-                        Throwable failure = null;
                         try
                         {
                             mainRenderable.getResources().replaceTextureResources(
                                 request.executeRequest(mainRenderable, new DefaultProgressMonitor()));
+                            notifyCallback(finishedCallback);
                         }
                         catch (UserCancellationException e)
                         {
                             logCancellation(e);
-                            failure = e;
+                            notifyCallback(errorCallback, e);
                         }
                         catch (Exception | AssertionError e)
                         {
                             logException(e);
-                            failure = e;
+                            notifyCallback(errorCallback, e);
                         }
-                        notifyCallback(finishedCallback, errorCallback, failure);
                     }
                 });
             }
@@ -374,8 +404,9 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         if (renderableManager.getMainRenderable() == null)
         {
             // Instance is currently null, wait for a load and then call this function again (recursive-ish)
-            renderableManager.addMainRenderableLoadCallback(
-                instance -> addTextureReplacementGraphicsRequest(request, finishedCallback, errorCallback));
+            renderableManager.addMainRenderableLoadCallback(instance ->
+                addTextureReplacementGraphicsRequest(request, finishedCallback, errorCallback));
+            return false;
         }
         else
         {
@@ -390,72 +421,69 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                     currentBlockingRequest.set(request);
                 }
             }
+
             if (blocked)
             {
                 progressMonitor.blocked();
-                notifyCallback(finishedCallback, errorCallback, new IllegalStateException("Another graphics request is in progress."));
+                notifyCallback(errorCallback, new IllegalStateException("Another graphics request is in progress."));
                 return false;
             }
-
-            synchronized (requestList)
+            else
             {
-                requestList.add(() ->
+                synchronized (requestList)
                 {
-                    // Check again for null, just in case
-                    ImageBasedRenderable<ContextType> mainRenderable = renderableManager.getMainRenderable();
-                    if (mainRenderable == null)
+                    requestList.add(() ->
                     {
-                        // Clear blocking request so that it can be registered again on the reattempt.
-                        currentBlockingRequest.set(null);
-
-                        // Instance is currently null, wait for a load and then call this function again (recursive-ish)
-                        renderableManager.addMainRenderableLoadCallback(
-                            instance -> addTextureReplacementGraphicsRequest(request, finishedCallback, errorCallback));
-                    }
-                    else
-                    {
-                        // Suppress warning about catching and not rethrowing AssertionError.
-                        // The request should effectively be regarded a "sandbox" where a critical logic error should not result in the application terminating.
-                        //noinspection ErrorNotRethrown
-                        Throwable failure = null;
-                        try
+                        // Check again for null, just in case
+                        ImageBasedRenderable<ContextType> mainRenderable = renderableManager.getMainRenderable();
+                        if (mainRenderable == null)
                         {
-                            progressMonitor.start();
-                            mainRenderable.getResources().replaceTextureResources(request.executeRequest(mainRenderable, progressMonitor));
-                            progressMonitor.complete();
-                        }
-                        catch (UserCancellationException e)
-                        {
-                            handleCancellation(e);
-                            failure = e;
-                        }
-                        catch (Exception | AssertionError e)
-                        {
-                            handleException(e);
-                            failure = e;
-                        }
-                        finally
-                        {
+                            // Clear blocking request so that it can be registered again on the reattempt.
                             currentBlockingRequest.set(null);
+
+                            // Instance is currently null, wait for a load and then call this function again (recursive-ish)
+                            renderableManager.addMainRenderableLoadCallback(instance ->
+                                addTextureReplacementGraphicsRequest(request, finishedCallback, errorCallback));
                         }
-                        notifyCallback(finishedCallback, errorCallback, failure);
-                    }
-                });
-            }
+                        else
+                        {
+                            // Suppress warning about catching and not rethrowing AssertionError.
+                            // The request should effectively be regarded a "sandbox" where a critical logic error
+                            // should not result in the application terminating.
+                            //noinspection ErrorNotRethrown
+                            try
+                            {
+                                progressMonitor.start();
+                                mainRenderable.getResources().replaceTextureResources(request.executeRequest(mainRenderable, progressMonitor));
+                                progressMonitor.complete();
+                                notifyCallback(finishedCallback);
+                            }
+                            catch (UserCancellationException e)
+                            {
+                                handleCancellation(e);
+                                notifyCallback(errorCallback, e);
+                            }
+                            catch (Exception | AssertionError e)
+                            {
+                                handleException(e);
+                                notifyCallback(errorCallback, e);
+                            }
+                            finally
+                            {
+                                currentBlockingRequest.set(null);
+                            }
+                        }
+                    });
+                }
 
-            for (Runnable r : requestAddedListeners)
-            {
-                r.run();
-            }
-            return true;
-        }
+                for (Runnable r : requestAddedListeners)
+                {
+                    r.run();
+                }
 
-        // Notify listeners
-        for (Runnable r :  requestAddedListeners)
-        {
-            r.run();
+                return true;
+            }
         }
-        return false;
     }
 
     /**
@@ -478,24 +506,24 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
             requestList.add(() ->
             {
                 // Suppress warning about catching and not rethrowing AssertionError.
-                // The request should effectively be regarded a "sandbox" where a critical logic error should not result in the application terminating.
+                // The request should effectively be regarded a "sandbox" where a critical logic error
+                // should not result in the application terminating.
                 // noinspection ErrorNotRethrown
-                Throwable failure = null;
                 try
                 {
                     request.executeRequest(context);
+                    notifyCallback(finishedCallback);
                 }
                 catch (UserCancellationException e)
                 {
                     logCancellation(e);
-                    failure = e;
+                    notifyCallback(errorCallback, e);
                 }
                 catch (Exception | AssertionError e)
                 {
                     logException(e);
-                    failure = e;
+                    notifyCallback(errorCallback, e);
                 }
-                notifyCallback(finishedCallback, errorCallback, failure);
             });
         }
 
@@ -527,52 +555,55 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                 currentBlockingRequest.set(request);
             }
         }
+
         if (blocked)
         {
             progressMonitor.blocked();
-            notifyCallback(finishedCallback, errorCallback, new IllegalStateException("Another graphics request is in progress."));
+            notifyCallback(errorCallback, new IllegalStateException("Another graphics request is in progress."));
             return false;
         }
-
-        synchronized (requestList)
+        else
         {
-            requestList.add(() ->
+            synchronized (requestList)
             {
-                // Suppress warning about catching and not rethrowing AssertionError.
-                // The request should effectively be regarded a "sandbox" where a critical logic error should not result in the application terminating.
-                // noinspection ErrorNotRethrown
-                Throwable failure = null;
-                try
+                requestList.add(() ->
                 {
-                    progressMonitor.start();
-                    request.executeRequest(context, progressMonitor);
-                    progressMonitor.complete();
-                }
-                catch (UserCancellationException e)
-                {
-                    handleCancellation(e);
-                    failure = e;
-                }
-                catch (Exception | AssertionError e)
-                {
-                    handleException(e);
-                    failure = e;
-                }
-                finally
-                {
-                    currentBlockingRequest.set(null);
-                }
-                notifyCallback(finishedCallback, errorCallback, failure);
-            });
-        }
+                    // Suppress warning about catching and not rethrowing AssertionError.
+                    // The request should effectively be regarded a "sandbox" where a critical logic error
+                    // should not result in the application terminating.
+                    // noinspection ErrorNotRethrown
+                    try
+                    {
+                        progressMonitor.start();
+                        request.executeRequest(context, progressMonitor);
+                        progressMonitor.complete();
+                        notifyCallback(finishedCallback);
+                    }
+                    catch (UserCancellationException e)
+                    {
+                        handleCancellation(e);
+                        notifyCallback(errorCallback, e);
+                    }
+                    catch (Exception | AssertionError e)
+                    {
+                        handleException(e);
+                        notifyCallback(errorCallback, e);
+                    }
+                    finally
+                    {
+                        currentBlockingRequest.set(null);
+                    }
+                });
+            }
 
-        // Notify listeners
-        for (Runnable r :  requestAddedListeners)
-        {
-            r.run();
-        }
+            // Notify listeners
+            for (Runnable r : requestAddedListeners)
+            {
+                r.run();
+            }
 
-        return true;
+            return true;
+        }
     }
 
     @Override
