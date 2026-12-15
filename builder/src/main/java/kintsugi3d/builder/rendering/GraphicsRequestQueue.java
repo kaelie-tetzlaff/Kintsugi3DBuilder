@@ -15,6 +15,13 @@
 
 package kintsugi3d.builder.rendering;
 
+import java.util.function.Consumer;
+
+/**
+ * Callback overloads require non-null callbacks and run on the request execution thread, except rejection callbacks,
+ * which run on the thread that rejects the request. Cancellation and blocked requests are reported to the error callback.
+ * Exceptions thrown by callbacks are logged. Clearing the queue discards pending requests without invoking callbacks.
+ */
 public interface GraphicsRequestQueue
 {
     boolean hasBlockingRequest();
@@ -25,15 +32,27 @@ public interface GraphicsRequestQueue
 
     void addBackgroundImageBasedGraphicsRequest(ImageBasedGraphicsRequest request);
 
+    void addBackgroundImageBasedGraphicsRequest(ImageBasedGraphicsRequest request, Runnable finishedCallback, Consumer<Throwable> errorCallback);
+
     boolean addImageBasedGraphicsRequest(ImageBasedGraphicsRequest request);
+
+    boolean addImageBasedGraphicsRequest(ImageBasedGraphicsRequest request, Runnable finishedCallback, Consumer<Throwable> errorCallback);
 
     void addBackgroundTextureReplacementGraphicsRequest(TextureReplacementGraphicsRequest request);
 
+    void addBackgroundTextureReplacementGraphicsRequest(TextureReplacementGraphicsRequest request, Runnable finishedCallback, Consumer<Throwable> errorCallback);
+
     boolean addTextureReplacementGraphicsRequest(TextureReplacementGraphicsRequest request);
+
+    boolean addTextureReplacementGraphicsRequest(TextureReplacementGraphicsRequest request, Runnable finishedCallback, Consumer<Throwable> errorCallback);
 
     void addBackgroundGraphicsRequest(GraphicsRequest request);
 
+    void addBackgroundGraphicsRequest(GraphicsRequest request, Runnable finishedCallback, Consumer<Throwable> errorCallback);
+
     boolean addGraphicsRequest(ProgressMonitoredGraphicsRequest request);
+
+    boolean addGraphicsRequest(ProgressMonitoredGraphicsRequest request, Runnable finishedCallback, Consumer<Throwable> errorCallback);
 
     void clear();
 }

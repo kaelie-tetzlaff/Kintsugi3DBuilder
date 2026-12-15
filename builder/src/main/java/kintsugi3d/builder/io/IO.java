@@ -84,9 +84,20 @@ public interface IO
     @Nullable ReadonlyImageBasedRenderable<?> getMainRenderable();
     ReadonlyImageBasedRenderable<?> getRenderableForShader(ShaderInfo shader);
     void requestLoadFromLooseFiles(File newProjectFile, String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions);
+    /**
+     * Callback overloads report completion after loading, or failure (including cancellation or a blocked request).
+     * Callbacks must be non-null and may run on any thread. Exceptions thrown by callbacks are logged.
+     */
+    void requestLoadFromLooseFiles(File newProjectFile, String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions,
+        Runnable finishedCallback, Consumer<Throwable> errorCallback);
     void requestHotSwapLooseFiles(String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions);
+    void requestHotSwapLooseFiles(String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions,
+        Runnable finishedCallback, Consumer<Throwable> errorCallback);
     void requestLoadFromMetashapeModel(File newProjectFile, MetashapeModel model);
+    void requestLoadFromMetashapeModel(File newProjectFile, MetashapeModel model,
+        Runnable finishedCallback, Consumer<Throwable> errorCallback);
     void requestLoadExistingProject(File projectFile);
+    void requestLoadExistingProject(File projectFile, Runnable finishedCallback, Consumer<Throwable> errorCallback);
     File getViewSetFileForProject(File projectFile) throws IOException;
 
     void recalibrateLightIntensity(Runnable finishedCallback, Consumer<Throwable> errorCallback);
