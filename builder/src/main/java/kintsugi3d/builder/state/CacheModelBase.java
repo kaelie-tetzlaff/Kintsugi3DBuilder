@@ -214,11 +214,7 @@ public abstract class CacheModelBase implements CacheModel
             throw new NotDirectoryException(String.format("Invalid directory: %s", directory.getAbsolutePath()));
         }
 
-        File[] projects = directory.listFiles();
-        if (projects == null)
-        {
-            throw new NotDirectoryException(String.format("Invalid directory: %s", directory.getAbsolutePath()));
-        }
+        File[] projects = FileHelper.listNonJunkFilesOrThrow(directory);
         deleteMethod.accept(projects);
     }
 
@@ -233,11 +229,7 @@ public abstract class CacheModelBase implements CacheModel
                 throw new NotDirectoryException(String.format("Invalid directory: %s", project.getAbsolutePath()));
             }
 
-            File[] resolutions = project.listFiles();
-            if (resolutions == null)
-            {
-                throw new NotDirectoryException(String.format("Invalid directory: %s", project.getAbsolutePath()));
-            }
+            File[] resolutions = FileHelper.listNonJunkFilesOrThrow(project);
 
             for (File resolution : resolutions)
             {
@@ -246,11 +238,7 @@ public abstract class CacheModelBase implements CacheModel
                     throw new NotDirectoryException(String.format("Invalid directory: %s", resolution.getAbsolutePath()));
                 }
 
-                File[] images = resolution.listFiles();
-                if (images == null)
-                {
-                    throw new NotDirectoryException(String.format("Invalid directory: %s", resolution.getAbsolutePath()));
-                }
+                File[] images = FileHelper.listNonJunkFilesOrThrow(resolution);
 
                 for (File image : images)
                 {
@@ -325,8 +313,8 @@ public abstract class CacheModelBase implements CacheModel
                     {
                         // Select only cache directories that are not in the recently opened projects welcome dialogue.
                         Collection<File> deletableProjects = new HashSet<>(0);
-                        List<File> nonRecentProjects = new ArrayList<>(Arrays.asList(listFilesOrThrow(directory)));
-                        List<File> oldProjects = new ArrayList<>(Arrays.asList(listFilesOrThrow(directory)));
+                        List<File> nonRecentProjects = new ArrayList<>(Arrays.asList(FileHelper.listNonJunkFilesOrThrow(directory)));
+                        List<File> oldProjects = new ArrayList<>(Arrays.asList(FileHelper.listNonJunkFilesOrThrow(directory)));
 
                         if (settingsModel.getBoolean("recentPromptEnabled"))
                         {
@@ -406,11 +394,6 @@ public abstract class CacheModelBase implements CacheModel
         {
             warnConcurrentCleanup();
         }
-    }
-
-    private static File @NotNull [] listFilesOrThrow(@NotNull File directory)
-    {
-        return Objects.requireNonNull(directory.listFiles(), "An error occurred while listing files in the cache directory.");
     }
 
     private static void filterByRecentProjectLimit(File directory, @NotNull List<File> oldProjects)
@@ -586,7 +569,7 @@ public abstract class CacheModelBase implements CacheModel
         // but all need to be cleaned up when cleaning down to a size limit.
         for (File directory : getDeleteMethods().keySet())
         {
-            for (File projectCacheDir : listFilesOrThrow(directory))
+            for (File projectCacheDir : FileHelper.listNonJunkFilesOrThrow(directory))
             {
                 // The project cache directory name should be the same regardless of which cache (i.e. preview or fit) is being cleaned.
                 String projectID = projectCacheDir.getName();
@@ -644,20 +627,17 @@ public abstract class CacheModelBase implements CacheModel
         }
 
         long length = 0;
-        File[] files = directory.listFiles();
-        if (files != null)
+        File[] files = FileHelper.listNonJunkFilesOrThrow(directory);
+        for (File file : files)
         {
-            for (File file : files)
+            if (file.isFile())
             {
-                if (file.isFile())
-                {
-                    length += file.length();
-                    newProjectSizes.put(projectID, ((newProjectSizes.get(projectID) == null) ? 0 : newProjectSizes.get(projectID)) + file.length());
-                }
-                else
-                {
-                    length += getDirectorySize(file, newProjectSizes, Objects.requireNonNullElse(projectID, file.getName()));
-                }
+                length += file.length();
+                newProjectSizes.put(projectID, ((newProjectSizes.get(projectID) == null) ? 0 : newProjectSizes.get(projectID)) + file.length());
+            }
+            else
+            {
+                length += getDirectorySize(file, newProjectSizes, Objects.requireNonNullElse(projectID, file.getName()));
             }
         }
         LOG.debug("Directory size for {}: {}", directory, length);
@@ -894,14 +874,14 @@ public abstract class CacheModelBase implements CacheModel
     protected static int getNumCachedProjects()
     {
         return getCleanableCacheDirectories().stream()
-            .mapToInt(dir -> dir.exists() ? listFilesOrThrow(dir).length : 0)
+            .mapToInt(dir -> dir.exists() ? FileHelper.listNonJunkFilesOrThrow(dir).length : 0)
             .max().orElse(0);
     }
 
     protected static boolean checkOldFilesExist()
     {
         Collection<File> cacheFiles = getCleanableCacheDirectories().stream()
-            .flatMap(dir -> dir.exists() ? Arrays.stream(listFilesOrThrow(dir)) : Stream.of())
+            .flatMap(dir -> dir.exists() ? Arrays.stream(FileHelper.listNonJunkFilesOrThrow(dir)) : Stream.of())
             .collect(Collectors.toList());
 
         Instant limit = LocalDateTime.now().minusDays(Global.state().getSettingsModel().getInt("fileAgeLimit"))

@@ -22,6 +22,7 @@ import kintsugi3d.builder.io.gltf.MaterialExporter;
 import kintsugi3d.builder.io.gltf.StandardTextureExport;
 import kintsugi3d.builder.util.ApplicationFolders;
 import kintsugi3d.builder.util.OperatingSystem;
+import kintsugi3d.util.FileHelper;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -90,7 +91,7 @@ public abstract class USDZExporter extends MaterialExporter
         }
 
         // Attempt to realize path for the exporter application
-        try (DirectoryStream<Path> stream = Files.newDirectoryStream(BIN_LOCATION, glob))
+        try (DirectoryStream<Path> stream = FileHelper.newNonJunkDirectoryStream(BIN_LOCATION, glob))
         {
             Path path = stream.iterator().next();
 
@@ -157,7 +158,7 @@ public abstract class USDZExporter extends MaterialExporter
         // Cleanup temp files
         try
         {
-            try (Stream<Path> stream = Files.walk(outputDirectory.toPath()))
+            try (Stream<Path> stream = FileHelper.walkNonJunkFiles(outputDirectory.toPath()))
             {
                 stream.sorted(Comparator.reverseOrder()).map(Path::toFile).forEach(File::delete);
             }
