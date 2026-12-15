@@ -27,14 +27,13 @@ import kintsugi3d.builder.state.scene.ManipulableViewpointModel;
 import kintsugi3d.builder.state.settings.GeneralSettingsModel;
 import kintsugi3d.builder.state.shader.ActiveShaderModel;
 import kintsugi3d.builder.tools.*;
+import kintsugi3d.builder.util.CLIArgsProcessor;
 import kintsugi3d.gl.builders.framebuffer.DoubleFramebufferFactory;
-import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.core.DoubleFramebufferObject;
 import kintsugi3d.gl.glfw.CanvasWindow;
 import kintsugi3d.gl.interactive.InitializationException;
 import kintsugi3d.gl.interactive.InteractiveApplication;
 import kintsugi3d.gl.interactive.InteractiveGraphics;
-import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.gl.opengl.OpenGLContext;
 import kintsugi3d.gl.opengl.OpenGLContextFactory;
 import kintsugi3d.gl.util.CanvasListener;
@@ -47,11 +46,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.imageio.ImageIO;
-import java.io.File;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
@@ -303,7 +301,7 @@ public final class RenderingBootstrap
         }
 
         // Process CLI args after the main window has loaded.
-        processArgs(args);
+        CLIArgsProcessor.getInstance().processArgs(args);
 
         try
         {
@@ -348,51 +346,6 @@ public final class RenderingBootstrap
         toolBindingModel.setKeyPressTool(new KeyPress(Key.L, ModifierKeys.NONE), KeyPressToolType.TOGGLE_LIGHTS);
         toolBindingModel.setKeyPressTool(new KeyPress(Key.L, ModifierKeysBuilder.begin().control().end()), KeyPressToolType.TOGGLE_LIGHT_WIDGETS);
         return toolBindingModel;
-    }
-
-    private static void processArgs(String @NotNull ... args)
-    {
-        // Load project if requested
-        if (args.length >= 1)
-        {
-             LOG.debug("Args: {}", Arrays.toString(args));
-             Global.io().requestLoadExistingProject(new File(args[0])); // Should initialize requestQueue
-        }
-
-        // Execute command if requested, using reflection
-        if (args.length >= 2)
-        {
-            try
-            {
-                Class<?> requestClass = Class.forName(args[1]);
-                Method createMethod = requestClass.getDeclaredMethod("create", String[].class);
-                if (ProgressMonitoredGraphicsRequest.class.isAssignableFrom(createMethod.getReturnType())
-                    && ((createMethod.getModifiers() & (Modifier.PUBLIC | Modifier.STATIC)) == (Modifier.PUBLIC | Modifier.STATIC)))
-                {
-                    GraphicsRequestQueue requestQueue = Rendering.getRequestQueue();
-
-                    // Add request to the queue
-                    requestQueue.addGraphicsRequest((ProgressMonitoredGraphicsRequest) createMethod.invoke(null, (Object[]) args));
-
-                    // Quit after the request finishes
-                    // Use ImageBasedGraphicsRequest (rather than GraphicsRequest) so that it gets queued up after the actual request,
-                    // once the project has finished loading
-                    requestQueue.addBackgroundImageBasedGraphicsRequest(new ImageBasedGraphicsRequest()
-                    {
-                        @Override
-                        public <ContextType extends Context<ContextType>>
-                        void executeRequest(@NotNull ReadonlyImageBasedRenderable<ContextType> instance, @NotNull ProgressMonitor monitor)
-                        {
-                            WindowSynchronization.getInstance().quitWithoutConfirmation();
-                        }
-                    });
-                }
-            }
-            catch (ClassNotFoundException | NoSuchMethodException | IllegalAccessException | InvocationTargetException e)
-            {
-                LOG.error("Reflection error occurred processing arguments:", e);
-            }
-        }
     }
 
     private static void printSupportedImageFormats()

@@ -182,7 +182,18 @@ public final class ViewSetWriterToVSET implements ViewSetWriter
             out.print("z ");
             out.print(setting.getName());
             out.print(' ');
-            out.printf("%s\n", setting.getValue());
+
+            Object value = setting.getValue();
+            if (setting instanceof Enum<?> && value != null)
+            {
+                // Attempt to be more robust for round trip writing and reading in case an Enum overrides toString().
+                out.printf("%s\n", ((Enum<?>) value).name());
+            }
+            else
+            {
+                out.printf("%s\n", value);
+            }
+            out.printf("%s\n", value);
         }
 
         if (!viewSet.getResourceMap().isEmpty())

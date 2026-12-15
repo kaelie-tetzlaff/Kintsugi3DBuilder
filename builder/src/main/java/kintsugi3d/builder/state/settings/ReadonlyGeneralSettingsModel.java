@@ -21,13 +21,39 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Iterator;
+import java.util.NoSuchElementException;
 
 @JsonSerialize(as = GeneralSettingsModel.class, using = SettingsModelSerializer.class)
 public interface ReadonlyGeneralSettingsModel extends Iterable<Setting>
 {
     @Nullable Object getObject(String name);
     <T> T get(String name, Class<T> settingType);
+
+    /**
+     *
+     * @param name
+     * @return
+     * @throws NoSuchElementException if the setting with the specified name does not exist.
+     */
     Class<?> getType(String name);
+
+    /**
+     *
+     * @param name
+     * @return the type if the setting with the specified name exists; null otherwise.
+     */
+    default @Nullable Class<?> tryGetType(String name)
+    {
+        try
+        {
+            return getType(name);
+        }
+        catch (NoSuchElementException e)
+        {
+            return null;
+        }
+    }
+
     boolean exists(String name);
     boolean shouldSerialize(String name);
 

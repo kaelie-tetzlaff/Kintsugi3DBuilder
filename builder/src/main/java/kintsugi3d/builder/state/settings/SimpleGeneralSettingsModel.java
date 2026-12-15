@@ -32,7 +32,7 @@ public class SimpleGeneralSettingsModel extends GeneralSettingsModelBase
     {
         if (exists(name))
         {
-            return settingMap.get(name).getType();
+            return settingMap.get(GeneralSettingsModel.getCanonicalName(name)).getType();
         }
 
         throw new NoSuchElementException("No setting called \"" + name + " exists");
@@ -41,7 +41,7 @@ public class SimpleGeneralSettingsModel extends GeneralSettingsModelBase
     @Override
     public final boolean exists(String name)
     {
-        return settingMap.containsKey(name);
+        return settingMap.containsKey(GeneralSettingsModel.getCanonicalName(name));
     }
 
     @Override
@@ -49,7 +49,7 @@ public class SimpleGeneralSettingsModel extends GeneralSettingsModelBase
     {
         if (exists(name))
         {
-            return settingMap.get(name).shouldSerialize();
+            return settingMap.get(GeneralSettingsModel.getCanonicalName(name)).shouldSerialize();
         }
 
         return false;
@@ -64,21 +64,21 @@ public class SimpleGeneralSettingsModel extends GeneralSettingsModelBase
     @Override
     protected final @Nullable Object getUnchecked(String name)
     {
-        return settingMap.get(name).getValue();
+        return settingMap.get(GeneralSettingsModel.getCanonicalName(name)).getValue();
     }
 
     @Override
     protected final void setUnchecked(String name, @Nullable Object value)
     {
         //noinspection DataFlowIssue
-        settingMap.compute(name, (n, old) ->
+        settingMap.compute(GeneralSettingsModel.getCanonicalName(name), (n, old) ->
             new GeneralSetting(name, old.getType(), value, old.shouldSerialize()));
     }
 
     @Override
     public final void createSetting(String name, Class<?> type, @Nullable Object initialValue, boolean serialize)
     {
-        settingMap.put(name, new GeneralSetting(name, type, initialValue, serialize));
+        settingMap.put(GeneralSettingsModel.getCanonicalName(name), new GeneralSetting(name, type, initialValue, serialize));
     }
 
 }

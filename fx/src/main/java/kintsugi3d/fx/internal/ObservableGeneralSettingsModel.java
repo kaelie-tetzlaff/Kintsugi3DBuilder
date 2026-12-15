@@ -22,6 +22,7 @@ import javafx.beans.property.Property;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
+import kintsugi3d.builder.state.settings.GeneralSettingsModel;
 import kintsugi3d.builder.state.settings.GeneralSettingsModelBase;
 import kintsugi3d.builder.state.settings.Setting;
 import org.jetbrains.annotations.NotNull;
@@ -176,21 +177,22 @@ public class ObservableGeneralSettingsModel extends GeneralSettingsModelBase imp
     @Override
     protected final Object getUnchecked(String name)
     {
-        return settingsMap.get(name).getValue();
+        return settingsMap.get(GeneralSettingsModel.getCanonicalName(name)).getValue();
     }
 
     @Override
     protected final void setUnchecked(String name, @Nullable Object value)
     {
-        settingsMap.get(name).setValue(value);
+        settingsMap.get(GeneralSettingsModel.getCanonicalName(name)).setValue(value);
     }
 
     @Override
     public final Class<?> getType(String name)
     {
-        if (exists(name))
+        String canonicalName = GeneralSettingsModel.getCanonicalName(name);
+        if (exists(canonicalName))
         {
-            return settingsMap.get(name).getType();
+            return settingsMap.get(canonicalName).getType();
         }
         else
         {
@@ -201,15 +203,16 @@ public class ObservableGeneralSettingsModel extends GeneralSettingsModelBase imp
     @Override
     public final boolean exists(String name)
     {
-        return settingsMap.containsKey(name);
+        return settingsMap.containsKey(GeneralSettingsModel.getCanonicalName(name));
     }
 
     @Override
     public final boolean shouldSerialize(String name)
     {
-        if (exists(name))
+        String canonicalName = GeneralSettingsModel.getCanonicalName(name);
+        if (exists(canonicalName))
         {
-            return settingsMap.get(name).shouldSerialize();
+            return settingsMap.get(canonicalName).shouldSerialize();
         }
 
         return false;
@@ -243,9 +246,10 @@ public class ObservableGeneralSettingsModel extends GeneralSettingsModelBase imp
     @Override
     public final <T> @NotNull Property<T> getObjectProperty(String name, @NotNull Class<T> settingType)
     {
-        if (settingsMap.containsKey(name))
+        String canonicalName = GeneralSettingsModel.getCanonicalName(name);
+        if (settingsMap.containsKey(canonicalName))
         {
-            TypedProperty entry = settingsMap.get(name);
+            TypedProperty entry = settingsMap.get(canonicalName);
             if (settingType.isAssignableFrom(entry.getType()))
             {
                 return (Property<T>) entry;
@@ -258,19 +262,20 @@ public class ObservableGeneralSettingsModel extends GeneralSettingsModelBase imp
     @Override
     public final void createSetting(String name, @NotNull Class<?> type, @Nullable Object initialValue, boolean serialize)
     {
-        if(settingsMap.containsKey(name))
+        String canonicalName = GeneralSettingsModel.getCanonicalName(name);
+        if(settingsMap.containsKey(canonicalName))
         {
             // Set value to new initialValue if it already exists.
             // Note: this will not change whether serialize was set.
-            TypedProperty entry = settingsMap.get(name);
+            TypedProperty entry = settingsMap.get(canonicalName);
             if (type.isAssignableFrom(entry.getType()))
             {
-                setUnchecked(name, initialValue);
+                setUnchecked(canonicalName, initialValue);
             }
         }
         else
         {
-            settingsMap.put(name, new TypedProperty(initialValue, type, serialize));
+            settingsMap.put(canonicalName, new TypedProperty(initialValue, type, serialize));
         }
     }
 
