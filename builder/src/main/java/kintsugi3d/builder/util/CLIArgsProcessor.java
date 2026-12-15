@@ -19,6 +19,9 @@ import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.WindowSynchronization;
 import kintsugi3d.builder.fit.SpecularFitRequest;
 import kintsugi3d.builder.rendering.*;
+import kintsugi3d.builder.state.settings.DefaultSettings;
+import kintsugi3d.builder.state.settings.GeneralSettingsModel;
+import kintsugi3d.builder.state.settings.SimpleGeneralSettingsModel;
 import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.interactive.ProgressMonitor;
 import org.jetbrains.annotations.NotNull;
@@ -30,11 +33,7 @@ import java.io.File;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.List;
-import java.util.function.Consumer;
+import java.util.*;
 
 public final class CLIArgsProcessor
 {
@@ -42,9 +41,12 @@ public final class CLIArgsProcessor
     
     private static final CLIArgsProcessor INSTANCE = new CLIArgsProcessor();
 
-    private static final String REQUEST_ARG = "--request";
+    private static final String RENDER_ARG = "--render";
     private static final String PROCESS_TEXTURES_ARG = "--process-textures";
     private static final String BATCH_ARG = "--batch";
+
+    private final GeneralSettingsModel globalSettings = getGlobalSettings();
+    private final GeneralSettingsModel projectSettings = getProjectSettings();
 
     private final List<File> projectsToLoad = new ArrayList<>(1);
     private final Collection<Runnable> requestMethods = new ArrayList<>(1);
@@ -52,34 +54,32 @@ public final class CLIArgsProcessor
     /**
      * For space-style arguments
      */
-    private @Nullable Arg pendingArg;
+    private @Nullable String pendingArg;
 
     private boolean batch;
 
     private CLIArgsProcessor()
     {
     }
-    
+
     public static CLIArgsProcessor getInstance()
     {
         return INSTANCE;
     }
 
-    private static final class Arg
+    private static @NotNull GeneralSettingsModel getGlobalSettings()
     {
-        final String name;
-        final Consumer<String> valueConsumer;
+        // Get directory of recognized settings.
+        GeneralSettingsModel globalSettings = new SimpleGeneralSettingsModel();
+        DefaultSettings.applyGlobalDefaults(globalSettings);
+        return globalSettings;
+    }
 
-        private Arg(String name, Consumer<String> valueConsumer)
-        {
-            this.name = name;
-            this.valueConsumer = valueConsumer;
-        }
-
-        void accept(String value)
-        {
-            valueConsumer.accept(value);
-        }
+    private static @NotNull GeneralSettingsModel getProjectSettings()
+    {
+        GeneralSettingsModel projectSettings = new SimpleGeneralSettingsModel();
+        DefaultSettings.applyProjectDefaults(projectSettings);
+        return projectSettings;
     }
 
     public void processArgs(String @NotNull ... args)
@@ -87,52 +87,41 @@ public final class CLIArgsProcessor
         if (args.length >= 1)
         {
             LOG.debug("Args: {}", Arrays.toString(args));
-            
-            // Make sure lists are empty.
+
+            // Reset state -- make sure lists are empty.
             projectsToLoad.clear();
             requestMethods.clear();
             pendingArg = null;
-            
+
+            // Convert the linear sequence of tokens into registered settings (including bare flags, typically resolved as booleans)
+            // Also build a list of input files (positional arguments).
             for (String arg : args)
             {
                 if (arg.startsWith("--"))
                 {
-                    // Clear any previous pending arg.
+                    // Check for an incomplete option that was anticipating a value that never arrived.
                     if (pendingArg != null)
                     {
-                        LOG.warn("Argument {} was not given a value and will be ignored.", pendingArg.name);
-                        pendingArg = null; // clear any previously pending arg, which becomes a no-op.
+                        LOG.warn(
+                            "Argument {} was awaiting a value, but the next argument {} was another option.  The previous argument will be ignored.",
+                            pendingArg, arg);
+                        pendingArg = null; // clear any previously pending arg just in case.
                     }
 
-                    if (arg.startsWith(REQUEST_ARG))
-                    {
-                        processArg(REQUEST_ARG, arg, this::handleRequestArg);
-                    }
-                    else if (PROCESS_TEXTURES_ARG.equals(arg))
-                    {
-                        // Simple imperative flag -- no value processing needed.
-                        requestMethods.add(() ->
-                        {
-                            GraphicsRequestQueue requestQueue = Rendering.getRequestQueue();
-                            requestQueue.addTextureReplacementGraphicsRequest(SpecularFitRequest.createBasisAndTexturesOptimizationRequest());
-                        });
-                    }
-                    else if (BATCH_ARG.equals(arg))
-                    {
-                        batch = true;
-                    }
-                    else
-                    {
-                        LOG.warn("Argument {} was not recognized and will be ignored.", arg);
-                    }
+                    // Now process the current arg
+                    processArg(arg);
                 }
                 else if (pendingArg != null)
                 {
-                    pendingArg.accept(arg);
+                    // Handle the second half of a key-value pair separated by whitespace.
+                    // pendingArg technically is prefixed by "--", but registerOption will handle that implicitly via getCanonicalName()
+                    // (which removes all hyphens and underscores).
+                    registerOption(pendingArg, arg);
                     pendingArg = null;
                 }
                 else
                 {
+                    // Positional arg -- just an input file.
                     projectsToLoad.add(new File(arg));
                 }
             }
@@ -142,42 +131,220 @@ public final class CLIArgsProcessor
         }
     }
 
-    private static void requestCloseProject()
+    private void processArg(String fullArg)
     {
-        Global.io().closeProject();
-    }
-
-    private static void requestCloseApp() throws IllegalAccessException, InvocationTargetException
-    {
-        GraphicsRequestQueue requestQueue = Rendering.getRequestQueue();
-
-        // Quit after the request finishes
-        // Use ImageBasedGraphicsRequest (rather than GraphicsRequest) so that it gets queued up after the actual request,
-        // once the project has finished loading
-        requestQueue.addBackgroundImageBasedGraphicsRequest(new ImageBasedGraphicsRequest()
+        int splitIndex = fullArg.indexOf('=');
+        if (splitIndex >= 0)
         {
-            @Override
-            public <ContextType extends Context<ContextType>>
-            void executeRequest(@NotNull ReadonlyImageBasedRenderable<ContextType> instance, @NotNull ProgressMonitor monitor)
+            // Just split around the first = and let registerOption take care of the rest.
+            // Don't strip off "--" so that log messages display consistently with space-separated arguments.
+            // (registerOption handles removing all separator characters)
+            String argName = fullArg.substring(0, splitIndex);
+            String argValue = fullArg.substring(splitIndex + 1);
+            registerOption(argName, argValue);
+        }
+        else
+        {
+            // There are three possible outcomes from looking for the option in each settings model:
+            // 1. The option is not recognized -- no-op.
+            // 2. The option is recognized as a boolean setting -- register it as a bare option and don't wait for another arg.
+            // 3. The option is recognized as a non-boolean setting -- wait for the next arg to be the value.
+            // If an option is not recognized by either settings model, we want to log a warning.
+            // It is acceptable for one model to recognize a settings as a boolean setting and the other model to recognize it
+            // as a non-boolean setting.  In that case, we will wait for the next arg to be the value for the non-boolean setting.
+
+            boolean globalFound = tryHandleBareOption(fullArg, globalSettings);
+            boolean projectFound = tryHandleBareOption(fullArg, projectSettings);
+
+            // Handle special cases
+            boolean specialFound = tryHandleSpecialBooleanOptions(fullArg, null);
+
+            // If both global and project settings recognizes a bare boolean setting, we won't wait to consume another arg.
+            if (!globalFound && !projectFound && !specialFound)
             {
-                WindowSynchronization.getInstance().quitWithoutConfirmation();
+                logUnrecognizedArg(fullArg);
             }
-        });
+        }
     }
 
-    private void processArg(String argKey, String fullArg, Consumer<String> argProcessor)
+    private boolean tryHandleBareOption(String arg, GeneralSettingsModel settings)
     {
-        if (fullArg.startsWith(String.format("%s=", argKey)))
+        String canonicalName = GeneralSettingsModel.getCanonicalName(arg);
+        Class<?> type = settings.tryGetType(canonicalName);
+        
+        if (Boolean.class.equals(type)) // Boolean setting
         {
-            argProcessor.accept(fullArg.substring(argKey.length() + 1));
+            settings.set(canonicalName, true);
+            return true;
         }
-        else if (argKey.equals(fullArg))
+        else
         {
-            pendingArg = new Arg(fullArg, argProcessor);
+            // Try the negated form of the option (for boolean settings only)
+            if (arg.startsWith("no-"))
+            {
+                String canonicalNameNegated = GeneralSettingsModel.getCanonicalName(arg.substring(3));
+                Class<?> negatedType = settings.tryGetType(canonicalNameNegated);
+
+                if (Boolean.class.equals(negatedType))
+                {
+                    settings.set(canonicalName, false);
+                    return true;
+                }
+            }
+
+            if (type != null) // Non-boolean setting
+            {
+                // Found a recognized setting, and it's not a boolean.
+                // Wait for the next arg to be the value.
+                pendingArg = arg;
+                return true;
+            }
+            else
+            {
+                // Setting not found
+                return false;
+            }
         }
     }
 
-    private void handleRequestArg(String requestClassName)
+    private boolean tryHandleSpecialBooleanOptions(String arg, @Nullable String value)
+    {
+        boolean isTrue = value == null || Boolean.parseBoolean(value);
+        if (PROCESS_TEXTURES_ARG.equals(arg) && isTrue)
+        {
+            // Simple imperative flag -- no further value processing needed.
+            requestMethods.add(() ->
+            {
+                GraphicsRequestQueue requestQueue = Rendering.getRequestQueue();
+                requestQueue.addTextureReplacementGraphicsRequest(SpecularFitRequest.createBasisAndTexturesOptimizationRequest());
+            });
+            return true;
+        }
+        else if (BATCH_ARG.equals(arg) && isTrue)
+        {
+            batch = true;
+            return true;
+        }
+        else
+        {
+            return false;
+        }
+    }
+
+    private void registerOption(String argName, @Nullable String argValue)
+    {
+        boolean globalOptionRegistered = tryHandleOption(argName, argValue, globalSettings);
+        boolean specialOptionRegistered = tryHandleOption(argName, argValue, projectSettings);
+
+        // Handle special cases.
+        // Boolean only works here if the RHS of the = parses to "true" according to parseBoolean().
+        // This is just for options formatted like --option=true or --option=false.
+        // Bare options (like --option) are handled in tryHandleBareOption().
+        boolean booleanOptionRegistered = Boolean.parseBoolean(argValue) && tryHandleSpecialBooleanOptions(argName, argValue);
+        if (!booleanOptionRegistered)
+        {
+            if (RENDER_ARG.equals(argName))
+            {
+                if (argValue != null)
+                {
+                    handleRenderArg(argValue);
+                }
+                else
+                {
+                    logMissingValue(RENDER_ARG);
+                }
+            }
+            else if (!globalOptionRegistered && !specialOptionRegistered)
+            {
+                logUnrecognizedArg(argName);
+            }
+        }
+    }
+
+    private static boolean tryHandleOption(String argName, @Nullable String argValue, GeneralSettingsModel settings)
+    {
+        String canonicalName = GeneralSettingsModel.getCanonicalName(argName);
+
+        Class<?> type = settings.tryGetType(canonicalName);
+        if (type != null)
+        {
+            if (argValue == null)
+            {
+                logMissingValue(argName);
+            }
+            else if (String.class.equals(type))
+            {
+                settings.set(canonicalName, argValue);
+            }
+            else if (Number.class.equals(type))
+            {
+                // Must be a number.
+                Scanner scanner = new Scanner(argValue);
+                Number number = NumberHelper.tryNextNumber(scanner);
+                @SuppressWarnings("unchecked")
+                Number convertedValue = NumberHelper.convertNumber(number, (Class<? extends Number>) type);
+
+                if (convertedValue != null)
+                {
+                    settings.set(canonicalName, convertedValue);
+                }
+                else if (number != null)
+                {
+                    logWrongType(argName, type, number);
+                }
+                else
+                {
+                    LOG.warn(
+                        "Argument {} was expected to be numeric, but the value \"{}\" could not be parsed as any numeric type.  The option will be ignored.",
+                        argName, argValue);
+                }
+            }
+            else if (type.isEnum())
+            {
+                try
+                {
+                    @SuppressWarnings({"unchecked", "rawtypes"})
+                    Enum<?> enumValue = NumberHelper.parseEnum(argValue, (Class<? extends Enum>) type);
+                    settings.set(canonicalName, enumValue);
+                }
+                catch (IllegalArgumentException e)
+                {
+                    logWrongType(argName, type, argValue);
+                }
+            }
+            else if (Boolean.class.equals(type))
+            {
+                // Boolean only works here if the RHS of the = parses to "true" according to parseBoolean().
+                boolean value = Boolean.parseBoolean(argValue);
+                settings.set(canonicalName, value);
+                
+                if (!value && !"false".equalsIgnoreCase(argValue))
+                {
+                    LOG.warn(
+                        "Value \"{}\" was interpreted as \"false\" for option {} when parsed as a boolean.  This may not have been what was intended.",
+                        argValue, argName);
+                }
+            }
+            else
+            {
+                LOG.warn(
+                    "Argument {} was expected to be of type {}, but that type is not supported via command-line args.  The option will be ignored.",
+                    argName, type.getSimpleName());
+            }
+
+            // Even if assignment failed, the return value of this method is just whether the option was recognized.
+            // All paths within this method where the option was recognized have already logged failure,
+            // so the calling site only needs to log if the option was not recognized at all.
+            return true;
+        }
+        else
+        {
+            // Setting not found
+            return false;
+        }
+    }
+
+    private void handleRenderArg(String requestClassName)
     {
         GraphicsRequestQueue requestQueue = Rendering.getRequestQueue();
 
@@ -204,8 +371,48 @@ public final class CLIArgsProcessor
         }
         catch (ClassNotFoundException | NoSuchMethodException e)
         {
-            LOG.error("Error occurred while processing --request argument.", e);
+            LOG.error("Error occurred while processing {} argument.", RENDER_ARG, e);
         }
+    }
+
+    private static void logUnrecognizedArg(String fullArg)
+    {
+        LOG.warn("Argument {} was not recognized and will be ignored.", fullArg);
+    }
+
+    private static void logWrongType(String argName, Class<?> expectedType, Object value)
+    {
+        LOG.warn(
+            "Argument {} was expected to be of type {}, but the value \"{}\" could not be converted to that type.  The option will be ignored.",
+            argName, expectedType.getSimpleName(), value);
+    }
+
+    private static void logMissingValue(String argName)
+    {
+        LOG.warn("{} used with no value; option will be ignored.", argName);
+    }
+
+    private static void requestCloseProject()
+    {
+        Global.io().closeProject();
+    }
+
+    private static void requestCloseApp() throws IllegalAccessException, InvocationTargetException
+    {
+        GraphicsRequestQueue requestQueue = Rendering.getRequestQueue();
+
+        // Quit after the request finishes
+        // Use ImageBasedGraphicsRequest (rather than GraphicsRequest) so that it gets queued up after the actual request,
+        // once the project has finished loading
+        requestQueue.addBackgroundImageBasedGraphicsRequest(new ImageBasedGraphicsRequest()
+        {
+            @Override
+            public <ContextType extends Context<ContextType>>
+            void executeRequest(@NotNull ReadonlyImageBasedRenderable<ContextType> instance, @NotNull ProgressMonitor monitor)
+            {
+                WindowSynchronization.getInstance().quitWithoutConfirmation();
+            }
+        });
     }
 
 }
