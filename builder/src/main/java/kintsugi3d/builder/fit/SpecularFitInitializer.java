@@ -54,7 +54,7 @@ public class SpecularFitInitializer<ContextType extends Context<ContextType>>
             new File("shaders/specularfit/average.frag"));
     }
 
-    public final void initialize(SplittableRandom random, @NotNull SpecularDecomposition solution)
+    public final void initialize(@NotNull SplittableRandom random, @NotNull SpecularDecomposition solution)
     {
         SplittableRandom kMeansRandom = random.split();
 

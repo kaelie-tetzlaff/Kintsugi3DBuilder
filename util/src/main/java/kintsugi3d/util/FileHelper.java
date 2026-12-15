@@ -34,7 +34,7 @@ public final class FileHelper
     {
     }
 
-    public static boolean isRealDirectory(File subdirectory)
+    public static boolean isRealDirectory(@NotNull File subdirectory)
     {
         return Files.isDirectory(subdirectory.toPath(), LinkOption.NOFOLLOW_LINKS);
     }
@@ -52,7 +52,7 @@ public final class FileHelper
         return filePath.startsWith(directoryPath);
     }
 
-    public static void safeDeleteFileWithExtension(File file, @NotNull File expectedDirectory, String extension) throws IOException
+    public static void safeDeleteFileWithExtension(@NotNull File file, @NotNull File expectedDirectory, @NotNull String extension) throws IOException
     {
         if (file.getName().toLowerCase(Locale.ROOT).endsWith(extension))
         {
@@ -109,7 +109,7 @@ public final class FileHelper
         // Otherwise file deleted successfully.
     }
 
-    public static boolean trySafeDeleteFileWithExtension(File file, @NotNull File expectedDirectory, String extension)
+    public static boolean trySafeDeleteFileWithExtension(@NotNull File file, @NotNull File expectedDirectory, @NotNull String extension)
     {
         try
         {
@@ -123,7 +123,7 @@ public final class FileHelper
         }
     }
 
-    public static boolean trySafeDeleteFile(File file, @NotNull File expectedDirectory)
+    public static boolean trySafeDeleteFile(@NotNull File file, @NotNull File expectedDirectory)
     {
         try
         {
@@ -137,7 +137,7 @@ public final class FileHelper
         }
     }
 
-    public static boolean trySafeDeleteDirectory(File directory, @NotNull File containingDirectory)
+    public static boolean trySafeDeleteDirectory(@NotNull File directory, @NotNull File containingDirectory)
     {
         try
         {

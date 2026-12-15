@@ -44,13 +44,13 @@ public final class FastPartialSVD
     private final @NotNull SimpleMatrix v;
     private final float @NotNull [] singularValues;
 
-    public static @NotNull FastPartialSVD compute(@NotNull SimpleMatrix matrix, int singularValueCount, SplittableRandom random)
+    public static @NotNull FastPartialSVD compute(@NotNull SimpleMatrix matrix, int singularValueCount, @NotNull SplittableRandom random)
     {
         return compute(matrix, singularValueCount, Math.ulp(1.0f), 1000, 3, random);
     }
 
     public static @NotNull FastPartialSVD compute(
-        @NotNull SimpleMatrix matrix, int singularValueCount, float tolerance, int maxIterations, int maxAttempts, SplittableRandom random)
+        @NotNull SimpleMatrix matrix, int singularValueCount, float tolerance, int maxIterations, int maxAttempts, @NotNull SplittableRandom random)
     {
         FastPartialSVD svd = new FastPartialSVD(matrix, singularValueCount, tolerance, maxIterations, maxAttempts);
         svd.compute(random);
@@ -93,7 +93,7 @@ public final class FastPartialSVD
         singularValues = new float[singularValueCount];
     }
 
-    private void compute(SplittableRandom random)
+    private void compute(@NotNull SplittableRandom random)
     {
         //SimpleMatrix a = new SimpleMatrix(this.matrix.numCols(), this.matrix.numCols(), FMatrixRMaj.class);
         double toleranceSq = tolerance * tolerance;

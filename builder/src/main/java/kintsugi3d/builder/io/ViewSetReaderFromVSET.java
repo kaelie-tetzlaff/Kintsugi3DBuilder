@@ -433,7 +433,7 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
         return builder;
     }
 
-    private static @Nullable Number tryNextNumber(Scanner scanner)
+    private static @Nullable Number tryNextNumber(@NotNull Scanner scanner)
     {
         if (scanner.hasNextInt())
         {
@@ -458,7 +458,7 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
         }
     }
 
-    private static @Nullable Number convertNumber(@Nullable Number number, Class<? extends Number> type)
+    private static @Nullable Number convertNumber(@Nullable Number number, @NotNull Class<? extends Number> type)
     {
         if (number == null || type.isAssignableFrom(number.getClass()))
         {

@@ -71,7 +71,7 @@ public abstract class NonValidatedInputSourceBase implements NonValidatedInputSo
     }
 
     @Override
-    public final boolean tryValidate(Consumer<ValidatedInputSource> successCallback, Window parentWindow)
+    public final boolean tryValidate(@NotNull Consumer<ValidatedInputSource> successCallback, @NotNull Window parentWindow)
     {
         try
         {

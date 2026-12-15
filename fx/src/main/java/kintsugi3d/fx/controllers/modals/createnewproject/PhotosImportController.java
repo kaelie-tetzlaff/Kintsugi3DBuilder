@@ -48,13 +48,13 @@ public class PhotosImportController extends DataSupplierSelectionPageController<
     private Selection customPhotos;
 
     @Override
-    protected final String getPrompt()
+    protected final @NotNull String getPrompt()
     {
         return "How do you want to import photos?";
     }
 
     @Override
-    protected final List<Entry<String, Selection>> getChoices()
+    protected final @NotNull List<Entry<String, Selection>> getChoices()
     {
         if (customPhotos == null)
         {

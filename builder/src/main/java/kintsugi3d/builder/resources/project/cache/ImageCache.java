@@ -86,7 +86,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
     private boolean initialized = false;
 
     public static @NotNull <ContextType extends Context<ContextType>> ImageCache<ContextType> create(
-        ImageBasedGraphicsResourcesBase<ContextType> resources, @NotNull ReadonlyImageCacheSettings settings, @NotNull ProgressMonitor monitor)
+        @NotNull ImageBasedGraphicsResourcesBase<ContextType> resources, @NotNull ReadonlyImageCacheSettings settings, @NotNull ProgressMonitor monitor)
         throws IOException, UserCancellationException
     {
         ImageCache<ContextType> cache = new ImageCache<>(resources, settings);
@@ -435,7 +435,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
     }
 
     private void buildCache(@NotNull ReadableFramebuffer<ContextType> fbo, @NotNull ProgressMonitor monitor,
-                            Collection<Function<CacheableImage, CacheGenerator>> cacheGeneratorFactories)
+                            @NotNull Collection<Function<CacheableImage, CacheGenerator>> cacheGeneratorFactories)
         throws IOException, UserCancellationException
     {
         LoadOptionsModel loadOptions = new SimpleLoadOptionsModel();

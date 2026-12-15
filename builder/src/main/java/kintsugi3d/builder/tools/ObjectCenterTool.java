@@ -28,7 +28,7 @@ final class ObjectCenterTool implements DragTool
     private static final double PAN_SENSITIVITY = 1.0;
     private double panSensitivityAdjusted = 1.0;
 
-    private Vector3 oldCenter = Vector3.ZERO;
+    private @NotNull Vector3 oldCenter = Vector3.ZERO;
     private Matrix4 orbit;
 
     private CursorPosition mouseStart;

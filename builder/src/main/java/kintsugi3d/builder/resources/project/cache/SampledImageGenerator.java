@@ -16,6 +16,7 @@
 package kintsugi3d.builder.resources.project.cache;
 
 import kintsugi3d.gl.vecmath.IntVector2;
+import org.jetbrains.annotations.NotNull;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -25,10 +26,10 @@ import java.io.IOException;
 final class SampledImageGenerator implements CacheGenerator
 {
     private final File sampledDir;
-    private final CacheableImage image;
-    private final BufferedImage sampled;
+    private final @NotNull CacheableImage image;
+    private final @NotNull BufferedImage sampled;
 
-    SampledImageGenerator(File sampledDir, CacheableImage image)
+    SampledImageGenerator(File sampledDir, @NotNull CacheableImage image)
     {
         this.sampledDir = sampledDir;
         this.image = image;
@@ -36,7 +37,7 @@ final class SampledImageGenerator implements CacheGenerator
     }
 
     @Override
-    public void accept(ImageBlock imageBlock)
+    public void accept(@NotNull ImageBlock imageBlock)
     {
         // xRand < round(texture width * (xSample + 1) / sampled width)
         // xRand <= texture width * (xSample + 1) / sampled width - 0.5;
