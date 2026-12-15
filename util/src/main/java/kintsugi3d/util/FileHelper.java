@@ -27,7 +27,6 @@ import java.nio.file.*;
 import java.nio.file.DirectoryStream.Filter;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.stream.Stream;
 
 public final class FileHelper
@@ -48,10 +47,18 @@ public final class FileHelper
      * @throws IOException If an error occurs while listing the files.
      */
     public static File @NotNull [] listNonJunkFilesOrThrow(@NotNull File directory, @NotNull FileFilter filter)
+        throws IOException
     {
         // Filter out known junk files and macOS metadata files.
-        return Objects.requireNonNull(tryListNonJunkFiles(directory, filter),
-            "An error occurred while listing files in directory: " + directory.getAbsolutePath());
+        File[] files = tryListNonJunkFiles(directory, filter);
+        if (files == null)
+        {
+            throw new IOException("An error occurred while listing files in directory: " + directory.getAbsolutePath());
+        }
+        else
+        {
+            return files;
+        }
     }
 
     @SuppressWarnings("RawFileList")
@@ -67,6 +74,7 @@ public final class FileHelper
      * @throws IOException If an error occurs while listing the files.
      */
     public static File @NotNull [] listNonJunkFilesOrThrow(@NotNull File directory)
+        throws IOException
     {
         return listNonJunkFilesOrThrow(directory, f -> true);
     }
