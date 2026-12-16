@@ -1,3 +1,18 @@
+/*
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 The Regents of the University of Minnesota
+ *
+ * Licensed under GPLv3
+ * ( http://www.gnu.org/licenses/gpl-3.0.html )
+ *
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ */
+
 package kintsugi3d.builder.io;
 
 import kintsugi3d.builder.core.Global;
@@ -33,8 +48,8 @@ class IOModelCallbacksTest
     private interface TestContext extends Context<TestContext> {}
 
     @Test
-    @SuppressWarnings("unchecked")
-    void loadCallbacksFollowTheActualLoadAndReportFailures(@TempDir Path temp) throws Exception
+    @SuppressWarnings({"unchecked", "AccessOfSystemProperties", "ProhibitedExceptionThrown"})
+    final void test_loadCallbacksFollowTheActualLoadAndReportFailures(@TempDir Path temp) throws IOException, InterruptedException
     {
         String oldHome = System.getProperty("user.home");
         System.setProperty("user.home", temp.toString());
@@ -43,13 +58,24 @@ class IOModelCallbacksTest
             ProjectModel project = (ProjectModel) Proxy.newProxyInstance(ProjectModel.class.getClassLoader(),
                 new Class<?>[] { ProjectModel.class }, (instance, method, args) ->
                 {
-                    if (method.getName().equals("reset") && args != null) ((Runnable) args[0]).run();
-                    if (method.getName().equals("parseXMLDocument")) ((Runnable) args[1]).run();
+                    if ("reset".equals(method.getName()) && args != null)
+                    {
+                        ((Runnable) args[0]).run();
+                    }
+                    else if ("parseXMLDocument".equals(method.getName()))
+                    {
+                        ((Runnable) args[1]).run();
+                    }
+                    //noinspection ReturnOfNull,SuspiciousInvocationHandlerImplementation
                     return null;
                 });
             Kintsugi3DBuilderState state = (Kintsugi3DBuilderState) Proxy.newProxyInstance(
                 Kintsugi3DBuilderState.class.getClassLoader(), new Class<?>[] { Kintsugi3DBuilderState.class },
-                (instance, method, args) -> method.getName().equals("getProjectModel") ? project : null);
+                (instance, method, args) ->
+                {
+                    //noinspection ReturnOfNull,SuspiciousInvocationHandlerImplementation
+                    return "getProjectModel".equals(method.getName()) ? project : null;
+                });
             GlobalBootstrap.initialize(state, new SimpleLoadOptionsModel());
             IO io = Global.io();
             AtomicReference<ProgressMonitor> monitor = new AtomicReference<>();
@@ -60,9 +86,15 @@ class IOModelCallbacksTest
             IOHandler handler = (IOHandler) Proxy.newProxyInstance(IOHandler.class.getClassLoader(), new Class<?>[] { IOHandler.class },
                 (instance, method, args) ->
                 {
-                    if (method.getName().equals("setProgressMonitor")) monitor.set((ProgressMonitor) args[0]);
-                    if (method.getName().equals("unload")) ((Runnable) args[0]).run();
-                    if (method.getName().startsWith("loadFrom"))
+                    if ("setProgressMonitor".equals(method.getName()))
+                    {
+                        monitor.set((ProgressMonitor) args[0]);
+                    }
+                    else if ("unload".equals(method.getName()))
+                    {
+                        ((Runnable) args[0]).run();
+                    }
+                    else if (method.getName().startsWith("loadFrom"))
                     {
                         loads.incrementAndGet();
                         if (releaseLoad.get() != null)
@@ -71,20 +103,30 @@ class IOModelCallbacksTest
                             releaseLoad.get().await();
                         }
                         Throwable failure = loadFailure.get();
-                        if (failure != null) throw failure;
+                        if (failure != null)
+                        {
+                            throw failure;
+                        }
                         monitor.get().complete();
                     }
+
+                    //noinspection ReturnOfNull,SuspiciousInvocationHandlerImplementation
                     return null;
                 });
             io.initialize(handler);
 
+            //noinspection SuspiciousInvocationHandlerImplementation,ReturnOfNull
             TestContext context = (TestContext) Proxy.newProxyInstance(TestContext.class.getClassLoader(),
                 new Class<?>[] { TestContext.class }, (instance, method, args) -> null);
-            InteractiveApplication app = new InteractiveApplication(null, null);
+            @SuppressWarnings("DataFlowIssue") InteractiveApplication app = new InteractiveApplication(null, null);
             RenderableManager<TestContext, ImageBasedRenderable<TestContext>> renderableManager =
                 (RenderableManager<TestContext, ImageBasedRenderable<TestContext>>) Proxy.newProxyInstance(
                     RenderableManager.class.getClassLoader(), new Class<?>[] { RenderableManager.class },
-                    (instance, method, args) -> method.getName().equals("getOwningApp") ? app : null);
+                    (instance, method, args) ->
+                    {
+                        //noinspection ReturnOfNull,SuspiciousInvocationHandlerImplementation
+                        return "getOwningApp".equals(method.getName()) ? app : null;
+                    });
             Rendering.initialize(context, renderableManager);
 
             File source = temp.resolve("source.xml").toFile();
@@ -92,9 +134,14 @@ class IOModelCallbacksTest
             File projectFile = temp.resolve("project.k3d").toFile();
             Files.writeString(projectFile.toPath(), "<Project><ViewSet src=\"project.vset\"/></Project>");
 
-            assertNull(await((ok, error) -> io.requestLoadFromLooseFiles(null, "test", source, new ViewSetLoadOptions(), ok, error)));
-            assertNull(await((ok, error) -> io.requestHotSwapLooseFiles("test", source, new ViewSetLoadOptions(), ok, error)));
-            assertNull(await((ok, error) -> io.requestLoadFromMetashapeModel(null, null, ok, error)));
+            //noinspection DataFlowIssue
+            assertNull(await((ok, error) ->
+                io.requestLoadFromLooseFiles(null, "test", source, new ViewSetLoadOptions(), ok, error)));
+            assertNull(await((ok, error) ->
+                io.requestHotSwapLooseFiles("test", source, new ViewSetLoadOptions(), ok, error)));
+            //noinspection DataFlowIssue
+            assertNull(await((ok, error) ->
+                io.requestLoadFromMetashapeModel(null, null, ok, error)));
             CountDownLatch entered = new CountDownLatch(1);
             CountDownLatch release = new CountDownLatch(1);
             CountDownLatch completed = new CountDownLatch(1);
@@ -123,7 +170,9 @@ class IOModelCallbacksTest
 
             IOException failure = new IOException("load failed");
             loadFailure.set(failure);
-            assertSame(failure, await((ok, error) -> io.requestLoadFromLooseFiles(null, "test", source, new ViewSetLoadOptions(), ok, error)));
+            //noinspection DataFlowIssue
+            assertSame(failure, await((ok, error) ->
+                io.requestLoadFromLooseFiles(null, "test", source, new ViewSetLoadOptions(), ok, error)));
             UserCancellationException cancellation = new UserCancellationException();
             loadFailure.set(cancellation);
             assertSame(cancellation, await((ok, error) -> io.requestLoadExistingProject(vset, ok, error)));

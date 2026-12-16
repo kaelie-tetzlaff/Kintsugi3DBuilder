@@ -1,9 +1,26 @@
+/*
+ * Copyright (c) 2019 - 2026 Seth Berrier, Kaelie Tetzlaff, Jacob Buelow, Luke Denney, Ian Anderson, Zoe Cuthrell, Blane Suess, Isaac Tesch,
+ *                           Nathaniel Willius, Atlas Collins, Simon Cao, Joe Luther, Jakob Schmucki, Nathan Sunday, Joseph O'Connor
+ * Copyright (c) 2019 The Regents of the University of Minnesota
+ *
+ * Licensed under GPLv3
+ * ( http://www.gnu.org/licenses/gpl-3.0.html )
+ *
+ * This code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ */
+
 package kintsugi3d.builder.rendering;
 
 import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
@@ -15,12 +32,14 @@ import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@SuppressWarnings({"AnonymousInnerClassMayBeStatic", "NewMethodNamingConvention"})
 class GraphicsRequestManagerCallbacksTest
 {
     private interface TestContext extends Context<TestContext> {}
 
     private static <T> T proxy(Class<T> type)
     {
+        //noinspection SuspiciousInvocationHandlerImplementation,ReturnOfNull
         return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] { type },
             (instance, method, args) -> null));
     }
@@ -30,7 +49,7 @@ class GraphicsRequestManagerCallbacksTest
         return new ProgressMonitoredGraphicsRequest()
         {
             @Override
-            public <C extends Context<C>> void executeRequest(C context, ProgressMonitor monitor)
+            public <C extends Context<C>> void executeRequest(C context, @NotNull ProgressMonitor monitor)
             {
                 action.run();
             }
@@ -38,7 +57,7 @@ class GraphicsRequestManagerCallbacksTest
     }
 
     @Test
-    void blockingCallbacksReportSuccessFailureAndRejection()
+    final void blockingCallbacksReportSuccessFailureAndRejection()
     {
         GraphicsRequestManager<TestContext> queue = new GraphicsRequestManager<>(proxy(TestContext.class));
         AtomicInteger completed = new AtomicInteger();
@@ -48,7 +67,11 @@ class GraphicsRequestManagerCallbacksTest
         assertTrue(queue.addGraphicsRequest(request(() -> {}), () ->
         {
             completed.incrementAndGet();
-            assertTrue(queue.addGraphicsRequest(request(() -> { throw failure; }), completed::incrementAndGet, error::set));
+            assertTrue(queue.addGraphicsRequest(request(() ->
+            {
+                //noinspection ProhibitedExceptionThrown
+                throw failure;
+            }), completed::incrementAndGet, error::set));
         }, error::set));
         assertFalse(queue.addGraphicsRequest(request(() -> {}), completed::incrementAndGet, error::set));
         assertInstanceOf(IllegalStateException.class, error.get());
@@ -61,7 +84,7 @@ class GraphicsRequestManagerCallbacksTest
     }
 
     @Test
-    void backgroundCallbacksReportCancellationAndDoNotTurnCallbackFailuresIntoRequestFailures()
+    final void test_backgroundCallbacksReportCancellationAndDoNotTurnCallbackFailuresIntoRequestFailures()
     {
         GraphicsRequestManager<TestContext> queue = new GraphicsRequestManager<>(proxy(TestContext.class));
         AtomicReference<Throwable> error = new AtomicReference<>();
@@ -88,7 +111,7 @@ class GraphicsRequestManagerCallbacksTest
             public <C extends Context<C>> void executeRequest(C context)
             {
             }
-        }, completed::incrementAndGet, e -> fail(e));
+        }, completed::incrementAndGet, Assertions::fail);
 
         queue.executeQueue();
         assertSame(cancellation, error.get());
@@ -98,18 +121,25 @@ class GraphicsRequestManagerCallbacksTest
 
     @Test
     @SuppressWarnings("unchecked")
-    void deferredImageRequestsRetainCallbacksAndTextureFailuresAreReported()
+    final void test_deferredImageRequestsRetainCallbacksAndTextureFailuresAreReported()
     {
         GraphicsRequestManager<TestContext> queue = new GraphicsRequestManager<>(proxy(TestContext.class));
         AtomicReference<ImageBasedRenderable<TestContext>> renderable = new AtomicReference<>();
-        List<Consumer<?>> deferred = new ArrayList<>();
+        List<Consumer<?>> deferred = new ArrayList<>(1);
         RenderableManager<TestContext, ImageBasedRenderable<TestContext>> manager =
             (RenderableManager<TestContext, ImageBasedRenderable<TestContext>>) Proxy.newProxyInstance(
                 RenderableManager.class.getClassLoader(), new Class<?>[] { RenderableManager.class },
                 (instance, method, args) ->
                 {
-                    if (method.getName().equals("getMainRenderable")) return renderable.get();
-                    if (method.getName().equals("addMainRenderableLoadCallback")) deferred.add((Consumer<?>) args[0]);
+                    if ("getMainRenderable".equals(method.getName()))
+                    {
+                        return renderable.get();
+                    }
+                    else if ("addMainRenderableLoadCallback".equals(method.getName()))
+                    {
+                        deferred.add((Consumer<?>) args[0]);
+                    }
+                    //noinspection ReturnOfNull,SuspiciousInvocationHandlerImplementation
                     return null;
                 });
         queue.setRenderableManager(manager);
@@ -118,7 +148,7 @@ class GraphicsRequestManagerCallbacksTest
         ImageBasedGraphicsRequest imageRequest = new ImageBasedGraphicsRequest()
         {
             @Override
-            public <C extends Context<C>> void executeRequest(ReadonlyImageBasedRenderable<C> instance, ProgressMonitor monitor)
+            public <C extends Context<C>> void executeRequest(@NotNull ReadonlyImageBasedRenderable<C> instance, @NotNull ProgressMonitor monitor)
             {
             }
         };
@@ -134,8 +164,9 @@ class GraphicsRequestManagerCallbacksTest
         RuntimeException failure = new RuntimeException("texture");
         TextureReplacementGraphicsRequest textureRequest = new TextureReplacementGraphicsRequest()
         {
+            @SuppressWarnings("ProhibitedExceptionThrown")
             @Override
-            public <C extends Context<C>> TextureResources<C> executeRequest(ReadonlyImageBasedRenderable<C> instance, ProgressMonitor monitor)
+            public <C extends Context<C>> TextureResources<C> executeRequest(ReadonlyImageBasedRenderable<C> instance, @NotNull ProgressMonitor monitor)
             {
                 throw failure;
             }
