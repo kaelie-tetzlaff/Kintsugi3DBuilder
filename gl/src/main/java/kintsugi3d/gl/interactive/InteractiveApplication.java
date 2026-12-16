@@ -99,10 +99,9 @@ public class InteractiveApplication
                 {
                     LOG.error("Runtime error occurred", e);
                 }
-                catch (Error e)
+                catch (AssertionError e)
                 {
                     LOG.error("Runtime error occurred", e);
-                    //noinspection ProhibitedExceptionThrown
                     throw e;
                 }
             }
@@ -120,10 +119,9 @@ public class InteractiveApplication
                 {
                     LOG.error("An error occurred while polling events", e);
                 }
-                catch (Error e)
+                catch (AssertionError e)
                 {
                     LOG.error("An error occurred while polling events", e);
-                    //noinspection ProhibitedExceptionThrown
                     throw e;
                 }
             }
@@ -180,10 +178,9 @@ public class InteractiveApplication
             {
                 LOG.error("Error terminating refreshable", e);
             }
-            catch (Error e)
+            catch (AssertionError e)
             {
                 LOG.error("Error terminating refreshable", e);
-                //noinspection ProhibitedExceptionThrown
                 throw e;
             }
         }
@@ -229,10 +226,9 @@ public class InteractiveApplication
                     {
                         LOG.error("An error occurred", e);
                     }
-                    catch (Error e)
+                    catch (AssertionError e)
                     {
                         LOG.error("An error occurred", e);
-                        //noinspection ProhibitedExceptionThrown
                         throw e;
                     }
                 }
@@ -254,10 +250,9 @@ public class InteractiveApplication
                     {
                         LOG.error("An error has occurred", e);
                     }
-                    catch (Error e)
+                    catch (AssertionError e)
                     {
                         LOG.error("An error has occurred", e);
-                        //noinspection ProhibitedExceptionThrown
                         throw e;
                     }
                 }
@@ -276,10 +271,9 @@ public class InteractiveApplication
                     {
                         LOG.error("An error has occurred", e);
                     }
-                    catch (Error e)
+                    catch (AssertionError e)
                     {
                         LOG.error("An error has occurred", e);
-                        //noinspection ProhibitedExceptionThrown
                         throw e;
                     }
                 }
@@ -297,10 +291,9 @@ public class InteractiveApplication
                     {
                         LOG.error("An error has occurred", e);
                     }
-                    catch (Error e)
+                    catch (AssertionError e)
                     {
                         LOG.error("An error has occurred", e);
-                        //noinspection ProhibitedExceptionThrown
                         throw e;
                     }
                 }

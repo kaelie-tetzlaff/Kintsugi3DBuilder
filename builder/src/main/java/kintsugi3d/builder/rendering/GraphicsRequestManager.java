@@ -23,10 +23,7 @@ import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.Collection;
-import java.util.LinkedList;
-import java.util.Objects;
-import java.util.Queue;
+import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -39,7 +36,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     public static final String ERROR_MESSAGE = "An error occurred during the operation.";
 
     private final ContextType context;
-    private final @NotNull Queue<Runnable> requestList;
+    private final @NotNull Queue<CancellableRunnable> requestList;
     private final Collection<Runnable> requestAddedListeners = new CopyOnWriteArrayList<>();
     private volatile RenderableManager<ContextType, ImageBasedRenderable<ContextType>> renderableManager;
     private volatile @NotNull ProgressMonitor progressMonitor = new DefaultProgressMonitor();
@@ -188,7 +185,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         {
             synchronized (requestList)
             {
-                requestList.add(() ->
+                requestList.add(new CancellableRunnable(() ->
                 {
                     // Check again for null, just in case
                     ImageBasedRenderable<ContextType> mainRenderable = renderableManager.getMainRenderable();
@@ -203,7 +200,6 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                         // Suppress warning about catching and not rethrowing AssertionError.
                         // The request should effectively be regarded a "sandbox" where a critical logic error
                         // should not result in the application terminating.
-                        //noinspection ErrorNotRethrown
                         try
                         {
                             request.executeRequest(mainRenderable, new DefaultProgressMonitor());
@@ -214,13 +210,19 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                             logCancellation(e);
                             notifyCallback(errorCallback, e);
                         }
-                        catch (Exception | AssertionError e)
+                        catch (Exception e)
                         {
                             logException(e);
                             notifyCallback(errorCallback, e);
                         }
+                        catch (AssertionError e)
+                        {
+                            handleException(e);
+                            notifyCallback(errorCallback, e);
+                            throw e;
+                        }
                     }
-                });
+                }, errorCallback));
             }
 
             // Notify listeners
@@ -270,7 +272,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
             {
                 synchronized (requestList)
                 {
-                    requestList.add(() ->
+                    requestList.add(new CancellableRunnable(() ->
                     {
                         // Check again for null, just in case
                         ImageBasedRenderable<ContextType> mainRenderable = renderableManager.getMainRenderable();
@@ -288,7 +290,6 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                             // Suppress warning about catching and not rethrowing AssertionError.
                             // The request should effectively be regarded a "sandbox" where a critical logic error
                             // should not result in the application terminating.
-                            //noinspection ErrorNotRethrown
                             try
                             {
                                 progressMonitor.start();
@@ -301,17 +302,23 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                                 handleCancellation(e);
                                 notifyCallback(errorCallback, e);
                             }
-                            catch (Exception | AssertionError e)
+                            catch (Exception e)
                             {
                                 handleException(e);
                                 notifyCallback(errorCallback, e);
+                            }
+                            catch (AssertionError e)
+                            {
+                                handleException(e);
+                                notifyCallback(errorCallback, e);
+                                throw e;
                             }
                             finally
                             {
                                 currentBlockingRequest.set(null);
                             }
                         }
-                    });
+                    }, errorCallback));
                 }
 
                 // Notify listeners
@@ -346,7 +353,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         {
             synchronized (requestList)
             {
-                requestList.add(() ->
+                requestList.add(new CancellableRunnable(() ->
                 {
                     // Check again for null, just in case
                     ImageBasedRenderable<ContextType> mainRenderable = renderableManager.getMainRenderable();
@@ -362,7 +369,6 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                         // Suppress warning about catching and not rethrowing AssertionError.
                         // The request should effectively be regarded a "sandbox" where a critical logic error
                         // should not result in the application terminating.
-                        //noinspection ErrorNotRethrown
                         try
                         {
                             mainRenderable.getResources().replaceTextureResources(
@@ -374,13 +380,19 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                             logCancellation(e);
                             notifyCallback(errorCallback, e);
                         }
-                        catch (Exception | AssertionError e)
+                        catch (Exception e)
                         {
                             logException(e);
                             notifyCallback(errorCallback, e);
                         }
+                        catch (AssertionError e)
+                        {
+                            logException(e);
+                            notifyCallback(errorCallback, e);
+                            throw e;
+                        }
                     }
-                });
+                }, errorCallback));
             }
 
             // Notify listeners
@@ -432,7 +444,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
             {
                 synchronized (requestList)
                 {
-                    requestList.add(() ->
+                    requestList.add(new CancellableRunnable(() ->
                     {
                         // Check again for null, just in case
                         ImageBasedRenderable<ContextType> mainRenderable = renderableManager.getMainRenderable();
@@ -450,7 +462,6 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                             // Suppress warning about catching and not rethrowing AssertionError.
                             // The request should effectively be regarded a "sandbox" where a critical logic error
                             // should not result in the application terminating.
-                            //noinspection ErrorNotRethrown
                             try
                             {
                                 progressMonitor.start();
@@ -463,17 +474,23 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                                 handleCancellation(e);
                                 notifyCallback(errorCallback, e);
                             }
-                            catch (Exception | AssertionError e)
+                            catch (Exception e)
                             {
                                 handleException(e);
                                 notifyCallback(errorCallback, e);
+                            }
+                            catch (AssertionError e)
+                            {
+                                handleException(e);
+                                notifyCallback(errorCallback, e);
+                                throw e;
                             }
                             finally
                             {
                                 currentBlockingRequest.set(null);
                             }
                         }
-                    });
+                    }, errorCallback));
                 }
 
                 for (Runnable r : requestAddedListeners)
@@ -503,12 +520,11 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     {
         synchronized (requestList)
         {
-            requestList.add(() ->
+            requestList.add(new CancellableRunnable(() ->
             {
                 // Suppress warning about catching and not rethrowing AssertionError.
                 // The request should effectively be regarded a "sandbox" where a critical logic error
                 // should not result in the application terminating.
-                // noinspection ErrorNotRethrown
                 try
                 {
                     request.executeRequest(context);
@@ -519,12 +535,18 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                     logCancellation(e);
                     notifyCallback(errorCallback, e);
                 }
-                catch (Exception | AssertionError e)
+                catch (Exception e)
                 {
                     logException(e);
                     notifyCallback(errorCallback, e);
                 }
-            });
+                catch (AssertionError e)
+                {
+                    logException(e);
+                    notifyCallback(errorCallback, e);
+                    throw e;
+                }
+            }, errorCallback));
         }
 
         // Notify listeners
@@ -566,12 +588,11 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         {
             synchronized (requestList)
             {
-                requestList.add(() ->
+                requestList.add(new CancellableRunnable(() ->
                 {
                     // Suppress warning about catching and not rethrowing AssertionError.
                     // The request should effectively be regarded a "sandbox" where a critical logic error
                     // should not result in the application terminating.
-                    // noinspection ErrorNotRethrown
                     try
                     {
                         progressMonitor.start();
@@ -584,16 +605,22 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                         handleCancellation(e);
                         notifyCallback(errorCallback, e);
                     }
-                    catch (Exception | AssertionError e)
+                    catch (Exception e)
                     {
                         handleException(e);
                         notifyCallback(errorCallback, e);
+                    }
+                    catch (AssertionError e)
+                    {
+                        handleException(e);
+                        notifyCallback(errorCallback, e);
+                        throw e;
                     }
                     finally
                     {
                         currentBlockingRequest.set(null);
                     }
-                });
+                }, errorCallback));
             }
 
             // Notify listeners
@@ -609,9 +636,18 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     @Override
     public final void clear()
     {
+        List<CancellableRunnable> toCancel;
         synchronized (requestList)
         {
+            // Make a copy while synchronized
+            toCancel = new ArrayList<>(requestList);
             requestList.clear();
+        }
+
+        // Cancel all the runnables that were just cleared from the list so that their callbacks aren't left hanging.
+        for (CancellableRunnable r : toCancel)
+        {
+            r.cancel();
         }
     }
 
@@ -630,18 +666,47 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
 
             if (nextRequest != null)
             {
-                nextRequest.run(); // Peek first to ensure that isEmpty() returns false when called from other threads.
-            }
-
-            synchronized (requestList)
-            {
-                // Need to double-check request identity because the request itself may have cleared the queue
-                // and possibly even enqueued another request.
-                if (Objects.equals(requestList.peek(), nextRequest))
+                try
                 {
-                    requestList.poll(); // Once the task is done, remove the request from the queue.
+                    nextRequest.run(); // Peek first to ensure that isEmpty() returns false when called from other threads.
+                }
+                finally
+                {
+                    // Use finally block to clean up in case of AssertionErrors or other critical failures.
+                    synchronized (requestList)
+                    {
+                        // Need to double-check request identity because the request itself may have cleared the queue
+                        // and possibly even enqueued another request.
+                        if (Objects.equals(requestList.peek(), nextRequest))
+                        {
+                            requestList.poll(); // Once the task is done, remove the request from the queue.
+                        }
+                    }
                 }
             }
+        }
+    }
+
+    private static final class CancellableRunnable implements Runnable
+    {
+        private final Runnable runnable;
+        private final Consumer<Throwable> cancelCallback;
+
+        CancellableRunnable(Runnable runnable, Consumer<Throwable> cancelCallback)
+        {
+            this.runnable = runnable;
+            this.cancelCallback = cancelCallback;
+        }
+
+        @Override
+        public void run()
+        {
+            runnable.run();
+        }
+
+        public void cancel()
+        {
+            cancelCallback.accept(new UserCancellationException("Request was cancelled before it was started."));
         }
     }
 }
