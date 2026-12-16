@@ -39,8 +39,8 @@ public class USDZSpecularExporter extends USDZExporter
     protected final void addCommands(File outputDirectory, @NotNull List<String> commandList)
     {
         commandList.add("--diffuse");
-        commandList.add(new File(outputDirectory, getTextureFilename(StandardTexture.DIFFUSE_COLOR.getDetails().name, getTextureFileFormat())).getPath());
+        commandList.add(getTextureFilePath(outputDirectory, StandardTexture.DIFFUSE_COLOR.getDetails().name));
         commandList.add("--specular");
-        commandList.add(new File(outputDirectory, getTextureFilename(StandardTexture.SPECULAR_COLOR.getDetails().name, getTextureFileFormat())).getPath());
+        commandList.add(getTextureFilePath(outputDirectory, StandardTexture.SPECULAR_COLOR.getDetails().name));
     }
 }

@@ -77,7 +77,7 @@ public abstract class SelectionPageController<T, PageType extends Page<?, ?>> ex
         onInitPage();
     }
 
-    private void initializeChoices(Collection<Entry<String, Selection>> choices)
+    private void initializeChoices(@NotNull Collection<Entry<String, Selection>> choices)
     {
         // Make sure page is empty before populating.
         toggleGroup.getToggles().clear();

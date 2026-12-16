@@ -40,8 +40,8 @@ public class USDZMetallicExporter extends USDZExporter
     {
         commandList.add("--use-metallic");
         commandList.add("--albedo");
-        commandList.add(new File(outputDirectory, getTextureFilename(StandardTexture.ALBEDO.getDetails().name, getTextureFileFormat())).getPath());
+        commandList.add(getTextureFilePath(outputDirectory, StandardTexture.ALBEDO.getDetails().name));
         commandList.add("--metallic");
-        commandList.add(new File(outputDirectory, getTextureFilename(StandardTexture.METALLIC.getDetails().name, getTextureFileFormat())).getPath());
+        commandList.add(getTextureFilePath(outputDirectory, StandardTexture.METALLIC.getDetails().name));
     }
 }

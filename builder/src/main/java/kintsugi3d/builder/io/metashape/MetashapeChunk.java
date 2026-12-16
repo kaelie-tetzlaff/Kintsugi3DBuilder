@@ -41,17 +41,17 @@ public final class MetashapeChunk
 {
     private static final Logger LOG = LoggerFactory.getLogger(MetashapeChunk.class);
 
-    private final MetashapeDocument metashapeDocument;
+    private final @NotNull MetashapeDocument metashapeDocument;
     private final @Nullable String label;
     private int id;//TODO: is this optional?
 
-    private Document chunkXML;
+    private @Nullable Document chunkXML;
     private @Nullable Document frameXML;
 
     private @NotNull List<MetashapeModel> models = new ArrayList<>(8);
     private @Nullable Integer defaultModelID;
-    private MetashapeModel currentModel;
-    private File thumbnailsDir;
+    private @Nullable MetashapeModel currentModel;
+    private @Nullable File thumbnailsDir;
 
     private @Nullable File masksDir;
     private @Nullable File masksDirOverride;
@@ -121,8 +121,8 @@ public final class MetashapeChunk
         }
 
         MetashapeChunk returned = new MetashapeChunk(chunkName, document)
-            .setChunkXml(fullChunkDocument)
-            .setFrameXml(frameXML)
+            .setChunkXML(fullChunkDocument)
+            .setFrameXML(frameXML)
             .setChunkID(chunkID)
             .setDefaultModelID(defaultModelID);
 
@@ -217,13 +217,13 @@ public final class MetashapeChunk
         return this;
     }
 
-    private @NotNull MetashapeChunk setFrameXml(@Nullable Document frameXML)
+    private @NotNull MetashapeChunk setFrameXML(@Nullable Document frameXML)
     {
         this.frameXML = frameXML;
         return this;
     }
 
-    private @NotNull MetashapeChunk setChunkXml(Document doc)
+    private @NotNull MetashapeChunk setChunkXML(@NotNull Document doc)
     {
         chunkXML = doc;
         return this;
@@ -252,7 +252,7 @@ public final class MetashapeChunk
     }
 
 
-    private MetashapeChunk(@Nullable String label, MetashapeDocument parentDocument)
+    private MetashapeChunk(@Nullable String label, @NotNull MetashapeDocument parentDocument)
     {
         this.label = label;
         metashapeDocument = parentDocument;
@@ -263,19 +263,20 @@ public final class MetashapeChunk
         return id;
     }
 
-    public MetashapeModel getSelectedModel()
+    public @NotNull MetashapeModel getSelectedModel()
     {
-        return currentModel;
+        return Objects.requireNonNull(currentModel, "No model is selected.");
     }
 
     public @NotNull Map<Integer, Image> loadThumbnailImageList()
     {
-        return UnzipHelper.unzipImagesToMap(thumbnailsDir);
+        return thumbnailsDir == null ? Map.of() : UnzipHelper.unzipImagesToMap(thumbnailsDir);
     }
 
-    private @NotNull List<Element> findChunkXmlCameras()
+    private @NotNull List<Element> findChunkXMLCameras()
     {
-        NodeList cams = chunkXML.getElementsByTagName("camera");
+        NodeList cams = Objects.requireNonNull(chunkXML, "Metashape chunk XML document has not been specified.")
+            .getElementsByTagName("camera");
         return IntStream.range(0, cams.getLength())
             .mapToObj(cams::item)
             .filter(camera -> camera.getNodeType() == Node.ELEMENT_NODE)
@@ -285,7 +286,7 @@ public final class MetashapeChunk
 
     public @NotNull List<Element> findEnabledCameras()
     {
-        Collection<Element> cams = findChunkXmlCameras();
+        Collection<Element> cams = findChunkXMLCameras();
         List<Element> enabledCams = new ArrayList<>(cams.size());
 
         for (Element cam : cams)
@@ -329,7 +330,7 @@ public final class MetashapeChunk
         File defaultFullResSearchDirectory = new File(getFramePath()).getParentFile();
 
         // Override is used in place of defaultFullResSearchDirectory, if present.
-        File fullResOverride = currentModel.getLoadPreferences().getFullResOverride();
+        File fullResOverride = getSelectedModel().getLoadPreferences().getFullResOverride();
 
         File exceptionFolder = null;
 
@@ -397,7 +398,7 @@ public final class MetashapeChunk
 
     public String getCurrentModelPath()
     {
-        return currentModel.getPath();
+        return getSelectedModel().getPath();
     }
 
     public @NotNull List<MetashapeModel> getModels()
@@ -421,7 +422,7 @@ public final class MetashapeChunk
 
     public int getCurrentModelID()
     {
-        return Objects.requireNonNullElse(currentModel.getId(), -1);
+        return Objects.requireNonNullElse(getSelectedModel().getId(), -1);
     }
 
     public @NotNull File getPsxFile()
@@ -429,7 +430,7 @@ public final class MetashapeChunk
         return metashapeDocument.getPsxFile();
     }
 
-    public MetashapeDocument getParentDocument()
+    public @NotNull MetashapeDocument getParentDocument()
     {
         return metashapeDocument;
     }

@@ -49,7 +49,7 @@ public interface ProjectModel
      */
     Document toXMLDocument() throws ParserConfigurationException;
 
-    File getColorCheckerFile();
+    @Nullable File getColorCheckerFile();
     void setColorCheckerFile(@Nullable File colorCheckerFile);
 
     /**
