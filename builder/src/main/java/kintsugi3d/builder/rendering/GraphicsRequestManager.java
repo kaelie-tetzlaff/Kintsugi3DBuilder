@@ -168,17 +168,18 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         try
         {
             runnable.run();
-            notifyCallback(finishedCallback);
         }
         catch (UserCancellationException e)
         {
             logCancellation(e);
             notifyCallback(errorCallback, e);
+            return;
         }
         catch (Exception e)
         {
             logException(e);
             notifyCallback(errorCallback, e);
+            return;
         }
         catch (AssertionError e)
         {
@@ -186,6 +187,9 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
             notifyCallback(errorCallback, e);
             throw e;
         }
+
+        // Due to early returns on exception cases, finishedCallback should only run on success.
+        notifyCallback(finishedCallback);
     }
 
     private void tryRun(ThrowingRunnable runnable, Runnable finishedCallback, Consumer<Throwable> errorCallback)
@@ -198,17 +202,18 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
             progressMonitor.start();
             runnable.run();
             progressMonitor.complete();
-            notifyCallback(finishedCallback);
         }
         catch (UserCancellationException e)
         {
             handleCancellation(e);
             notifyCallback(errorCallback, e);
+            return;
         }
         catch (Exception e)
         {
             handleException(e);
             notifyCallback(errorCallback, e);
+            return;
         }
         catch (AssertionError e)
         {
@@ -220,6 +225,9 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         {
             clearBlockingRequest();
         }
+
+        // Due to early returns on exception cases, finishedCallback should only run on success.
+        notifyCallback(finishedCallback);
     }
 
     /**
