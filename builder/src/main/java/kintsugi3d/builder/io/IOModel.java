@@ -975,28 +975,19 @@ public class IOModel implements IO
     {
         Rendering.runLater(() ->
         {
-            try
+            ReadonlyImageBasedRenderable<?> mainRenderable = getMainRenderable();
+            if (mainRenderable != null)
             {
-                ReadonlyImageBasedRenderable<?> mainRenderable = getMainRenderable();
-                if (mainRenderable != null)
-                {
-                    Vector3 lightIntensity = mainRenderable.getResources().determineGlobalLightIntensity();
-                    getLoadedViewSet().setAllLightIntensities(lightIntensity);
-                }
-                else
-                {
-                    LOG.error("No project loaded: light intensity calibration skipped.");
-                }
-                finishedCallback.run();
+                Vector3 lightIntensity = mainRenderable.getResources().determineGlobalLightIntensity();
+                getLoadedViewSet().setAllLightIntensities(lightIntensity);
             }
-            catch (RuntimeException e)
+            else
             {
-                errorCallback.accept(e);
-
-                //noinspection ProhibitedExceptionThrown
-                throw e;
+                LOG.error("No project loaded: light intensity calibration skipped.");
             }
-        });
+            finishedCallback.run();
+        },
+        errorCallback);
     }
 
     @Override

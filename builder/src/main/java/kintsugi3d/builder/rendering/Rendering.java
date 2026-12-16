@@ -22,6 +22,7 @@ import kintsugi3d.gl.interactive.SimpleRefreshable;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
+import java.util.function.Consumer;
 
 public final class Rendering
 {
@@ -140,10 +141,25 @@ public final class Rendering
 
     public static void runLater(GraphicsRequest request)
     {
-        getRequestQueue().addBackgroundGraphicsRequest(request);
+        runLater(request, e -> {});
     }
 
     public static void runLater(@NotNull Runnable runnable)
+    {
+        runLater(runnable, e -> {});
+    }
+
+    public static void runNowOrLater(@NotNull Runnable runnable)
+    {
+        runNowOrLater(runnable, e -> {});
+    }
+
+    public static void runLater(GraphicsRequest request, @NotNull Consumer<Throwable> errorCallback)
+    {
+        getRequestQueue().addBackgroundGraphicsRequest(request, () -> {}, errorCallback);
+    }
+
+    public static void runLater(@NotNull Runnable runnable, @NotNull Consumer<Throwable> errorCallback)
     {
         runLater(new GraphicsRequest()
         {
@@ -152,15 +168,28 @@ public final class Rendering
             {
                 runnable.run();
             }
-        });
+        },
+        errorCallback);
     }
 
-    public static void runNowOrLater(@NotNull Runnable runnable)
+    public static void runNowOrLater(@NotNull Runnable runnable, @NotNull Consumer<Throwable> errorCallback)
     {
         //noinspection StaticVariableUsedBeforeInitialization
         if (Objects.equals(Thread.currentThread(), renderingThread))
         {
-            runnable.run();
+            try
+            {
+                runnable.run();
+            }
+            catch (RuntimeException e)
+            {
+                errorCallback.accept(e);
+            }
+            catch (AssertionError e)
+            {
+                errorCallback.accept(e);
+                throw e;
+            }
         }
         else
         {
@@ -171,7 +200,9 @@ public final class Rendering
                 {
                     runnable.run();
                 }
-            });
+            },
+            () -> {},
+            errorCallback);
         }
     }
 
