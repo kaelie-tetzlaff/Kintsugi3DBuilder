@@ -201,7 +201,6 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         {
             progressMonitor.start();
             runnable.run();
-            progressMonitor.complete();
         }
         catch (UserCancellationException e)
         {
@@ -226,7 +225,8 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
             clearBlockingRequest();
         }
 
-        // Due to early returns on exception cases, finishedCallback should only run on success.
+        // Due to early returns on exception cases, progressMonitor::complete and finishedCallback should only run on success.
+        notifyCallback(progressMonitor::complete);
         notifyCallback(finishedCallback);
     }
 
