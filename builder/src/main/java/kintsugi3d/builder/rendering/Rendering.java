@@ -177,19 +177,8 @@ public final class Rendering
         //noinspection StaticVariableUsedBeforeInitialization
         if (Objects.equals(Thread.currentThread(), renderingThread))
         {
-            try
-            {
-                runnable.run();
-            }
-            catch (RuntimeException e)
-            {
-                errorCallback.accept(e);
-            }
-            catch (AssertionError e)
-            {
-                errorCallback.accept(e);
-                throw e;
-            }
+            // Runs immediately, bypasses queue.
+            GraphicsRequestManager.tryRunBackground(runnable::run, () -> {}, errorCallback);
         }
         else
         {

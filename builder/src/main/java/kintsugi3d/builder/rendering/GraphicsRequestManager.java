@@ -160,7 +160,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         LOG.error("Graphics request callback failed.", e);
     }
 
-    private static void tryRunBackground(ThrowingRunnable runnable, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    static void tryRunBackground(ThrowingRunnable runnable, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
         // Suppress warning about catching and not rethrowing AssertionError.
         // The request should effectively be regarded a "sandbox" where a critical logic error
