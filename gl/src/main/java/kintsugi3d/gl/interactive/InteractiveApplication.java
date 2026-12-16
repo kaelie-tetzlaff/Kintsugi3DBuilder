@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
 import java.util.List;
+import java.util.stream.Collectors;
 
 public class InteractiveApplication
 {
@@ -78,53 +79,25 @@ public class InteractiveApplication
         Date startTimestamp = new Date();
         Date timestampA = startTimestamp;
         LOG.info("Main loop started.");
-        boolean shouldTerminate = false;
+        boolean shouldContinue = true;
         long refreshTime = 0;
         long pollingTime = 0;
 
         long lastSecond = startTimestamp.getTime();
         int frames = 0;
 
-        while (!shouldTerminate)
+        while (shouldContinue)
         {
             long frameTime = 0;
 
-            for (Refreshable refreshable : refreshables)
-            {
-                try
-                {
-                    refreshable.refresh();
-                }
-                catch(RuntimeException e)
-                {
-                    LOG.error("Runtime error occurred", e);
-                }
-                catch (AssertionError e)
-                {
-                    LOG.error("Runtime error occurred", e);
-                    throw e;
-                }
-            }
+            refreshRefreshables(refreshables);
+
             Date timestampB = new Date();
             refreshTime += timestampB.getTime() - timestampA.getTime();
             frameTime += timestampB.getTime() - timestampA.getTime();
-            for (EventPollable poller : pollables)
-            {
-                try
-                {
-                    poller.pollEvents();
-                    shouldTerminate = shouldTerminate || poller.shouldTerminate();
-                }
-                catch(RuntimeException e)
-                {
-                    LOG.error("An error occurred while polling events", e);
-                }
-                catch (AssertionError e)
-                {
-                    LOG.error("An error occurred while polling events", e);
-                    throw e;
-                }
-            }
+
+            shouldContinue = !pollPollables(pollables);
+
             timestampA = new Date();
             pollingTime += timestampA.getTime() - timestampB.getTime();
             frameTime += timestampA.getTime() - timestampB.getTime();
@@ -166,22 +139,60 @@ public class InteractiveApplication
         terminateAllRefreshables();
     }
 
-    private void terminateAllRefreshables()
+    private static void refreshRefreshables(@NotNull Iterable<Refreshable> refreshables)
     {
         for (Refreshable refreshable : refreshables)
         {
+            //noinspection ErrorNotRethrown
+            try
+            {
+                refreshable.refresh();
+            }
+            catch (RuntimeException | AssertionError e)
+            {
+                LOG.error("Runtime error occurred", e);
+            }
+        }
+    }
+
+    @SuppressWarnings("BooleanMethodNameMustStartWithQuestion")
+    private static boolean pollPollables(@NotNull Iterable<EventPollable> pollables)
+    {
+        boolean shouldTerminate = false;
+        for (EventPollable poller : pollables)
+        {
+            //noinspection ErrorNotRethrown
+            try
+            {
+                poller.pollEvents();
+                shouldTerminate = shouldTerminate || poller.shouldTerminate();
+            }
+            catch(RuntimeException | AssertionError e)
+            {
+                LOG.error("An error occurred while polling events", e);
+            }
+        }
+        return shouldTerminate;
+    }
+
+    private void terminateAllRefreshables()
+    {
+        terminateRefreshables(refreshables);
+    }
+
+    private static void terminateRefreshables(@NotNull Iterable<Refreshable> refreshables)
+    {
+        for (Refreshable refreshable : refreshables)
+        {
+            // Intentionally don't rethrow AssertionError so that all other refreshables can terminate successfully even if an assertion fails.
+            //noinspection ErrorNotRethrown
             try
             {
                 refreshable.terminate();
             }
-            catch(RuntimeException e)
+            catch (RuntimeException | AssertionError e)
             {
                 LOG.error("Error terminating refreshable", e);
-            }
-            catch (AssertionError e)
-            {
-                LOG.error("Error terminating refreshable", e);
-                throw e;
             }
         }
     }
@@ -212,91 +223,24 @@ public class InteractiveApplication
 
         while(!activeApps.isEmpty())
         {
-            Collection<InteractiveApplication> appsToTerminate = new ArrayList<>(16);
-            for (InteractiveApplication app : activeApps)
-            {
-                boolean shouldTerminate = false;
-                for (EventPollable poller : app.pollables)
-                {
-                    try
-                    {
-                        shouldTerminate = shouldTerminate || poller.shouldTerminate();
-                    }
-                    catch(RuntimeException e)
-                    {
-                        LOG.error("An error occurred", e);
-                    }
-                    catch (AssertionError e)
-                    {
-                        LOG.error("An error occurred", e);
-                        throw e;
-                    }
-                }
+            Collection<InteractiveApplication> appsToTerminate = activeApps.stream()
+                .filter(app -> pollPollables(app.pollables)) // Actually performs polling as side effect
+                .collect(Collectors.toCollection(() -> new ArrayList<>(1)));
 
-                if (shouldTerminate)
-                {
-                    appsToTerminate.add(app);
-                }
-            }
             for (InteractiveApplication app : appsToTerminate)
             {
-                for (Refreshable refreshable : app.refreshables)
-                {
-                    try
-                    {
-                        refreshable.terminate();
-                    }
-                    catch(RuntimeException e)
-                    {
-                        LOG.error("An error has occurred", e);
-                    }
-                    catch (AssertionError e)
-                    {
-                        LOG.error("An error has occurred", e);
-                        throw e;
-                    }
-                }
+                terminateRefreshables(app.refreshables);
             }
             activeApps.removeAll(appsToTerminate);
 
             for (InteractiveApplication app : activeApps)
             {
-                for (Refreshable refreshable : app.refreshables)
-                {
-                    try
-                    {
-                        refreshable.refresh();
-                    }
-                    catch(RuntimeException e)
-                    {
-                        LOG.error("An error has occurred", e);
-                    }
-                    catch (AssertionError e)
-                    {
-                        LOG.error("An error has occurred", e);
-                        throw e;
-                    }
-                }
+                refreshRefreshables(app.refreshables);
             }
 
             for (InteractiveApplication app : activeApps)
             {
-                for (EventPollable poller : app.pollables)
-                {
-                    try
-                    {
-                        poller.pollEvents();
-                    }
-                    catch(RuntimeException e)
-                    {
-                        LOG.error("An error has occurred", e);
-                    }
-                    catch (AssertionError e)
-                    {
-                        LOG.error("An error has occurred", e);
-                        throw e;
-                    }
-                }
+                pollPollables(app.pollables);
             }
         }
     }
