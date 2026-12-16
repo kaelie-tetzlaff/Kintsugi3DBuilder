@@ -209,12 +209,12 @@ public class IOModel implements IO
         return currentProjectFile != null;
     }
 
-    private void requestLoad(Runnable loader)
+    private void requestLoad(@NotNull Runnable loader)
     {
         requestLoad("(Untitled)", loader);
     }
 
-    private void requestLoad(String projectName, Runnable loader)
+    private void requestLoad(String projectName, @NotNull Runnable loader)
     {
         // need to check for conflicting process early so crucial info isn't unloaded
         if (Rendering.hasBlockingRequest())
@@ -382,7 +382,7 @@ public class IOModel implements IO
         }
     }
 
-    private void requestViewSetLoad(@NotNull File projectFile, File vsetFile)
+    private void requestViewSetLoad(@NotNull File projectFile, @NotNull File vsetFile)
     {
         new Thread(() -> loadViewSetFile(projectFile, vsetFile), VIEW_SET_LOADING_THREAD_NAME).start();
     }
@@ -885,7 +885,7 @@ public class IOModel implements IO
     }
 
     @Override
-    public final void recalibrateLightIntensity(Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    public final void recalibrateLightIntensity(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         Rendering.runLater(() ->
         {

@@ -94,7 +94,7 @@ public abstract class ProjectModelBase<
     }
 
     @Override
-    public final void reset(Runnable callback)
+    public final void reset(@NotNull Runnable callback)
     {
         synchronized (getCameraList())
         {
@@ -131,7 +131,7 @@ public abstract class ProjectModelBase<
     }
 
     @Override
-    public final void parseXMLDocument(@NotNull Document document, Runnable callback, Consumer<RuntimeException> errorCallback)
+    public final void parseXMLDocument(@NotNull Document document, @NotNull Runnable callback, @NotNull Consumer<RuntimeException> errorCallback)
     {
         try
         {

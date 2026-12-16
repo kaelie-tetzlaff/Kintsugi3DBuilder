@@ -124,7 +124,7 @@ public class EyedropperController extends NonDataPageControllerBase
     private double @Nullable [] prevLinearLuminanceValues;
     private byte @Nullable [] prevEncodedLuminanceValues;
 
-    private File prevColorCheckerImageFile;
+    private @Nullable File prevColorCheckerImageFile;
     private Vector3[] prevLightIntensities;
 
     private final AtomicBoolean lightIntensitiesPending = new AtomicBoolean();
@@ -754,7 +754,7 @@ public class EyedropperController extends NonDataPageControllerBase
      * Waits for light intensity recalibration to finish on the rendering thread.
      * @throws InterruptedException
      */
-    private void apply(Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    private void apply(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         applyLuminanceEncoding();
 
@@ -803,7 +803,7 @@ public class EyedropperController extends NonDataPageControllerBase
         }
     }
 
-    private void recalibrateLightIntensity(Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    private void recalibrateLightIntensity(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         synchronized (lightIntensitiesPending)
         {
@@ -862,7 +862,7 @@ public class EyedropperController extends NonDataPageControllerBase
         LOG.info("Light intensity calibration reverted.");
     }
 
-    private void revertLightIntensity(Runnable finishedCallback, AtomicBoolean lock)
+    private void revertLightIntensity(@NotNull Runnable finishedCallback, @NotNull AtomicBoolean lock)
     {
         synchronized (lightIntensitiesPending)
         {

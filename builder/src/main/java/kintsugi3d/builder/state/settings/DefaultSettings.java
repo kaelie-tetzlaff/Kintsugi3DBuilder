@@ -18,6 +18,7 @@ package kintsugi3d.builder.state.settings;
 import kintsugi3d.builder.io.ExportType;
 import kintsugi3d.builder.util.OperatingSystem;
 import kintsugi3d.gl.vecmath.Vector2;
+import kintsugi3d.util.FileHelper;
 import kintsugi3d.util.ShadingParameterMode;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
@@ -83,7 +84,8 @@ public final class DefaultSettings
         switch (OperatingSystem.getCurrentOS())
         {
             case WINDOWS:
-                try (DirectoryStream<Path> stream = Files.newDirectoryStream(Path.of("C:\\Program Files\\Blender Foundation\\"), "Blender*"))
+                try (DirectoryStream<Path> stream = FileHelper.newNonJunkDirectoryStream(
+                    Path.of("C:\\Program Files\\Blender Foundation\\"), "Blender*"))
                 {
                     Path path = stream.iterator().next();
 

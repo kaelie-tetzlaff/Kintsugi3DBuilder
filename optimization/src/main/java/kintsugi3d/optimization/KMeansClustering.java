@@ -42,7 +42,7 @@ public class KMeansClustering
         this.colorMap = colorMap;
     }
 
-    public final @NotNull List<Vector3> makeClusters(SplittableRandom random, @NotNull List<SimpleMatrix> solutionOut)
+    public final @NotNull List<Vector3> makeClusters(@NotNull SplittableRandom random, @NotNull List<SimpleMatrix> solutionOut)
     {
         int[] validIndices = IntStream.range(0, colorMap.size())
             .filter(index -> colorMap.getAlpha(index) > 0.0)
@@ -68,7 +68,7 @@ public class KMeansClustering
      * @param solutionOut
      * @return
      */
-    private @NotNull List<Vector3> makeClusters(SplittableRandom random, int[] validIndices, @NotNull List<SimpleMatrix> solutionOut)
+    private @NotNull List<Vector3> makeClusters(@NotNull SplittableRandom random, int @NotNull [] validIndices, @NotNull List<SimpleMatrix> solutionOut)
     {
         int basisCount = solutionOut.get(0).getNumElements();
         Vector3[] centers = new Vector3[basisCount];
@@ -176,7 +176,7 @@ public class KMeansClustering
         return Arrays.asList(centers);
     }
 
-    private static @NotNull List<Vector3> randomColors(SplittableRandom random, int count)
+    private static @NotNull List<Vector3> randomColors(@NotNull SplittableRandom random, int count)
     {
         return IntStream.range(0, count)
             .mapToObj(i ->

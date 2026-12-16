@@ -22,6 +22,7 @@ import kintsugi3d.builder.io.gltf.MaterialExporter;
 import kintsugi3d.builder.io.gltf.StandardTextureExport;
 import kintsugi3d.builder.util.ApplicationFolders;
 import kintsugi3d.util.FileHelper;
+import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -67,7 +68,7 @@ public class BlenderExporter extends MaterialExporter
     }
 
     @Override
-    protected final void postExport(File outputDirectory)
+    protected final void postExport(@NotNull File outputDirectory)
     {
         File model = new File(outputDirectory, getFilename());
         File normal = new File(outputDirectory, getTextureFilename(StandardTexture.NORMAL_MAP.getDetails().name, getTextureFileFormat()));

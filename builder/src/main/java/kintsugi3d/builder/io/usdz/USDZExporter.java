@@ -22,6 +22,7 @@ import kintsugi3d.builder.io.gltf.MaterialExporter;
 import kintsugi3d.builder.io.gltf.StandardTextureExport;
 import kintsugi3d.builder.util.ApplicationFolders;
 import kintsugi3d.builder.util.OperatingSystem;
+import kintsugi3d.util.FileHelper;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,9 +33,8 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Stream;
+import java.util.Locale;
 
 public abstract class USDZExporter extends MaterialExporter
 {
@@ -90,7 +90,7 @@ public abstract class USDZExporter extends MaterialExporter
         }
 
         // Attempt to realize path for the exporter application
-        try (DirectoryStream<Path> stream = Files.newDirectoryStream(BIN_LOCATION, glob))
+        try (DirectoryStream<Path> stream = FileHelper.newNonJunkDirectoryStream(BIN_LOCATION, glob))
         {
             Path path = stream.iterator().next();
 
@@ -114,11 +114,11 @@ public abstract class USDZExporter extends MaterialExporter
         command.add("--format");
         command.add(getTextureFileFormat());
         command.add("--normal");
-        command.add(new File(outputDirectory, getTextureFilename(StandardTexture.NORMAL_MAP.getDetails().name, getTextureFileFormat())).getPath());
+        command.add(getTextureFilePath(outputDirectory, StandardTexture.NORMAL_MAP.getDetails().name));
         command.add("--roughness");
-        command.add(new File(outputDirectory, getTextureFilename(StandardTexture.ROUGHNESS.getDetails().name, getTextureFileFormat())).getPath());
+        command.add(getTextureFilePath(outputDirectory, StandardTexture.ROUGHNESS.getDetails().name));
         command.add("--occlusion");
-        command.add(new File(outputDirectory, getTextureFilename(StandardTexture.OCCLUSION.getDetails().name, getTextureFileFormat())).getPath());
+        command.add(getTextureFilePath(outputDirectory, StandardTexture.OCCLUSION.getDetails().name));
         // Add inheritance specified commands
         addCommands(outputDirectory, command);
 
@@ -157,15 +157,29 @@ public abstract class USDZExporter extends MaterialExporter
         // Cleanup temp files
         try
         {
-            try (Stream<Path> stream = Files.walk(outputDirectory.toPath()))
+            for (kintsugi3d.builder.core.texture.TextureInfo texture : getTextureResources().getTextures().keySet())
             {
-                stream.sorted(Comparator.reverseOrder()).map(Path::toFile).forEach(File::delete);
+                String textureName = texture.name;
+                if (textureName != null)
+                {
+                    File textureFile = new File(outputDirectory, getTextureFilename(textureName, getTextureFileFormat()));
+                    if (textureFile.exists())
+                    {
+                        FileHelper.safeDeleteFileWithExtension(
+                            textureFile, outputDirectory, String.format(".%s", getTextureFileFormat().toLowerCase(Locale.ROOT)));
+                    }
+                }
             }
         }
         catch (IOException e)
         {
             LOG.error("Couldn't cleanup temp files", e);
         }
+    }
+
+    protected final @NotNull String getTextureFilePath(@NotNull File outputDirectory, String textureName)
+    {
+        return new File(outputDirectory, getTextureFilename(textureName, getTextureFileFormat())).getPath();
     }
 
     // Grab the output directory and redirect the save to a temporary directory

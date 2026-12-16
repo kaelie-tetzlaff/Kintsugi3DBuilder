@@ -117,7 +117,7 @@ public class TestingProjectModel extends ProjectModelBase<SerializableCameraSett
     }
 
     @Override
-    protected final SerializableCameraSettings constructCameraSetting()
+    protected final @NotNull SerializableCameraSettings constructCameraSetting()
     {
         return new ObservableCameraSettings();
     }
@@ -129,13 +129,13 @@ public class TestingProjectModel extends ProjectModelBase<SerializableCameraSett
     }
 
     @Override
-    protected final SerializableLightGroupSettings<ObservableLightSettings> constructLightGroupSetting()
+    protected final @NotNull SerializableLightGroupSettings<ObservableLightSettings> constructLightGroupSetting()
     {
         return new ObservableLightGroupSettings("test");
     }
 
     @Override
-    protected final SerializableObjectPoseSettings constructObjectPoseSetting()
+    protected final @NotNull SerializableObjectPoseSettings constructObjectPoseSetting()
     {
         return new ObservableObjectPoseSettings();
     }

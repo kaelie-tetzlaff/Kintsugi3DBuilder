@@ -214,11 +214,7 @@ public abstract class CacheModelBase implements CacheModel
             throw new NotDirectoryException(String.format("Invalid directory: %s", directory.getAbsolutePath()));
         }
 
-        File[] projects = directory.listFiles();
-        if (projects == null)
-        {
-            throw new NotDirectoryException(String.format("Invalid directory: %s", directory.getAbsolutePath()));
-        }
+        File[] projects = FileHelper.listNonJunkFilesOrThrow(directory);
         deleteMethod.accept(projects);
     }
 
@@ -233,11 +229,7 @@ public abstract class CacheModelBase implements CacheModel
                 throw new NotDirectoryException(String.format("Invalid directory: %s", project.getAbsolutePath()));
             }
 
-            File[] resolutions = project.listFiles();
-            if (resolutions == null)
-            {
-                throw new NotDirectoryException(String.format("Invalid directory: %s", project.getAbsolutePath()));
-            }
+            File[] resolutions = FileHelper.listNonJunkFilesOrThrow(project);
 
             for (File resolution : resolutions)
             {
@@ -246,11 +238,7 @@ public abstract class CacheModelBase implements CacheModel
                     throw new NotDirectoryException(String.format("Invalid directory: %s", resolution.getAbsolutePath()));
                 }
 
-                File[] images = resolution.listFiles();
-                if (images == null)
-                {
-                    throw new NotDirectoryException(String.format("Invalid directory: %s", resolution.getAbsolutePath()));
-                }
+                File[] images = FileHelper.listNonJunkFilesOrThrow(resolution);
 
                 for (File image : images)
                 {
@@ -325,19 +313,33 @@ public abstract class CacheModelBase implements CacheModel
                     {
                         // Select only cache directories that are not in the recently opened projects welcome dialogue.
                         Collection<File> deletableProjects = new HashSet<>(0);
-                        List<File> nonRecentProjects = new ArrayList<>(Arrays.asList(listFilesOrThrow(directory)));
-                        List<File> oldProjects = new ArrayList<>(Arrays.asList(listFilesOrThrow(directory)));
 
                         if (settingsModel.getBoolean("recentPromptEnabled"))
                         {
-                            filterByRecentProjectLimit(directory, nonRecentProjects);
-                            deletableProjects.addAll(nonRecentProjects);
+                            try
+                            {
+                                List<File> nonRecentProjects = new ArrayList<>(Arrays.asList(FileHelper.listNonJunkFilesOrThrow(directory)));
+                                filterByRecentProjectLimit(directory, nonRecentProjects);
+                                deletableProjects.addAll(nonRecentProjects);
+                            }
+                            catch (IOException e)
+                            {
+                                handleCacheCleanupError(e);
+                            }
                         }
 
                         if (settingsModel.getBoolean("fileAgePromptEnabled"))
                         {
-                            filterByFileAgeLimit(oldProjects);
-                            deletableProjects.addAll(oldProjects);
+                            try
+                            {
+                                List<File> oldProjects = new ArrayList<>(Arrays.asList(FileHelper.listNonJunkFilesOrThrow(directory)));
+                                filterByFileAgeLimit(oldProjects);
+                                deletableProjects.addAll(oldProjects);
+                            }
+                            catch (IOException e)
+                            {
+                                handleCacheCleanupError(e);
+                            }
                         }
 
                         // Don't delete the current project.
@@ -372,7 +374,7 @@ public abstract class CacheModelBase implements CacheModel
                                 && cacheSizeGB > 0 && cacheSizeGB > settingsModel.getFloat("cacheSizeLimit"))
                             {
                                 // This method will keep deleting projects until we're within the cache size limit.
-                                cleanUpBySizeLimit();
+                                tryCleanUpBySizeLimit();
 
                                 // Refresh the cache size again to display the final reduced size.
                                 // Force a refresh if a cache size calculation is in progress to make sure that it doesn't get stuck on stale data.
@@ -406,11 +408,6 @@ public abstract class CacheModelBase implements CacheModel
         {
             warnConcurrentCleanup();
         }
-    }
-
-    private static File @NotNull [] listFilesOrThrow(@NotNull File directory)
-    {
-        return Objects.requireNonNull(directory.listFiles(), "An error occurred while listing files in the cache directory.");
     }
 
     private static void filterByRecentProjectLimit(File directory, @NotNull List<File> oldProjects)
@@ -451,7 +448,19 @@ public abstract class CacheModelBase implements CacheModel
         }
     }
 
-    private void cleanUpBySizeLimit()
+    private void tryCleanUpBySizeLimit()
+    {
+        try
+        {
+            cleanUpBySizeLimit();
+        }
+        catch (IOException e)
+        {
+            handleCacheCleanupError(e);
+        }
+    }
+
+    private void cleanUpBySizeLimit() throws IOException
     {
         Map<String, Collection<File>> cleanableCacheProjects = getCleanableCacheProjects();
 
@@ -497,7 +506,7 @@ public abstract class CacheModelBase implements CacheModel
                         {
                             try
                             {
-                                cleanUpBySizeLimit();
+                                tryCleanUpBySizeLimit();
                             }
                             finally
                             {
@@ -577,7 +586,7 @@ public abstract class CacheModelBase implements CacheModel
         LOG.warn("Another cache cleanup process is already running.");
     }
 
-    private static @NotNull Map<String, Collection<File>> getCleanableCacheProjects()
+    private static @NotNull Map<String, Collection<File>> getCleanableCacheProjects() throws IOException
     {
         Map<String, Collection<File>> cleanableCacheProjects = new HashMap<>(getNumCachedProjects());
 
@@ -586,17 +595,24 @@ public abstract class CacheModelBase implements CacheModel
         // but all need to be cleaned up when cleaning down to a size limit.
         for (File directory : getDeleteMethods().keySet())
         {
-            for (File projectCacheDir : listFilesOrThrow(directory))
+            if (directory.exists())
             {
-                // The project cache directory name should be the same regardless of which cache (i.e. preview or fit) is being cleaned.
-                String projectID = projectCacheDir.getName();
-                // i.e. a list that will contain the fit and preview directories for a given project
-                Collection<File> projectDirList = cleanableCacheProjects.computeIfAbsent(
-                    // Create the ArrayList if not already in the map.
-                    projectID, id -> new ArrayList<>(getCleanableCacheDirectories().size()));
+                for (File projectCacheDir : FileHelper.listNonJunkFilesOrThrow(directory))
+                {
+                    // The project cache directory name should be the same regardless of which cache (i.e. preview or fit) is being cleaned.
+                    String projectID = projectCacheDir.getName();
+                    // i.e. a list that will contain the fit and preview directories for a given project
+                    Collection<File> projectDirList = cleanableCacheProjects.computeIfAbsent(
+                        // Create the ArrayList if not already in the map.
+                        projectID, id -> new ArrayList<>(getCleanableCacheDirectories().size()));
 
-                // Add the current directory to the list
-                projectDirList.add(projectCacheDir);
+                    // Add the current directory to the list
+                    projectDirList.add(projectCacheDir);
+                }
+            }
+            else
+            {
+                LOG.info("Cache directory {} does not exist; skipping.", directory);
             }
         }
         return cleanableCacheProjects;
@@ -644,7 +660,7 @@ public abstract class CacheModelBase implements CacheModel
         }
 
         long length = 0;
-        File[] files = directory.listFiles();
+        File[] files = FileHelper.tryListNonJunkFiles(directory);
         if (files != null)
         {
             for (File file : files)
@@ -660,6 +676,7 @@ public abstract class CacheModelBase implements CacheModel
                 }
             }
         }
+
         LOG.debug("Directory size for {}: {}", directory, length);
         return length;
     }
@@ -894,14 +911,36 @@ public abstract class CacheModelBase implements CacheModel
     protected static int getNumCachedProjects()
     {
         return getCleanableCacheDirectories().stream()
-            .mapToInt(dir -> dir.exists() ? listFilesOrThrow(dir).length : 0)
+            .mapToInt(dir ->
+            {
+                if (dir.exists())
+                {
+                    File[] files = FileHelper.tryListNonJunkFiles(dir);
+                    if (files != null)
+                    {
+                        return files.length;
+                    }
+                }
+                return 0; // Fallback if listing files fails or the directory doesn't exist (i.e. no cached projects).
+            })
             .max().orElse(0);
     }
 
     protected static boolean checkOldFilesExist()
     {
         Collection<File> cacheFiles = getCleanableCacheDirectories().stream()
-            .flatMap(dir -> dir.exists() ? Arrays.stream(listFilesOrThrow(dir)) : Stream.of())
+            .flatMap(dir ->
+            {
+                if (dir.exists())
+                {
+                    File[] files = FileHelper.tryListNonJunkFiles(dir);
+                    if (files != null)
+                    {
+                        return Arrays.stream(files);
+                    }
+                }
+                return Stream.of(); // Fallback if listing files fails or the directory doesn't exist (i.e. no cached projects).
+            })
             .collect(Collectors.toList());
 
         Instant limit = LocalDateTime.now().minusDays(Global.state().getSettingsModel().getInt("fileAgeLimit"))
