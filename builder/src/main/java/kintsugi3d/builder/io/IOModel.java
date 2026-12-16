@@ -376,44 +376,33 @@ public class IOModel implements IO
     }
 
     private void loadExistingProject(@NotNull File projectFile, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+        throws IOException, ParserConfigurationException, SAXException
     {
-        try
+        // open the project, update the recent files list & recentDirectory, disable shaders which aren't useful until processing textures
+        RecentProjects.getInstance().setMostRecentDirectory(projectFile.getParentFile());
+
+        if (projectFile.getName().endsWith(".vset"))
         {
-            // open the project, update the recent files list & recentDirectory, disable shaders which aren't useful until processing textures
-            RecentProjects.getInstance().setMostRecentDirectory(projectFile.getParentFile());
+            requestViewSetLoad(projectFile, projectFile, finishedCallback, errorCallback);
+        }
+        else
+        {
+            Document document = openProjectFileAsXMLDocument(projectFile);
 
-            if (projectFile.getName().endsWith(".vset"))
-            {
-                requestViewSetLoad(projectFile, projectFile, finishedCallback, errorCallback);
-            }
-            else
-            {
-                Document document = openProjectFileAsXMLDocument(projectFile);
-
-                Global.state().getProjectModel().parseXMLDocument(document,
-                    () ->
+            Global.state().getProjectModel().parseXMLDocument(document,
+                () ->
+                {
+                    try
                     {
-                        try
-                        {
-                            File vsetFile = new File(projectFile.getParent(), getViewSetFilenameFromXMLDocument(document));
-                            requestViewSetLoad(projectFile, vsetFile, finishedCallback, errorCallback);
-                        }
-                        catch (IOException e)
-                        {
-                            handleLoadError(e, errorCallback);
-                        }
-                    },
-                    e -> handleLoadError(e, errorCallback));
-            }
-        }
-        catch (RuntimeException | SAXException | IOException | ParserConfigurationException e)
-        {
-            handleLoadError(e, errorCallback);
-        }
-        catch (AssertionError e)
-        {
-            handleAssertionError(e, errorCallback);
-            throw e;
+                        File vsetFile = new File(projectFile.getParent(), getViewSetFilenameFromXMLDocument(document));
+                        requestViewSetLoad(projectFile, vsetFile, finishedCallback, errorCallback);
+                    }
+                    catch (IOException e)
+                    {
+                        handleLoadError(e, errorCallback);
+                    }
+                },
+                e -> handleLoadError(e, errorCallback));
         }
     }
     private void requestViewSetLoad(@NotNull File projectFile, @NotNull File vsetFile, Runnable finishedCallback, Consumer<Throwable> errorCallback)
