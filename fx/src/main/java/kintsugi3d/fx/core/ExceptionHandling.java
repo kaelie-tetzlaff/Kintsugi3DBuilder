@@ -45,19 +45,21 @@ public final class ExceptionHandling
         showAlert(message, e);
     }
 
-    private static void showAlert(String message, @NotNull Throwable e)
+    private static void showAlert(String title, @NotNull Throwable e)
     {
         try
         {
             Platform.runLater(() ->
             {
-            ButtonType ok = new ButtonType("OK", ButtonData.CANCEL_CLOSE);
-            ButtonType showLog = new ButtonType("Show Log", ButtonData.LEFT);
+                ButtonType ok = new ButtonType("OK", ButtonData.CANCEL_CLOSE);
+                ButtonType showLog = new ButtonType("Show Log", ButtonData.LEFT);
                 Alert alert = new Alert(AlertType.NONE,
-                    String.format("%s:\n%s\nSee the log for more info.", message, e.getMessage()), ok, showLog);
+                    String.format("See the log for more info.\n\n%s", e.getMessage()), ok, showLog);
+                alert.setHeaderText(title);
+                alert.setResizable(true); // Error messages may get long.
                 ((ButtonBase) alert.getDialogPane().lookupButton(showLog)).setOnAction(
-                event -> ExperienceManager.getInstance().getExperience(ExperienceManager.LOG).tryOpen());
-                alert.show();
+                    event -> ExperienceManager.getInstance().getExperience(ExperienceManager.LOG).tryOpen());
+                    alert.show();
             });
         }
         catch (IllegalStateException ex)
