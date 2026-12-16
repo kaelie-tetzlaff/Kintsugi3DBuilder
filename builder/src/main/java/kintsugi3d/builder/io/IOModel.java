@@ -43,6 +43,7 @@ import kintsugi3d.gl.material.ReadonlyImportedMaterial;
 import kintsugi3d.gl.util.ImageHelper;
 import kintsugi3d.gl.vecmath.Vector3;
 import kintsugi3d.util.EncodableColorImage;
+import kintsugi3d.util.ThrowingRunnable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -95,12 +96,6 @@ public class IOModel implements IO
         = new EventDispatcher<>(ProjectSavedListener::onProjectSaved);
     private final EventDispatcher<ProjectClosedListener, ProjectClosedEvent> projectClosed
         = new EventDispatcher<>(ProjectClosedListener::onProjectClosed);
-
-    @FunctionalInterface
-    private interface Loader
-    {
-        void run() throws Exception;
-    }
 
     public IOModel()
     {
@@ -255,7 +250,7 @@ public class IOModel implements IO
         LOG.error("Project load callback failed.", e);
     }
 
-    private void tryLoad(Loader loader, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    private void tryLoad(ThrowingRunnable loader, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
         try
         {
@@ -281,12 +276,12 @@ public class IOModel implements IO
         notifyCallback(finishedCallback);
     }
 
-    private void requestLoad(Loader loader, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    private void requestLoad(ThrowingRunnable loader, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
         requestLoad("(Untitled)", loader, finishedCallback, errorCallback);
     }
 
-    private void requestLoad(String projectName, @NotNull Loader loader, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    private void requestLoad(String projectName, @NotNull ThrowingRunnable loader, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
         // need to check for conflicting process early so crucial info isn't unloaded
         if (Rendering.hasBlockingRequest())
@@ -429,7 +424,7 @@ public class IOModel implements IO
     private void loadViewSetFile(@NotNull File projectFile, @NotNull File vsetFile,
         Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        Loader loader = () ->
+        tryLoad(() ->
         {
             currentProjectFile = projectFile;
             currentViewSetFile = vsetFile;
@@ -448,9 +443,7 @@ public class IOModel implements IO
                 // VSET file is presumably already in a supporting files directory, so just use that directory by default
                 handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, vsetFile.getParentFile(), loadOptionsModel);
             }
-        };
-
-        tryLoad(loader, finishedCallback, errorCallback);
+        }, finishedCallback, errorCallback);
     }
 
     private void handleCancellation(UserCancellationException e, Consumer<Throwable> errorCallback)
