@@ -141,25 +141,25 @@ public final class Rendering
 
     public static void runLater(GraphicsRequest request)
     {
-        runLater(request, e -> {});
+        runLater(request, () -> {}, e -> {});
     }
 
     public static void runLater(@NotNull Runnable runnable)
     {
-        runLater(runnable, e -> {});
+        runLater(runnable, () -> {}, e -> {});
     }
 
     public static void runNowOrLater(@NotNull Runnable runnable)
     {
-        runNowOrLater(runnable, e -> {});
+        runNowOrLater(runnable, () -> {}, e -> {});
     }
 
-    public static void runLater(GraphicsRequest request, @NotNull Consumer<Throwable> errorCallback)
+    public static void runLater(GraphicsRequest request, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
-        getRequestQueue().addBackgroundGraphicsRequest(request, () -> {}, errorCallback);
+        getRequestQueue().addBackgroundGraphicsRequest(request, finishedCallback, errorCallback);
     }
 
-    public static void runLater(@NotNull Runnable runnable, @NotNull Consumer<Throwable> errorCallback)
+    public static void runLater(@NotNull Runnable runnable, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         runLater(new GraphicsRequest()
         {
@@ -169,16 +169,16 @@ public final class Rendering
                 runnable.run();
             }
         },
-        errorCallback);
+        finishedCallback, errorCallback);
     }
 
-    public static void runNowOrLater(@NotNull Runnable runnable, @NotNull Consumer<Throwable> errorCallback)
+    public static void runNowOrLater(@NotNull Runnable runnable, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         //noinspection StaticVariableUsedBeforeInitialization
         if (Objects.equals(Thread.currentThread(), renderingThread))
         {
             // Runs immediately, bypasses queue.
-            GraphicsRequestManager.tryRunBackground(runnable::run, () -> {}, errorCallback);
+            GraphicsRequestManager.tryRunBackground(runnable::run, finishedCallback, errorCallback);
         }
         else
         {
@@ -190,8 +190,7 @@ public final class Rendering
                     runnable.run();
                 }
             },
-            () -> {},
-            errorCallback);
+            finishedCallback, errorCallback);
         }
     }
 

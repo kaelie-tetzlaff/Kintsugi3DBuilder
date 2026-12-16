@@ -921,8 +921,8 @@ public class IOModel implements IO
             {
                 LOG.error("No project loaded: light intensity calibration skipped.");
             }
-            finishedCallback.run();
         },
+        finishedCallback,
         errorCallback);
     }
 
