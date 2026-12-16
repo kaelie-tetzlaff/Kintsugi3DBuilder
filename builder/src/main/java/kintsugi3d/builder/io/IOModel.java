@@ -75,7 +75,8 @@ public class IOModel implements IO
 {
     private static final Logger LOG = LoggerFactory.getLogger(IOModel.class);
 
-    private static final String OPEN_PROJECT_ERROR_MESSAGE = "An error occurred opening project";
+    private static final String LOAD_PROJECT_ERROR_MESSAGE = "An error occurred while loading project";
+    private static final String PROJECT_LOAD_CANCELLED_MESSAGE = "Project load cancelled";
     private static final String VIEW_SET_LOADING_THREAD_NAME = "View Set Loading Thread";
 
     private volatile IOHandler handler;
@@ -305,21 +306,15 @@ public class IOModel implements IO
             }
             catch (UserCancellationException e)
             {
-                LOG.error("loadFromLooseFiles cancelled", e);
-                closeProject();
-                progressMonitor.cancelComplete(e);
-                notifyCallback(errorCallback, e);
+                handleCancellation(e, errorCallback);
             }
             catch (Exception e)
             {
-                LOG.error("loadFromLooseFiles failed", e);
-                closeProject();
-                progressMonitor.fail(e);
-                notifyCallback(errorCallback, e);
+                handleLoadError(e, errorCallback);
             }
             catch (AssertionError e)
             {
-                handleCriticalError(errorCallback, e);
+                handleAssertionError(e, errorCallback);
                 throw e;
             }
         }, errorCallback);
@@ -345,21 +340,15 @@ public class IOModel implements IO
             }
             catch (UserCancellationException e)
             {
-                LOG.error("hotSwapLooseFiles cancelled", e);
-                closeProject();
-                progressMonitor.cancelComplete(e);
-                notifyCallback(errorCallback, e);
+                handleCancellation(e, errorCallback);
             }
             catch (Exception e)
             {
-                LOG.error("hotSwapLooseFiles failed", e);
-                closeProject();
-                progressMonitor.fail(e);
-                notifyCallback(errorCallback, e);
+                handleLoadError(e, errorCallback);
             }
             catch (AssertionError e)
             {
-                handleCriticalError(errorCallback, e);
+                handleAssertionError(e, errorCallback);
                 throw e;
             }
         }, errorCallback);
@@ -384,21 +373,15 @@ public class IOModel implements IO
             }
             catch (UserCancellationException e)
             {
-                LOG.error("loadFromMetashapeModel cancelled", e);
-                closeProject();
-                progressMonitor.cancelComplete(e);
-                notifyCallback(errorCallback, e);
+                handleCancellation(e, errorCallback);
             }
             catch (Exception e)
             {
-                LOG.error("loadFromMetashapeModel failed", e);
-                closeProject();
-                progressMonitor.fail(e);
-                notifyCallback(errorCallback, e);
+                handleLoadError(e, errorCallback);
             }
             catch (AssertionError e)
             {
-                handleCriticalError(errorCallback, e);
+                handleAssertionError(e, errorCallback);
                 throw e;
             }
         }, errorCallback);
@@ -441,19 +424,19 @@ public class IOModel implements IO
                         }
                         catch (IOException e)
                         {
-                            existingProjectLoadFail(e, errorCallback);
+                            handleLoadError(e, errorCallback);
                         }
                     },
-                    e -> existingProjectLoadFail(e, errorCallback));
+                    e -> handleLoadError(e, errorCallback));
             }
         }
         catch (RuntimeException | SAXException | IOException | ParserConfigurationException e)
         {
-            existingProjectLoadFail(e, errorCallback);
+            handleLoadError(e, errorCallback);
         }
         catch (AssertionError e)
         {
-            handleCriticalError(errorCallback, e);
+            handleAssertionError(e, errorCallback);
             throw e;
         }
     }
@@ -461,22 +444,6 @@ public class IOModel implements IO
     {
         new Thread(() -> loadViewSetFile(projectFile, vsetFile, finishedCallback, errorCallback), VIEW_SET_LOADING_THREAD_NAME).start();
     }
-
-    private void existingProjectLoadFail(Exception e, Consumer<Throwable> errorCallback)
-    {
-        closeProject();
-        progressMonitor.fail(e);
-        Global.state().getProjectModel().error(OPEN_PROJECT_ERROR_MESSAGE, e);
-        notifyCallback(errorCallback, e);
-    }
-
-    private void handleCriticalError(Consumer<Throwable> errorCallback, Error e)
-    {
-        LOG.error("Error loading project", e);
-        progressMonitor.fail(e);
-        notifyCallback(errorCallback, e);
-    }
-
 
     private void loadViewSetFile(@NotNull File projectFile, @NotNull File vsetFile,
         Runnable finishedCallback, Consumer<Throwable> errorCallback)
@@ -504,23 +471,41 @@ public class IOModel implements IO
         }
         catch (UserCancellationException e)
         {
-            LOG.info("Project load cancelled", e);
-            closeProject();
-            progressMonitor.cancelComplete(e);
-            notifyCallback(errorCallback, e);
+            handleCancellation(e, errorCallback);
         }
         catch (Exception e)
         {
-            LOG.error("Error loading project", e);
-            closeProject();
-            progressMonitor.fail(e);
-            notifyCallback(errorCallback, e);
+            handleLoadError(e, errorCallback);
         }
         catch (AssertionError e)
         {
-            handleCriticalError(errorCallback, e);
+            handleAssertionError(e, errorCallback);
             throw e;
         }
+    }
+
+    private void handleCancellation(UserCancellationException e, Consumer<Throwable> errorCallback)
+    {
+        LOG.info(PROJECT_LOAD_CANCELLED_MESSAGE, e);
+        closeProject();
+        progressMonitor.cancelComplete(e);
+        notifyCallback(errorCallback, e);
+    }
+
+    private void handleLoadError(Exception e, Consumer<Throwable> errorCallback)
+    {
+        LOG.error(LOAD_PROJECT_ERROR_MESSAGE, e);
+        closeProject();
+        progressMonitor.fail(e);
+        notifyCallback(errorCallback, e);
+    }
+
+    private void handleAssertionError(AssertionError e, Consumer<Throwable> errorCallback)
+    {
+        LOG.error(LOAD_PROJECT_ERROR_MESSAGE, e);
+        progressMonitor.fail(e);
+        notifyCallback(errorCallback, e);
+        // Don't close the project; the assertion error is expected to be rethrown and propagate up.
     }
 
     @Override
