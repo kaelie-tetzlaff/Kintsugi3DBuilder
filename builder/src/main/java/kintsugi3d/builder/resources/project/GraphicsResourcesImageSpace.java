@@ -327,7 +327,6 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
             if (geometry == null && geometryFile != null)
             {
                 // Load geometry if it wasn't specified but a view set was.
-                geometry = VertexGeometry.createFromGeometryFile(geometryFile);
                 validatedGeometry = loadAndValidateGeometry();
             }
             else
