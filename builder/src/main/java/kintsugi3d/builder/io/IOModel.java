@@ -96,6 +96,12 @@ public class IOModel implements IO
     private final EventDispatcher<ProjectClosedListener, ProjectClosedEvent> projectClosed
         = new EventDispatcher<>(ProjectClosedListener::onProjectClosed);
 
+    @FunctionalInterface
+    private interface Loader
+    {
+        void run() throws Exception;
+    }
+
     public IOModel()
     {
         progressMonitor.addSubMonitor(cancellationMonitor);
@@ -249,12 +255,38 @@ public class IOModel implements IO
         LOG.error("Project load callback failed.", e);
     }
 
-    private void requestLoad(Runnable loader, Consumer<Throwable> errorCallback)
+    private void tryLoad(Loader loader, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        requestLoad("(Untitled)", loader, errorCallback);
+        try
+        {
+            loader.run();
+        }
+        catch (UserCancellationException e)
+        {
+            handleCancellation(e, errorCallback);
+            return;
+        }
+        catch (Exception e)
+        {
+            handleLoadError(e, errorCallback);
+            return;
+        }
+        catch (AssertionError e)
+        {
+            handleAssertionError(e, errorCallback);
+            throw e;
+        }
+
+        // Due to early returns on exception cases, finishedCallback should only run on success.
+        notifyCallback(finishedCallback);
     }
 
-    private void requestLoad(String projectName, @NotNull Runnable loader, Consumer<Throwable> errorCallback)
+    private void requestLoad(Loader loader, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    {
+        requestLoad("(Untitled)", loader, finishedCallback, errorCallback);
+    }
+
+    private void requestLoad(String projectName, @NotNull Loader loader, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
         // need to check for conflicting process early so crucial info isn't unloaded
         if (Rendering.hasBlockingRequest())
@@ -282,7 +314,7 @@ public class IOModel implements IO
                     notifyCallback(errorCallback, e);
                     throw e;
                 }
-                loader.run();
+                tryLoad(loader, finishedCallback, errorCallback);
             }, "Project Loading Thread").start();
         });
     }
@@ -297,27 +329,8 @@ public class IOModel implements IO
     public final void requestLoadFromLooseFiles(File newProjectFile, String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions,
         Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        requestLoad(() ->
-        {
-            try
-            {
-                handler.loadFromLooseFiles(newProjectFile, internalName, xmlFile, viewSetLoadOptions, loadOptionsModel);
-                notifyCallback(finishedCallback);
-            }
-            catch (UserCancellationException e)
-            {
-                handleCancellation(e, errorCallback);
-            }
-            catch (Exception e)
-            {
-                handleLoadError(e, errorCallback);
-            }
-            catch (AssertionError e)
-            {
-                handleAssertionError(e, errorCallback);
-                throw e;
-            }
-        }, errorCallback);
+        requestLoad(() -> handler.loadFromLooseFiles(newProjectFile, internalName, xmlFile, viewSetLoadOptions, loadOptionsModel),
+            finishedCallback, errorCallback);
     }
 
     @Override
@@ -332,26 +345,10 @@ public class IOModel implements IO
     {
         requestLoad(() ->
         {
-            try
-            {
-                viewSetLoadOptions.setUUID(getLoadedViewSetOrNull() != null ? getLoadedViewSetOrNull().getUUID() : null);
-                handler.loadFromLooseFiles(currentProjectFile, internalName, xmlFile, viewSetLoadOptions, loadOptionsModel);
-                notifyCallback(finishedCallback);
-            }
-            catch (UserCancellationException e)
-            {
-                handleCancellation(e, errorCallback);
-            }
-            catch (Exception e)
-            {
-                handleLoadError(e, errorCallback);
-            }
-            catch (AssertionError e)
-            {
-                handleAssertionError(e, errorCallback);
-                throw e;
-            }
-        }, errorCallback);
+            viewSetLoadOptions.setUUID(getLoadedViewSetOrNull() != null ? getLoadedViewSetOrNull().getUUID() : null);
+            handler.loadFromLooseFiles(currentProjectFile, internalName, xmlFile, viewSetLoadOptions, loadOptionsModel);
+        },
+        finishedCallback, errorCallback);
     }
 
     @Override
@@ -364,27 +361,7 @@ public class IOModel implements IO
     public final void requestLoadFromMetashapeModel(File newProjectFile, MetashapeModel model,
         Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        requestLoad(() ->
-        {
-            try
-            {
-                handler.loadFromMetashapeModel(newProjectFile, model, loadOptionsModel);
-                notifyCallback(finishedCallback);
-            }
-            catch (UserCancellationException e)
-            {
-                handleCancellation(e, errorCallback);
-            }
-            catch (Exception e)
-            {
-                handleLoadError(e, errorCallback);
-            }
-            catch (AssertionError e)
-            {
-                handleAssertionError(e, errorCallback);
-                throw e;
-            }
-        }, errorCallback);
+        requestLoad(() -> handler.loadFromMetashapeModel(newProjectFile, model, loadOptionsModel), finishedCallback, errorCallback);
     }
 
     @Override
@@ -396,7 +373,11 @@ public class IOModel implements IO
     @Override
     public final void requestLoadExistingProject(@NotNull File projectFile, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        requestLoad(projectFile.getName(), () -> loadExistingProject(projectFile, finishedCallback, errorCallback), errorCallback);
+        // Don't pass the finishedCallback directly to requestLoad for this one --
+        // "finished" is when it finishes loading the view set which is runs asynchronously from requestLoad.
+        // errorCallback is used by both (it should only be invoked by one -- even for an AsssertionError that is rethrown,
+        // if it is called before spawning the thread, then the thread will never be run.
+        requestLoad(projectFile.getName(), () -> loadExistingProject(projectFile, finishedCallback, errorCallback), () -> {}, errorCallback);
     }
 
     private void loadExistingProject(@NotNull File projectFile, Runnable finishedCallback, Consumer<Throwable> errorCallback)
@@ -448,7 +429,7 @@ public class IOModel implements IO
     private void loadViewSetFile(@NotNull File projectFile, @NotNull File vsetFile,
         Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        try
+        Loader loader = () ->
         {
             currentProjectFile = projectFile;
             currentViewSetFile = vsetFile;
@@ -467,21 +448,9 @@ public class IOModel implements IO
                 // VSET file is presumably already in a supporting files directory, so just use that directory by default
                 handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, vsetFile.getParentFile(), loadOptionsModel);
             }
-            notifyCallback(finishedCallback);
-        }
-        catch (UserCancellationException e)
-        {
-            handleCancellation(e, errorCallback);
-        }
-        catch (Exception e)
-        {
-            handleLoadError(e, errorCallback);
-        }
-        catch (AssertionError e)
-        {
-            handleAssertionError(e, errorCallback);
-            throw e;
-        }
+        };
+
+        tryLoad(loader, finishedCallback, errorCallback);
     }
 
     private void handleCancellation(UserCancellationException e, Consumer<Throwable> errorCallback)
