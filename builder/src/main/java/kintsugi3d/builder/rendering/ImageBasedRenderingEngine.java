@@ -555,10 +555,9 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
                 logErrors = false; // Suppress recurring errors
             }
         }
-        catch (Error e)
+        catch (AssertionError e)
         {
             LOG.error("Error during draw call", e);
-            //noinspection ProhibitedExceptionThrown
             throw e;
         }
     }

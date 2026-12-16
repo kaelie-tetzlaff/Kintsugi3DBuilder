@@ -317,10 +317,9 @@ public class IOModel implements IO
                 progressMonitor.fail(e);
                 notifyCallback(errorCallback, e);
             }
-            catch (Error e)
+            catch (AssertionError e)
             {
                 handleCriticalError(errorCallback, e);
-                //noinspection ProhibitedExceptionThrown
                 throw e;
             }
         }, errorCallback);
@@ -358,10 +357,9 @@ public class IOModel implements IO
                 progressMonitor.fail(e);
                 notifyCallback(errorCallback, e);
             }
-            catch (Error e)
+            catch (AssertionError e)
             {
                 handleCriticalError(errorCallback, e);
-                //noinspection ProhibitedExceptionThrown
                 throw e;
             }
         }, errorCallback);
@@ -398,10 +396,9 @@ public class IOModel implements IO
                 progressMonitor.fail(e);
                 notifyCallback(errorCallback, e);
             }
-            catch (Error e)
+            catch (AssertionError e)
             {
                 handleCriticalError(errorCallback, e);
-                //noinspection ProhibitedExceptionThrown
                 throw e;
             }
         }, errorCallback);
@@ -454,10 +451,9 @@ public class IOModel implements IO
         {
             existingProjectLoadFail(e, errorCallback);
         }
-        catch (Error e)
+        catch (AssertionError e)
         {
             handleCriticalError(errorCallback, e);
-            //noinspection ProhibitedExceptionThrown
             throw e;
         }
     }
@@ -520,10 +516,9 @@ public class IOModel implements IO
             progressMonitor.fail(e);
             notifyCallback(errorCallback, e);
         }
-        catch (Error e)
+        catch (AssertionError e)
         {
             handleCriticalError(errorCallback, e);
-            //noinspection ProhibitedExceptionThrown
             throw e;
         }
     }

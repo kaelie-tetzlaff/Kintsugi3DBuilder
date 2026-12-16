@@ -51,7 +51,10 @@ import java.io.File;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
@@ -288,10 +291,9 @@ public final class RenderingBootstrap
                 {
                     LOG.error("Error occurred while reloading application:", e);
                 }
-                catch(Error e)
+                catch(AssertionError e)
                 {
                     LOG.error("Error occurred while reloading application:", e);
-                    //noinspection ProhibitedExceptionThrown
                     throw e;
                 }
             }

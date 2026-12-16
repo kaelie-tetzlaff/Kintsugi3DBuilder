@@ -341,10 +341,14 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
             {
                 throw (InitializationException) exception;
             }
-            else // Must be RuntimeException
+            else if (exception instanceof RuntimeException)
             {
                 //noinspection ProhibitedExceptionThrown
                 throw (RuntimeException) exception;
+            }
+            else if (exception instanceof AssertionError)
+            {
+                throw (AssertionError)exception;
             }
         }
     }
