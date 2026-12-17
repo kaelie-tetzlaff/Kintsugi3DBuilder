@@ -827,6 +827,10 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
         {
             currentInstance.saveGLTF(outputDirectory, settings, finishedCallback, errorCallback, saveMonitor);
         }
+        else
+        {
+            notifyCallback(finishedCallback);
+        }
     }
 
     @Override
