@@ -88,10 +88,22 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         LOG.info(CANCELLED_MESSAGE, e);
     }
 
-    private void handleCancellation(UserCancellationException e)
+    private void handleCancellation(UserCancellationException e, Object requestHandle)
     {
         logCancellation(e);
-        progressMonitor.cancelComplete(e);
+
+        synchronized (currentBlockingRequest)
+        {
+            if (Objects.equals(currentBlockingRequest.get(), requestHandle))
+            {
+                notifyCallback(() -> progressMonitor.cancelComplete(e));
+                clearBlockingRequest(requestHandle);
+            }
+            else
+            {
+                LOG.warn("A blocking request was cancelled when it was no longer the current blocking request.");
+            }
+        }
     }
 
     private static void logException(@NotNull Throwable e)
@@ -107,17 +119,46 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         }
     }
 
-    private void handleException(@NotNull Throwable e)
+    private void handleException(@NotNull Throwable e, Object requestHandle)
     {
         Throwable cause = e.getCause();
         if (cause instanceof UserCancellationException)
         {
-            handleCancellation((UserCancellationException) cause);
+            handleCancellation((UserCancellationException) cause, requestHandle);
         }
         else
         {
             logException(e);
-            progressMonitor.fail(e);
+
+            synchronized (currentBlockingRequest)
+            {
+                if (Objects.equals(currentBlockingRequest.get(), requestHandle))
+                {
+                    notifyCallback(() -> progressMonitor.fail(e));
+                    clearBlockingRequest(requestHandle);
+                }
+                else
+                {
+                    LOG.warn("A blocking request failed when it was no longer the current blocking request.");
+                }
+            }
+        }
+    }
+
+    private void handleSuccess(Object requestHandle)
+    {
+        synchronized (currentBlockingRequest)
+        {
+            if (Objects.equals(currentBlockingRequest.get(), requestHandle))
+            {
+                // Wrap progressMonitor::complete so that an exception doesn't prevent finishedCallback from running.
+                notifyCallback(progressMonitor::complete);
+                clearBlockingRequest(requestHandle);
+            }
+            else
+            {
+                LOG.warn("A blocking request completed when it was no longer the current blocking request.");
+            }
         }
     }
 
@@ -180,7 +221,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         notifyCallback(finishedCallback);
     }
 
-    private void tryRun(ThrowingRunnable runnable, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    private void tryRun(Object requestHandle, ThrowingRunnable runnable, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
         // Suppress warning about catching and not rethrowing AssertionError.
         // The request should effectively be regarded a "sandbox" where a critical logic error
@@ -192,29 +233,25 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         }
         catch (UserCancellationException e)
         {
-            handleCancellation(e);
-            clearBlockingRequest();
+            handleCancellation(e, requestHandle);
             notifyCallback(errorCallback, e);
             return;
         }
         catch (Exception e)
         {
-            handleException(e);
-            clearBlockingRequest();
+            handleException(e, requestHandle);
             notifyCallback(errorCallback, e);
             return;
         }
         catch (AssertionError e)
         {
-            handleException(e);
-            clearBlockingRequest();
+            handleException(e, requestHandle);
             notifyCallback(errorCallback, e);
             throw e;
         }
 
-        // Due to early returns on exception cases, progressMonitor::complete and finishedCallback should only run on success.
-        notifyCallback(progressMonitor::complete);
-        clearBlockingRequest();
+        // Due to early returns on exception cases, handleSuccess and finishedCallback should only run on success.
+        handleSuccess(requestHandle);
         notifyCallback(finishedCallback);
     }
 
@@ -256,7 +293,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     }
 
     private void tryReplaceTextures(
-        ThrowingSupplier<TextureResources<ContextType>> supplier, Consumer<TextureResources<ContextType>> consumer,
+        Object requestHandle, ThrowingSupplier<TextureResources<ContextType>> supplier, Consumer<TextureResources<ContextType>> consumer,
         Consumer<Throwable> errorCallback)
     {
         TextureResources<ContextType> result;
@@ -271,30 +308,28 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         }
         catch (UserCancellationException e)
         {
-            handleCancellation(e);
-            clearBlockingRequest();
+            handleCancellation(e, requestHandle);
             notifyCallback(errorCallback, e);
             return;
         }
         catch (Exception e)
         {
-            handleException(e);
-            clearBlockingRequest();
+            handleException(e, requestHandle);
             notifyCallback(errorCallback, e);
             return;
         }
         catch (AssertionError e)
         {
-            handleException(e);
-            clearBlockingRequest();
+            handleException(e, requestHandle);
             notifyCallback(errorCallback, e);
             throw e;
         }
 
+        // Don't clear blocking request yet -- that's the responsibility of the consumer.
+
         // Due to early returns on exception cases, consumer should only run on success.
         // Treat the consumer as any other callback in that we will catch exceptions but won't fire errorCallback.
         // If errorCallback is appropriate, that decision is delegated to the consumer.
-        clearBlockingRequest();
         notifyCallback(() -> consumer.accept(result));
     }
 
@@ -306,31 +341,21 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
      */
     private boolean checkBlocked(@NotNull Object request, Consumer<Throwable> errorCallback)
     {
-        boolean blocked;
-        synchronized (currentBlockingRequest)
-        {
-            blocked = currentBlockingRequest.get() != null;
-            if (!blocked)
-            {
-                currentBlockingRequest.set(request);
-            }
-        }
-
-        if (blocked)
-        {
-            progressMonitor.blocked();
-            notifyCallback(errorCallback, new IllegalStateException("Another graphics request is in progress."));
-            return true;
-        }
-        else
+        if (currentBlockingRequest.compareAndSet(null, request))
         {
             return false;
         }
+        else
+        {
+            notifyCallback(progressMonitor::blocked);
+            notifyCallback(errorCallback, new IllegalStateException("Another graphics request is in progress."));
+            return true;
+        }
     }
 
-    private void clearBlockingRequest()
+    private void clearBlockingRequest(Object blockingRequest)
     {
-        currentBlockingRequest.set(null);
+        currentBlockingRequest.compareAndSet(blockingRequest, null);
     }
 
     @Override
@@ -345,18 +370,16 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         addBackgroundImageBasedGraphicsRequest(request, () -> {}, e -> {});
     }
 
-    private void wrapErrorCallback(Consumer<Throwable> errorCallback, Throwable throwable)
+    private void wrapErrorCallback(Object requestHandle, Consumer<Throwable> errorCallback, Throwable throwable)
     {
         if (throwable instanceof UserCancellationException)
         {
-            handleCancellation((UserCancellationException) throwable);
+            handleCancellation((UserCancellationException) throwable, requestHandle);
         }
         else
         {
-            handleException(throwable);
+            handleException(throwable, requestHandle);
         }
-
-        clearBlockingRequest();
         errorCallback.accept(throwable);
     }
 
@@ -402,14 +425,14 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         }
         else
         {
-            Consumer<Throwable> wrappedErrorCallback = throwable -> wrapErrorCallback(errorCallback, throwable);
+            Consumer<Throwable> wrappedErrorCallback = throwable -> wrapErrorCallback(request, errorCallback, throwable);
             return renderableManager.tryRunNowOtherwiseWhenLoaded(new CancellableConsumer<>(
                 mainRenderable ->
                 {
                     synchronized (requestList)
                     {
                         requestList.add(new CancellableRunnable(
-                            () -> tryRun(() -> request.executeRequest(mainRenderable, progressMonitor), finishedCallback, errorCallback),
+                            () -> tryRun(request, () -> request.executeRequest(mainRenderable, progressMonitor), finishedCallback, errorCallback),
                             wrappedErrorCallback));
                     }
 
@@ -473,7 +496,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         }
         else
         {
-            Consumer<Throwable> wrappedErrorCallback = throwable -> wrapErrorCallback(errorCallback, throwable);
+            Consumer<Throwable> wrappedErrorCallback = throwable -> wrapErrorCallback(request, errorCallback, throwable);
 
             return renderableManager.tryRunNowOtherwiseWhenLoaded(new CancellableConsumer<>(
                 mainRenderable ->
@@ -481,19 +504,24 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                     synchronized (requestList)
                     {
                         requestList.add(new CancellableRunnable(
-                            () -> tryReplaceTextures(
+                            () -> tryReplaceTextures(request,
                                 () -> request.executeRequest(mainRenderable, progressMonitor),
                                 textures -> mainRenderable.getResources().replaceTextureResources(
                                     textures,
                                     () ->
                                     {
-                                        // Wrap progressMonitor::complete so that an exception doesn't prevent finishedCallback from running.
+                                        handleSuccess(request);
+
                                         // The call site for this lambda should be responsible for catching any exceptions thrown by finishedCallback.
-                                        notifyCallback(() -> progressMonitor.complete());
                                         finishedCallback.run();
                                     },
+                                    // We do need to wrap the error callback passed to replaceTextureResources
+                                    // to make sure that the blocking request is cleared and the progress monitor is notified
+                                    // when saving textures finishes (successfully or with cancellation / error).
                                     wrappedErrorCallback),
-                                wrappedErrorCallback),
+                                // tryReplaceTextures handles progressMonitor and blocking request itself on an exception,
+                                // so we want to just use the original errorCallback.
+                                errorCallback),
                             wrappedErrorCallback));
                     }
 
@@ -556,8 +584,8 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
             synchronized (requestList)
             {
                 requestList.add(new CancellableRunnable(
-                    () -> tryRun(() -> request.executeRequest(context, progressMonitor), finishedCallback, errorCallback),
-                    throwable -> wrapErrorCallback(errorCallback, throwable)));
+                    () -> tryRun(request, () -> request.executeRequest(context, progressMonitor), finishedCallback, errorCallback),
+                    throwable -> wrapErrorCallback(request, errorCallback, throwable)));
             }
 
             // Notify listeners
