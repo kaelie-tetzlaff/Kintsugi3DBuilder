@@ -98,7 +98,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     /**
      * These are one-shot callbacks for queuing up graphics requests before a project is loaded.
       */
-    private final List<Consumer<ImageBasedRenderable<ContextType>>> instanceLoadCallbacks
+    private final List<CancellableConsumer<ImageBasedRenderable<ContextType>>> instanceLoadCallbacks
         = Collections.synchronizedList(new ArrayList<>(4));
 
     // These are the ongoing listeners for UI synchronization
@@ -163,7 +163,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     }
 
     @Override
-    public final boolean tryRunNowOtherwiseWhenLoaded(Consumer<@NotNull ImageBasedRenderable<ContextType>> callback)
+    public final boolean tryRunNowOtherwiseWhenLoaded(CancellableConsumer<@NotNull ImageBasedRenderable<ContextType>> callback)
     {
         ImageBasedRenderingEngine<ContextType> currentInstance;
         synchronized (instanceLoadCallbacks)
@@ -818,21 +818,42 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
                 currentInstance.close();
             }
 
-            synchronized(instanceLoadCallbacks)
-            {
-                // Same as above; make sure that instanceLoadCallbacks are cleared atomically with setting renderableInstance to null.
-                renderableInstance = null;
-
-                // Make sure the list of callbacks is cleared for the next load.
-                // This is necessary since unload might have been invoked to do load failure before the callbacks were cleared in the normal sequence.
-                instanceLoadCallbacks.clear();
-            }
-
+            clearRenderableAndCallbacks();
             loadedViewSet = null;
             loadedGeometry = null;
 
             onUnloadComplete.run();
         });
+    }
+
+    private void clearRenderableAndCallbacks()
+    {
+        Collection<CancellableConsumer<ImageBasedRenderable<ContextType>>> callbacksCopy;
+
+        synchronized(instanceLoadCallbacks)
+        {
+            // Same as above; make sure that instanceLoadCallbacks are cleared atomically with setting renderableInstance to null.
+            renderableInstance = null;
+
+            callbacksCopy = new ArrayList<>(instanceLoadCallbacks);
+
+            // Make sure the list of callbacks is cleared for the next load.
+            // This is necessary since unload might have been invoked to do load failure before the callbacks were cleared in the normal sequence.
+            instanceLoadCallbacks.clear();
+        }
+
+        for (var callback : callbacksCopy)
+        {
+            //noinspection ErrorNotRethrown
+            try
+            {
+                callback.cancel();
+            }
+            catch (RuntimeException | AssertionError e)
+            {
+                LOG.error("Error occurred while invoking an callback cancellation.", e);
+            }
+        }
     }
 
     @Override
@@ -875,12 +896,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
             currentInstance.close();
         }
 
-        synchronized (instanceLoadCallbacks)
-        {
-            renderableInstance = null;
-            instanceLoadCallbacks.clear();
-        }
-
+        clearRenderableAndCallbacks();
         loadedViewSet = null;
         loadedGeometry = null;
     }

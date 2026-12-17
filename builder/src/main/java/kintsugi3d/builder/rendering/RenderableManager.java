@@ -18,6 +18,7 @@ package kintsugi3d.builder.rendering;
 import kintsugi3d.builder.state.shader.ShaderInfo;
 import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.core.FramebufferSize;
+import kintsugi3d.gl.interactive.CancellableConsumer;
 import kintsugi3d.gl.interactive.InteractiveRenderable;
 import kintsugi3d.gl.window.FramebufferCanvas;
 import org.jetbrains.annotations.NotNull;
@@ -44,7 +45,7 @@ public interface RenderableManager<ContextType extends Context<ContextType>, Ren
      * @param callback to add
      * @return true if the callback was invoked immediately, false if it was added to the list of callbacks to be invoked later
      */
-    boolean tryRunNowOtherwiseWhenLoaded(Consumer<@NotNull RenderableType> callback);
+    boolean tryRunNowOtherwiseWhenLoaded(CancellableConsumer<@NotNull RenderableType> callback);
 
     void addRenderView(ShaderInfo shader, FramebufferSize viewSize,
                        int safeLeftPadding, int safeTopPadding, int safeRightPadding, int safeBottomPadding,

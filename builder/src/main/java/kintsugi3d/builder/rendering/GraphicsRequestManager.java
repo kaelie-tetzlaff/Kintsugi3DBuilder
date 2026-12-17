@@ -16,9 +16,7 @@
 package kintsugi3d.builder.rendering;
 
 import kintsugi3d.gl.core.Context;
-import kintsugi3d.gl.interactive.DefaultProgressMonitor;
-import kintsugi3d.gl.interactive.ProgressMonitor;
-import kintsugi3d.gl.interactive.UserCancellationException;
+import kintsugi3d.gl.interactive.*;
 import kintsugi3d.util.ThrowingRunnable;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
@@ -26,7 +24,6 @@ import org.slf4j.LoggerFactory;
 
 import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
@@ -282,24 +279,26 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     public final void addBackgroundImageBasedGraphicsRequest(@NotNull ImageBasedGraphicsRequest request,
         Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        renderableManager.tryRunNowOtherwiseWhenLoaded(mainRenderable ->
-        {
-            synchronized (requestList)
+        renderableManager.tryRunNowOtherwiseWhenLoaded(new CancellableConsumer<>(
+            mainRenderable ->
             {
-                requestList.add(new CancellableRunnable(() ->
+                synchronized (requestList)
                 {
-                    // Check again for null, just in case
-                    tryRunBackground(() -> request.executeRequest(mainRenderable, new DefaultProgressMonitor()),
-                        finishedCallback, errorCallback);
-                }, errorCallback));
-            }
+                    requestList.add(new CancellableRunnable(() ->
+                    {
+                        // Check again for null, just in case
+                        tryRunBackground(() -> request.executeRequest(mainRenderable, new DefaultProgressMonitor()),
+                            finishedCallback, errorCallback);
+                    }, errorCallback));
+                }
 
-            // Notify listeners
-            for (Runnable r :  requestAddedListeners)
-            {
-                r.run();
-            }
-        });
+                // Notify listeners
+                for (Runnable r :  requestAddedListeners)
+                {
+                    r.run();
+                }
+            },
+            errorCallback));
     }
 
     @Override
@@ -318,25 +317,27 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         }
         else
         {
-            return renderableManager.tryRunNowOtherwiseWhenLoaded(mainRenderable ->
-            {
-                synchronized (requestList)
+            return renderableManager.tryRunNowOtherwiseWhenLoaded(new CancellableConsumer<>(
+                mainRenderable ->
                 {
-                    requestList.add(new CancellableRunnable(
-                        () -> tryRun(() -> request.executeRequest(mainRenderable, progressMonitor), finishedCallback, errorCallback),
-                        throwable ->
-                        {
-                            clearBlockingRequest();
-                            errorCallback.accept(throwable);
-                        }));
-                }
+                    synchronized (requestList)
+                    {
+                        requestList.add(new CancellableRunnable(
+                            () -> tryRun(() -> request.executeRequest(mainRenderable, progressMonitor), finishedCallback, errorCallback),
+                            throwable ->
+                            {
+                                clearBlockingRequest();
+                                errorCallback.accept(throwable);
+                            }));
+                    }
 
-                // Notify listeners
-                for (Runnable r : requestAddedListeners)
-                {
-                    r.run();
-                }
-            });
+                    // Notify listeners
+                    for (Runnable r : requestAddedListeners)
+                    {
+                        r.run();
+                    }
+                },
+                errorCallback));
         }
     }
 
@@ -350,24 +351,26 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     public final void addBackgroundTextureReplacementGraphicsRequest(@NotNull TextureReplacementGraphicsRequest request,
         Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        renderableManager.tryRunNowOtherwiseWhenLoaded(mainRenderable ->
-        {
-            synchronized (requestList)
+        renderableManager.tryRunNowOtherwiseWhenLoaded(new CancellableConsumer<>(
+            mainRenderable ->
             {
-                requestList.add(new CancellableRunnable(
-                    () -> tryRunBackground(
-                        () -> mainRenderable.getResources().replaceTextureResources(
-                            request.executeRequest(mainRenderable, new DefaultProgressMonitor())),
-                        finishedCallback, errorCallback),
-                    errorCallback));
-            }
+                synchronized (requestList)
+                {
+                    requestList.add(new CancellableRunnable(
+                        () -> tryRunBackground(
+                            () -> mainRenderable.getResources().replaceTextureResources(
+                                request.executeRequest(mainRenderable, new DefaultProgressMonitor())),
+                            finishedCallback, errorCallback),
+                        errorCallback));
+                }
 
-            // Notify listeners
-            for (Runnable r :  requestAddedListeners)
-            {
-                r.run();
-            }
-        });
+                // Notify listeners
+                for (Runnable r :  requestAddedListeners)
+                {
+                    r.run();
+                }
+            },
+            errorCallback));
     }
 
     @Override
@@ -388,27 +391,29 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         }
         else
         {
-            return renderableManager.tryRunNowOtherwiseWhenLoaded(mainRenderable ->
-            {
-                synchronized (requestList)
+            return renderableManager.tryRunNowOtherwiseWhenLoaded(new CancellableConsumer<>(
+                mainRenderable ->
                 {
-                    requestList.add(new CancellableRunnable(
-                        () -> tryRun(
-                            () -> mainRenderable.getResources().replaceTextureResources(
-                                request.executeRequest(mainRenderable, progressMonitor)),
-                            finishedCallback, errorCallback),
-                        throwable ->
-                        {
-                            clearBlockingRequest();
-                            errorCallback.accept(throwable);
-                        }));
-                }
+                    synchronized (requestList)
+                    {
+                        requestList.add(new CancellableRunnable(
+                            () -> tryRun(
+                                () -> mainRenderable.getResources().replaceTextureResources(
+                                    request.executeRequest(mainRenderable, progressMonitor)),
+                                finishedCallback, errorCallback),
+                            throwable ->
+                            {
+                                clearBlockingRequest();
+                                errorCallback.accept(throwable);
+                            }));
+                    }
 
-                for (Runnable r : requestAddedListeners)
-                {
-                    r.run();
-                }
-            });
+                    for (Runnable r : requestAddedListeners)
+                    {
+                        r.run();
+                    }
+                },
+                errorCallback));
         }
     }
 
@@ -534,44 +539,4 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         }
     }
 
-    private static final class CancellableRunnable implements Runnable
-    {
-        private final Runnable runnable;
-        private final Consumer<Throwable> cancelCallback;
-        private final AtomicBoolean resolved = new AtomicBoolean(false);
-
-        CancellableRunnable(Runnable runnable, Consumer<Throwable> cancelCallback)
-        {
-            this.runnable = runnable;
-            this.cancelCallback = cancelCallback;
-        }
-
-        /**
-         * Will be a no-op if already cancelled.
-         */
-        @Override
-        public void run()
-        {
-            if (resolved.compareAndSet(false, true))
-            {
-                runnable.run();
-            }
-        }
-
-        public void cancel()
-        {
-            if (resolved.compareAndSet(false, true))
-            {
-                //noinspection ErrorNotRethrown
-                try
-                {
-                    cancelCallback.accept(new UserCancellationException("Request was cancelled before it was started."));
-                }
-                catch (RuntimeException|AssertionError e)
-                {
-                    callbackFailed(e);
-                }
-            }
-        }
-    }
 }
