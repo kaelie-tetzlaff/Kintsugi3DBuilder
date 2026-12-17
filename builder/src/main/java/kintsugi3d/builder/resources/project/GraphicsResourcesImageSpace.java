@@ -56,6 +56,7 @@ import java.util.Collection;
 import java.util.Date;
 import java.util.Objects;
 import java.util.concurrent.ForkJoinPool;
+import java.util.function.Consumer;
 
 /**
  * A class that encapsulates all of the GPU resources like vertex buffers, uniform buffers, and textures for a given
@@ -908,9 +909,10 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
     }
 
     @Override
-    public void replaceTextureResources(TextureResources<ContextType> textureResources)
+    public void replaceTextureResources(
+        TextureResources<ContextType> textureResources, Runnable finishedCallback, @NotNull Consumer<@NotNull Throwable> errorCallback)
     {
-        getCommonResources().replaceTextureResources(textureResources);
+        getCommonResources().replaceTextureResources(textureResources, finishedCallback, errorCallback);
     }
 
     @Override

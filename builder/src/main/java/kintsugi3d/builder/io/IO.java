@@ -83,21 +83,26 @@ public interface IO
     @Nullable ReadonlyVertexGeometry getLoadedGeometry();
     @Nullable ReadonlyImageBasedRenderable<?> getMainRenderable();
     ReadonlyImageBasedRenderable<?> getRenderableForShader(ShaderInfo shader);
+
     void requestLoadFromLooseFiles(File newProjectFile, String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions);
     /**
      * Callback overloads report completion after loading, or failure (including cancellation or a blocked request).
      * Callbacks must be non-null and may run on any thread. Exceptions thrown by callbacks are logged.
      */
     void requestLoadFromLooseFiles(File newProjectFile, String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions,
-        Runnable finishedCallback, Consumer<Throwable> errorCallback);
+        @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback);
+
     void requestHotSwapLooseFiles(String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions);
     void requestHotSwapLooseFiles(String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions,
         Runnable finishedCallback, Consumer<Throwable> errorCallback);
+
     void requestLoadFromMetashapeModel(File newProjectFile, MetashapeModel model);
     void requestLoadFromMetashapeModel(File newProjectFile, MetashapeModel model,
-        Runnable finishedCallback, Consumer<Throwable> errorCallback);
+        @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback);
+
     void requestLoadExistingProject(File projectFile);
-    void requestLoadExistingProject(File projectFile, Runnable finishedCallback, Consumer<Throwable> errorCallback);
+    void requestLoadExistingProject(File projectFile, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback);
+
     File getViewSetFileForProject(File projectFile) throws IOException;
 
     void recalibrateLightIntensity(Runnable finishedCallback, Consumer<Throwable> errorCallback);
@@ -116,7 +121,7 @@ public interface IO
      *
      * @throws IOException
      */
-    void saveProject(@NotNull File projectFile, @Nullable Runnable finishedCallback) throws IOException;
+    void saveProject(@NotNull File projectFile, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback) throws IOException;
 
     /**
      * Saves the project, including textures and glTF model.  If the project file is not a .vset, the .vset will be created in a supporting files directory.
@@ -129,7 +134,7 @@ public interface IO
      */
     default void saveProject(@NotNull File projectFile) throws IOException
     {
-        saveProject(projectFile, null);
+        saveProject(projectFile, () -> {}, e -> {});
     }
 
     /**
@@ -143,9 +148,9 @@ public interface IO
      *         but the project itself (including the view set) should be fully written out to disk,
      * @throws IOException
      */
-    default void saveProject(Runnable finishedCallback) throws IOException
+    default void saveProject(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback) throws IOException
     {
-        saveProject(validateProjectFile(), finishedCallback);
+        saveProject(validateProjectFile(), finishedCallback, errorCallback);
     }
 
     /**
@@ -158,7 +163,7 @@ public interface IO
      */
     default void saveProject() throws IOException
     {
-        saveProject(validateProjectFile(), null);
+        saveProject(validateProjectFile(), () -> {}, e -> {});
     }
 
     @Nullable EncodableColorImage loadEnvironmentMap(File environmentMapFile) throws FileNotFoundException;

@@ -312,8 +312,9 @@ public class IOModel implements IO
     }
 
     @Override
-    public final void requestLoadFromLooseFiles(File newProjectFile, String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions,
-        Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    public final void requestLoadFromLooseFiles(
+        File newProjectFile, String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions,
+        @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         requestLoad(() -> handler.loadFromLooseFiles(newProjectFile, internalName, xmlFile, viewSetLoadOptions, loadOptionsModel),
             finishedCallback, errorCallback);
@@ -344,8 +345,8 @@ public class IOModel implements IO
     }
 
     @Override
-    public final void requestLoadFromMetashapeModel(File newProjectFile, MetashapeModel model,
-        Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    public final void requestLoadFromMetashapeModel(
+        File newProjectFile, MetashapeModel model, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         requestLoad(() -> handler.loadFromMetashapeModel(newProjectFile, model, loadOptionsModel), finishedCallback, errorCallback);
     }
@@ -357,7 +358,8 @@ public class IOModel implements IO
     }
 
     @Override
-    public final void requestLoadExistingProject(@NotNull File projectFile, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    public final void requestLoadExistingProject(
+        @NotNull File projectFile, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         // Don't pass the finishedCallback directly to requestLoad for this one --
         // "finished" is when it finishes loading the view set which is runs asynchronously from requestLoad.
@@ -451,7 +453,8 @@ public class IOModel implements IO
     }
 
     @Override
-    public final void saveProject(@NotNull File projectFile, @Nullable Runnable finishedCallback) throws IOException
+    public final void saveProject(@NotNull File projectFile, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
+        throws IOException
     {
         ViewSet viewSet = getLoadedViewSet();
 
@@ -516,7 +519,7 @@ public class IOModel implements IO
             /* defaults */ new ExportSettings(), progressMonitor);
 
         // Save textures and basis funtions (will be deferred to graphics thread).
-        handler.saveAllMaterialFiles(getLoadedViewSet().getSupportingFilesDirectory(), finishedCallback);
+        handler.saveAllMaterialFiles(getLoadedViewSet().getSupportingFilesDirectory(), finishedCallback, errorCallback);
 
         // Add to recent files
         RecentProjects.getInstance().addToRecentFiles(projectFile.getAbsolutePath());

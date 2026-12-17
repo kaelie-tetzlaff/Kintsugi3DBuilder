@@ -21,6 +21,8 @@ import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.core.ManagedResource;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.function.Consumer;
+
 public interface ImageBasedGraphicsResources<ContextType extends Context<ContextType>>
     extends ManagedResource, ReadonlyImageBasedGraphicsResources<ContextType>
 {
@@ -34,6 +36,10 @@ public interface ImageBasedGraphicsResources<ContextType extends Context<Context
     /**
      * Replace the specular material resources (textures); releasing the old resources if they were present
      * @param textureResources The new resources / textures
+     * @param finishedCallback A callback that will be called when the replacement is complete
+     *                         (even if post-replacement operations like launching the Viewer fail)
+     * @param errorCallback A callback that will be called if an error occurs during the replacement
      */
-    void replaceTextureResources(TextureResources<ContextType> textureResources);
+    void replaceTextureResources(
+        TextureResources<ContextType> textureResources, Runnable finishedCallback, @NotNull Consumer<@NotNull Throwable> errorCallback);
 }

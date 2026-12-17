@@ -15,9 +15,11 @@
 
 package kintsugi3d.builder.rendering;
 
+import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.interactive.*;
 import kintsugi3d.util.ThrowingRunnable;
+import kintsugi3d.util.ThrowingSupplier;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,6 +27,7 @@ import org.slf4j.LoggerFactory;
 import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 public class GraphicsRequestManager<ContextType extends Context<ContextType>> implements GraphicsRequestQueue
@@ -121,19 +124,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
 
     private static void notifyCallback(Consumer<Throwable> errorCallback, @NotNull Throwable failure)
     {
-        try
-        {
-            errorCallback.accept(failure);
-        }
-        catch (RuntimeException e)
-        {
-            callbackFailed(e);
-        }
-        catch (AssertionError e)
-        {
-            callbackFailed(e);
-            throw e;
-        }
+        notifyCallback(() -> errorCallback.accept(failure));
     }
 
     private static void notifyCallback(Runnable finishedCallback)
@@ -226,6 +217,86 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         // Due to early returns on exception cases, progressMonitor::complete and finishedCallback should only run on success.
         notifyCallback(progressMonitor::complete);
         notifyCallback(finishedCallback);
+    }
+
+    private void tryReplaceTexturesBackground(
+        ThrowingSupplier<TextureResources<ContextType>> supplier, Consumer<TextureResources<ContextType>> consumer, Consumer<Throwable> errorCallback)
+    {
+        TextureResources<ContextType> result;
+
+        // Suppress warning about catching and not rethrowing AssertionError.
+        // The request should effectively be regarded a "sandbox" where a critical logic error
+        // should not result in the application terminating.
+        try
+        {
+            result = supplier.get();
+        }
+        catch (UserCancellationException e)
+        {
+            logCancellation(e);
+            notifyCallback(errorCallback, e);
+            return;
+        }
+        catch (Exception e)
+        {
+            logException(e);
+            notifyCallback(errorCallback, e);
+            return;
+        }
+        catch (AssertionError e)
+        {
+            logException(e);
+            notifyCallback(errorCallback, e);
+            throw e;
+        }
+
+        // Due to early returns on exception cases, consumer should only run on success.
+        // Treat the consumer as any other callback in that we will catch exceptions but won't fire errorCallback.
+        // If errorCallback is appropriate, that decision is delegated to the consumer.
+        notifyCallback(() -> consumer.accept(result));
+    }
+
+    private void tryReplaceTextures(
+        ThrowingSupplier<TextureResources<ContextType>> supplier, BiConsumer<TextureResources<ContextType>, ProgressMonitor> consumer,
+        Consumer<Throwable> errorCallback)
+    {
+        TextureResources<ContextType> result;
+
+        // Suppress warning about catching and not rethrowing AssertionError.
+        // The request should effectively be regarded a "sandbox" where a critical logic error
+        // should not result in the application terminating.
+        try
+        {
+            progressMonitor.start();
+            result = supplier.get();
+        }
+        catch (UserCancellationException e)
+        {
+            handleCancellation(e);
+            notifyCallback(errorCallback, e);
+            return;
+        }
+        catch (Exception e)
+        {
+            handleException(e);
+            notifyCallback(errorCallback, e);
+            return;
+        }
+        catch (AssertionError e)
+        {
+            handleException(e);
+            notifyCallback(errorCallback, e);
+            throw e;
+        }
+        finally
+        {
+            clearBlockingRequest();
+        }
+
+        // Due to early returns on exception cases, consumer should only run on success.
+        // Treat the consumer as any other callback in that we will catch exceptions but won't fire errorCallback.
+        // If errorCallback is appropriate, that decision is delegated to the consumer.
+        notifyCallback(() -> consumer.accept(result, progressMonitor));
     }
 
     /**
@@ -357,10 +428,10 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                 synchronized (requestList)
                 {
                     requestList.add(new CancellableRunnable(
-                        () -> tryRunBackground(
-                            () -> mainRenderable.getResources().replaceTextureResources(
-                                request.executeRequest(mainRenderable, new DefaultProgressMonitor())),
-                            finishedCallback, errorCallback),
+                        () -> tryReplaceTexturesBackground(
+                            () -> request.executeRequest(mainRenderable, new DefaultProgressMonitor()),
+                            textures -> mainRenderable.getResources().replaceTextureResources(textures, finishedCallback, errorCallback),
+                            errorCallback),
                         errorCallback));
                 }
 
@@ -397,10 +468,19 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                     synchronized (requestList)
                     {
                         requestList.add(new CancellableRunnable(
-                            () -> tryRun(
-                                () -> mainRenderable.getResources().replaceTextureResources(
-                                    request.executeRequest(mainRenderable, progressMonitor)),
-                                finishedCallback, errorCallback),
+                            () -> tryReplaceTextures(
+                                () -> request.executeRequest(mainRenderable, progressMonitor),
+                                (textures, p) -> mainRenderable.getResources().replaceTextureResources(
+                                    textures,
+                                    () ->
+                                    {
+                                        // Wrap progressMonitor::complete so that an exception doesn't prevent finishedCallback from running.
+                                        // The call site for this lambda should be responsible for catching any exceptions thrown by finishedCallback.
+                                        notifyCallback(p::complete);
+                                        finishedCallback.run();
+                                    },
+                                    errorCallback),
+                                errorCallback),
                             throwable ->
                             {
                                 clearBlockingRequest();

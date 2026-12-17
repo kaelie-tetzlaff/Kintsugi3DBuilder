@@ -21,6 +21,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.function.Consumer;
 
 public class WeightmapReplacer extends ImageReplacer
 {
@@ -33,12 +34,12 @@ public class WeightmapReplacer extends ImageReplacer
     }
 
     @Override
-    public final void replace() throws IOException
+    public final void replace(@NotNull Consumer<Throwable> errorCallback) throws IOException
     {
         File newImage = getNewImage();
         if (newImage != null)
         {
-            getResources().replaceWeightMapWithSpecificFile(material, newImage);
+            getResources().replaceWeightMapWithSpecificFile(material, newImage, errorCallback);
         }
     }
 }

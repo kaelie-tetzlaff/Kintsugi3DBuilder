@@ -36,6 +36,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 public abstract class TextureResourcesBase<ContextType extends Context<ContextType>> extends ReadonlyTextureResourcesBase<ContextType>
     implements TextureResources<ContextType>
@@ -138,7 +139,7 @@ public abstract class TextureResourcesBase<ContextType extends Context<ContextTy
     }
 
     @Override
-    public final void replaceTextureWithSpecificFile(@NotNull TextureInfo key, @NotNull File newTextureFile) throws IOException
+    public final void replaceTextureWithSpecificFile(@NotNull TextureInfo key, @NotNull File newTextureFile, @NotNull Consumer<Throwable> errorCallback) throws IOException
     {
         getTextures().get(key).load(newTextureFile, true);
 
@@ -150,7 +151,7 @@ public abstract class TextureResourcesBase<ContextType extends Context<ContextTy
             {
                 texturesObservable.notify(new MappedChange<>(Type.MODIFIED, key.name, key));
             }
-        });
+        }, errorCallback);
     }
 
     @Override
@@ -166,7 +167,7 @@ public abstract class TextureResourcesBase<ContextType extends Context<ContextTy
     }
 
     @Override
-    public final void replaceWeightMapWithSpecificFile(@NotNull BasisMaterialInfo material, @NotNull File newTextureFile) throws IOException
+    public final void replaceWeightMapWithSpecificFile(@NotNull BasisMaterialInfo material, @NotNull File newTextureFile, @NotNull Consumer<Throwable> errorCallback) throws IOException
     {
         validateMutableBasisWeightResources().replaceWeightMapWithSpecificFile(material.getName(), newTextureFile);
 
@@ -179,7 +180,7 @@ public abstract class TextureResourcesBase<ContextType extends Context<ContextTy
                 texturesObservable.notify(new MappedChange<>(Type.MODIFIED,
                     BasisWeightResources.getUnpackedWeightMapName(material.getName()), new WeightmapTextureInfo(material)));
             }
-        });
+        }, errorCallback);
     }
 
     @Override

@@ -33,6 +33,7 @@ import org.jetbrains.annotations.Nullable;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.util.function.Consumer;
 
 public interface IOHandler
 {
@@ -86,7 +87,7 @@ public interface IOHandler
      * @param materialDirectory
      * @param finishedCallback No guarantees are made about which thread the callback will run on.
      */
-    void saveAllMaterialFiles(@NotNull File materialDirectory, @Nullable Runnable finishedCallback);
+    void saveAllMaterialFiles(@NotNull File materialDirectory, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback);
 
     void saveGLTF(@NotNull File outputDirectory, @NotNull ExportSettings settings, @NotNull ProgressMonitor progressMonitor);
 

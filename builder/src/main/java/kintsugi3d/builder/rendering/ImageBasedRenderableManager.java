@@ -751,39 +751,67 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     }
 
     @Override
-    public final void saveAllMaterialFiles(@NotNull File materialDirectory, @Nullable Runnable finishedCallback)
+    public final void saveAllMaterialFiles(@NotNull File materialDirectory, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
         if (currentInstance == null || currentInstance.getResourcesOrNull() == null)
         {
-            if (finishedCallback != null)
-            {
-                finishedCallback.run();
-            }
+            notifyCallback(finishedCallback);
         }
         else
         {
             TextureResources<ContextType> textureResources = currentInstance.getResources().getTextureResources();
             if (textureResources == null)
             {
-                if (finishedCallback != null)
-                {
-                    finishedCallback.run();
-                }
+                notifyCallback(finishedCallback);
             }
             else
             {
                 Rendering.runLater(() ->
                 {
-                    textureResources.saveAll(materialDirectory);
-
-                    if (finishedCallback != null)
+                    try
                     {
-                        finishedCallback.run();
+                        textureResources.saveAll(materialDirectory);
                     }
+                    catch (RuntimeException e)
+                    {
+                        LOG.error("Error saving material files.", e);
+                        notifyCallback(() -> errorCallback.accept(e));
+                        return;
+                    }
+                    catch (AssertionError e)
+                    {
+                        LOG.error("Error saving material files.", e);
+                        notifyCallback(() -> errorCallback.accept(e));
+                        throw e;
+                    }
+
+                    notifyCallback(finishedCallback);
                 });
             }
         }
+    }
+
+    private static void notifyCallback(Runnable finishedCallback)
+    {
+        try
+        {
+            finishedCallback.run();
+        }
+        catch (RuntimeException e)
+        {
+            callbackFailed(e);
+        }
+        catch (AssertionError e)
+        {
+            callbackFailed(e);
+            throw e;
+        }
+    }
+
+    private static void callbackFailed(Throwable e)
+    {
+        LOG.error("Callback from saving textures failed.", e);
     }
 
     @Override

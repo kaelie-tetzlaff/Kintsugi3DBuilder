@@ -20,6 +20,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.function.Consumer;
 
 public class NamedTextureReplacer extends ImageReplacer
 {
@@ -37,12 +38,12 @@ public class NamedTextureReplacer extends ImageReplacer
     }
 
     @Override
-    public final void replace() throws IOException
+    public final void replace(Consumer<Throwable> errorCallback) throws IOException
     {
         File newImage = getNewImage();
         if (newImage != null)
         {
-            getResources().replaceTextureWithSpecificFile(texture, newImage);
+            getResources().replaceTextureWithSpecificFile(texture, newImage, errorCallback);
         }
     }
 }

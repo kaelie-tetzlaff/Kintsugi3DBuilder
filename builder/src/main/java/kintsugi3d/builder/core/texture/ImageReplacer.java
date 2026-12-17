@@ -21,6 +21,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.function.Consumer;
 
 public abstract class ImageReplacer
 {
@@ -35,7 +36,7 @@ public abstract class ImageReplacer
         newImage = currentImage;
     }
 
-    public abstract void replace() throws IOException;
+    public abstract void replace(Consumer<Throwable> errorCallback) throws IOException;
 
     protected final @NotNull TextureResources<?> getResources()
     {
