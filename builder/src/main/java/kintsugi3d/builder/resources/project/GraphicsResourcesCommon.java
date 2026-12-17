@@ -543,9 +543,15 @@ public final class GraphicsResourcesCommon<ContextType extends Context<ContextTy
                     }
                 }
 
-                notifyCallback(finishedCallback);
+                try
+                {
+                    notifyCallback(finishedCallback);
+                }
+                finally
+                {
 
-                texturesReplaced.notify(new TexturesReplacedEvent(newTextureResources));
+                    texturesReplaced.notify(new TexturesReplacedEvent(newTextureResources));
+                }
             }, errorCallback);
         }
         catch (IOException e)
