@@ -299,16 +299,7 @@ public class IOModel implements IO
             new Thread(() ->
             {
                 // Wait to notify that the project is opened until we're actually ready to start loading.
-                try
-                {
-                    projectOpened.notify(new ProjectOpenedEvent(projectName));
-                }
-                catch (RuntimeException | Error e)
-                {
-                    progressMonitor.fail(e);
-                    notifyCallback(errorCallback, e);
-                    throw e;
-                }
+                projectOpened.notify(new ProjectOpenedEvent(projectName));
                 tryLoad(loader, finishedCallback, errorCallback);
             }, "Project Loading Thread").start();
         });
