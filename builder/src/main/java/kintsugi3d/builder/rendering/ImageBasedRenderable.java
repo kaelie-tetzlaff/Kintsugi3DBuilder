@@ -26,6 +26,7 @@ import kintsugi3d.gl.interactive.ShaderBasedRenderable;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
+import java.util.function.Consumer;
 
 /**
  * Interface for the implementation of the actual image-based rendering / relighting technique.
@@ -51,15 +52,9 @@ public interface ImageBasedRenderable<ContextType extends Context<ContextType>>
     DynamicResourceManager getDynamicResourceManager();
 
     @Override
-    default void saveGLTF(@NotNull File outputDirectory, @NotNull ExportSettings settings, @NotNull ProgressMonitor progressMonitor)
+    default void saveGLTF(@NotNull File outputDirectory, @NotNull ExportSettings settings,
+                          @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback, @NotNull ProgressMonitor progressMonitor)
     {
-        saveGLTF(outputDirectory, "model.glb", settings, progressMonitor);
-    }
-
-    @Override
-    default void saveGLTF(
-        @NotNull File outputDirectory, @NotNull String filename, @NotNull ExportSettings settings, @NotNull ProgressMonitor progressMonitor)
-    {
-        saveGLTF(outputDirectory, filename, settings, null, progressMonitor);
+        saveGLTF(outputDirectory, "model.glb", settings, finishedCallback, errorCallback, progressMonitor);
     }
 }

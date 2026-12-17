@@ -77,7 +77,7 @@ public class ExportTexturesRequest implements ImageBasedGraphicsRequest
         // Includes textures is shouldSaveTextures is true
         renderable.saveGLTF(
             Objects.requireNonNull(exportLocationFile.getParentFile(), "Export location must be an absolute file path."),
-            exportLocationFile.getName(), settings, this::onSaveComplete, monitor);
+            exportLocationFile.getName(), settings, this::onSaveComplete, e -> {}, monitor);
     }
 
     private void onSaveComplete()

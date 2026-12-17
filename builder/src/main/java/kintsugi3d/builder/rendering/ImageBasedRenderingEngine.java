@@ -63,6 +63,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
@@ -682,8 +683,8 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
 
     @Override
     public final void saveGLTF(
-        @NotNull File outputDirectory, @NotNull String filename, @NotNull ExportSettings settings, @Nullable Runnable finishedCallback,
-        @NotNull ProgressMonitor progressMonitor)
+        @NotNull File outputDirectory, @NotNull String filename, @NotNull ExportSettings settings,
+        @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback, @NotNull ProgressMonitor progressMonitor)
     {
         LOG.info("Starting glTF export...");
 
@@ -710,23 +711,49 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
 
             if (settings.shouldSaveTextures())
             {
-                exporter.exportWithTextures(modelFile, finishedCallback);
+                exporter.exportWithTextures(modelFile, finishedCallback, errorCallback);
             }
             else  // not saving textures
             {
                 exporter.exportModelOnly(modelFile);
-
-                if (finishedCallback != null)
-                {
-                    finishedCallback.run();
-                }
             }
-
-            LOG.info("DONE!");
         }
-        catch (IOException e)
+        catch (IOException|RuntimeException e)
         {
             LOG.error("Error occurred during glTF export:", e);
+            notifyCallback(() -> errorCallback.accept(e));
+            return;
         }
+        catch (AssertionError e)
+        {
+            LOG.error("Error occurred during glTF export:", e);
+            notifyCallback(() -> errorCallback.accept(e));
+            throw e;
+        }
+
+        notifyCallback(finishedCallback);
+        LOG.info("DONE!");
+    }
+
+    private static void notifyCallback(Runnable callback)
+    {
+        try
+        {
+            callback.run();
+        }
+        catch (RuntimeException e)
+        {
+            callbackFailed(e);
+        }
+        catch (AssertionError e)
+        {
+            callbackFailed(e);
+            throw e;
+        }
+    }
+
+    private static void callbackFailed(Throwable e)
+    {
+        LOG.error("Callback from saving model failed.", e);
     }
 }

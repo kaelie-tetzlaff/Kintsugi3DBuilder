@@ -89,7 +89,8 @@ public interface IOHandler
      */
     void saveAllMaterialFiles(@NotNull File materialDirectory, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback);
 
-    void saveGLTF(@NotNull File outputDirectory, @NotNull ExportSettings settings, @NotNull ProgressMonitor progressMonitor);
+    void saveGLTF(@NotNull File outputDirectory, @NotNull ExportSettings settings,
+                  @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback, @NotNull ProgressMonitor progressMonitor);
 
     /**
      *

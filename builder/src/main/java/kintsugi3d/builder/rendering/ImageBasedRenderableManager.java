@@ -792,11 +792,11 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
         }
     }
 
-    private static void notifyCallback(Runnable finishedCallback)
+    private static void notifyCallback(Runnable callback)
     {
         try
         {
-            finishedCallback.run();
+            callback.run();
         }
         catch (RuntimeException e)
         {
@@ -817,12 +817,13 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     @Override
     public final void saveGLTF(
         @NotNull File outputDirectory, @NotNull ExportSettings settings,
+        @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback,
         @SuppressWarnings("ParameterNameDiffersFromOverriddenParameter") @NotNull ProgressMonitor saveMonitor)
     {
         ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
         if (currentInstance != null)
         {
-            currentInstance.saveGLTF(outputDirectory, settings, saveMonitor);
+            currentInstance.saveGLTF(outputDirectory, settings, finishedCallback, errorCallback, saveMonitor);
         }
     }
 

@@ -549,11 +549,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
             {
                 requestList.add(new CancellableRunnable(
                     () -> tryRun(() -> request.executeRequest(context, progressMonitor), finishedCallback, errorCallback),
-                    throwable ->
-                    {
-                        clearBlockingRequest();
-                        errorCallback.accept(throwable);
-                    }));
+                    throwable -> clearBlockingRequestAndErrorCallback(errorCallback, throwable)));
             }
 
             // Notify listeners

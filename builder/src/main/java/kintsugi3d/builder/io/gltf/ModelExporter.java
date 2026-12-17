@@ -34,12 +34,14 @@ import kintsugi3d.gl.vecmath.Matrix4;
 import kintsugi3d.gl.vecmath.Vector3;
 import kintsugi3d.gl.vecmath.Vector4;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.FloatBuffer;
+import java.util.function.Consumer;
 
 
 /* TODO possibly refactor ModelExporter and MaterialExporter into an abstract Exporter class using
@@ -48,6 +50,8 @@ import java.nio.FloatBuffer;
  */
 public final class ModelExporter
 {
+    private static final Logger LOG = LoggerFactory.getLogger(ModelExporter.class);
+
     private final GltfAssetV2 asset;
 
     private MaterialExporter materialExporter;
@@ -104,7 +108,8 @@ public final class ModelExporter
         });
     }
 
-    public void exportWithTextures(@NotNull File modelFile, @Nullable Runnable finishedCallback) throws IOException
+    public void exportWithTextures(@NotNull File modelFile, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
+        throws IOException
     {
         exportModelOnly(modelFile);
 
@@ -112,18 +117,57 @@ public final class ModelExporter
         {
             Rendering.runLater(() ->
             {
-                exportTextures(modelFile.getParentFile());
-
-                if (finishedCallback != null)
+                try
                 {
-                    finishedCallback.run();
+                    exportTextures(modelFile.getParentFile());
                 }
+                catch (RuntimeException e)
+                {
+                    logTextureExportError(e);
+                    notifyCallback(() -> errorCallback.accept(e));
+                    return;
+                }
+                catch (AssertionError e)
+                {
+                    logTextureExportError(e);
+                    notifyCallback(() -> errorCallback.accept(e));
+                    throw e;
+                }
+
+                notifyCallback(finishedCallback);
             });
         }
-        else if (finishedCallback != null) // not saving textures
+        else
         {
-            finishedCallback.run();
+            notifyCallback(finishedCallback);
         }
+    }
+
+    private static void logTextureExportError(Throwable e)
+    {
+        LOG.error("Error occurred during texture export:", e);
+    }
+
+    private static void notifyCallback(Runnable callback)
+    {
+        try
+        {
+            callback.run();
+        }
+        catch (RuntimeException e)
+        {
+            callbackFailed(e);
+        }
+        catch (AssertionError e)
+        {
+            callbackFailed(e);
+            throw e;
+        }
+    }
+
+    private static void callbackFailed(Throwable e)
+    {
+        LOG.error("Callback from texture export failed.", e);
     }
 
     public void exportModelOnly(@NotNull File file) throws IOException
