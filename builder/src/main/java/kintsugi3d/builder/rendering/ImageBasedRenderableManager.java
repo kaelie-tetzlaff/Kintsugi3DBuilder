@@ -787,7 +787,9 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
                     }
 
                     notifyCallback(finishedCallback);
-                });
+                },
+                finishedCallback,
+                errorCallback);
             }
         }
     }
