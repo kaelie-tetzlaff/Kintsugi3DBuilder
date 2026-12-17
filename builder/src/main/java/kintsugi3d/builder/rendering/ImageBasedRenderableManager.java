@@ -374,7 +374,15 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
             // Invoke callbacks
             for (Consumer<InteractiveRenderable<? extends Context<?>>> callback : instanceLoadCallbacks)
             {
-                callback.accept(newInstance);
+                //noinspection ErrorNotRethrown
+                try
+                {
+                    callback.accept(newInstance);
+                }
+                catch (RuntimeException | AssertionError e)
+                {
+                    LOG.error("Error occurred while invoking an instance load callback.", e);
+                }
             }
 
             // Clear the list of callbacks for the next load.
