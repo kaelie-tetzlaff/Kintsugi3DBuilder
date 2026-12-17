@@ -26,6 +26,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
@@ -323,7 +324,11 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                 {
                     requestList.add(new CancellableRunnable(
                         () -> tryRun(() -> request.executeRequest(mainRenderable, progressMonitor), finishedCallback, errorCallback),
-                        errorCallback));
+                        throwable ->
+                        {
+                            clearBlockingRequest();
+                            errorCallback.accept(throwable);
+                        }));
                 }
 
                 // Notify listeners
@@ -387,10 +392,16 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
             {
                 synchronized (requestList)
                 {
-                    requestList.add(new CancellableRunnable(() ->
-                        tryRun(() -> mainRenderable.getResources().replaceTextureResources(request.executeRequest(mainRenderable, progressMonitor)),
+                    requestList.add(new CancellableRunnable(
+                        () -> tryRun(
+                            () -> mainRenderable.getResources().replaceTextureResources(
+                                request.executeRequest(mainRenderable, progressMonitor)),
                             finishedCallback, errorCallback),
-                        errorCallback));
+                        throwable ->
+                        {
+                            clearBlockingRequest();
+                            errorCallback.accept(throwable);
+                        }));
                 }
 
                 for (Runnable r : requestAddedListeners)
@@ -452,7 +463,11 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
             {
                 requestList.add(new CancellableRunnable(
                     () -> tryRun(() -> request.executeRequest(context, progressMonitor), finishedCallback, errorCallback),
-                    errorCallback));
+                    throwable ->
+                    {
+                        clearBlockingRequest();
+                        errorCallback.accept(throwable);
+                    }));
             }
 
             // Notify listeners
@@ -523,6 +538,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     {
         private final Runnable runnable;
         private final Consumer<Throwable> cancelCallback;
+        private final AtomicBoolean resolved = new AtomicBoolean(false);
 
         CancellableRunnable(Runnable runnable, Consumer<Throwable> cancelCallback)
         {
@@ -530,15 +546,32 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
             this.cancelCallback = cancelCallback;
         }
 
+        /**
+         * Will be a no-op if already cancelled.
+         */
         @Override
         public void run()
         {
-            runnable.run();
+            if (resolved.compareAndSet(false, true))
+            {
+                runnable.run();
+            }
         }
 
         public void cancel()
         {
-            cancelCallback.accept(new UserCancellationException("Request was cancelled before it was started."));
+            if (resolved.compareAndSet(false, true))
+            {
+                //noinspection ErrorNotRethrown
+                try
+                {
+                    cancelCallback.accept(new UserCancellationException("Request was cancelled before it was started."));
+                }
+                catch (RuntimeException|AssertionError e)
+                {
+                    callbackFailed(e);
+                }
+            }
         }
     }
 }
