@@ -94,7 +94,9 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
 
         synchronized (currentBlockingRequest)
         {
-            if (Objects.equals(currentBlockingRequest.get(), requestHandle))
+            // Reference equality is the most robust identity in case a request object has overridden equals()
+            //noinspection ObjectEquality
+            if (currentBlockingRequest == requestHandle)
             {
                 notifyCallback(() -> progressMonitor.cancelComplete(e));
                 clearBlockingRequest(requestHandle);
@@ -132,7 +134,9 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
 
             synchronized (currentBlockingRequest)
             {
-                if (Objects.equals(currentBlockingRequest.get(), requestHandle))
+                // Reference equality is the most robust identity in case a request object has overridden equals()
+                //noinspection ObjectEquality
+                if (currentBlockingRequest.get() == requestHandle)
                 {
                     notifyCallback(() -> progressMonitor.fail(e));
                     clearBlockingRequest(requestHandle);
@@ -149,7 +153,9 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     {
         synchronized (currentBlockingRequest)
         {
-            if (Objects.equals(currentBlockingRequest.get(), requestHandle))
+            // Reference equality is the most robust identity in case a request object has overridden equals()
+            //noinspection ObjectEquality
+            if (currentBlockingRequest.get() == requestHandle)
             {
                 // Wrap progressMonitor::complete so that an exception doesn't prevent finishedCallback from running.
                 notifyCallback(progressMonitor::complete);
