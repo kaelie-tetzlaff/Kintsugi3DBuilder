@@ -1,0 +1,50 @@
+name: Copilot Setup Steps
+
+# Reserved workflow name run by GitHub Copilot's coding agent inside its own
+# sandbox during session provisioning, before the agent begins work. Also
+# runnable manually (workflow_dispatch) to test the steps from the Actions tab.
+#
+# Purpose: Copilot's sandbox sits behind an intercepting proxy whose root CA
+# is not in Temurin 11's default truststore, so any fresh Maven Central
+# download fails with 'PKIX path building failed'. We import the proxy CA
+# into the JDK truststore, then resolve the full dependency graph so no
+# Copilot session needs a fresh Central fetch at test time.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/copilot-setup-steps.yml"
+
+jobs:
+  copilot-setup-steps:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Temurin JDK 11
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 11
+
+      - name: Import proxy CA into JDK truststore
+        run: |
+          # Locate a custom/proxy root CA in the system bundle. Adjust the glob
+          # or path to match what Copilot's session logs identify for its sandbox.
+          CA_FILE=$(grep -rl -m1 "BEGIN CERTIFICATE" /usr/local/share/ca-certificates/ 2>/dev/null | head -1 || true)
+          if [ -z "$CA_FILE" ]; then
+            echo "No custom CA found in /usr/local/share/ca-certificates - skipping import (may not be needed)"
+          else
+            echo "Importing CA from: $CA_FILE"
+            sudo cp "$CA_FILE" /usr/local/share/ca-certificates/proxy-ca.crt
+            sudo update-ca-certificates
+            CERT_PATH="/etc/ssl/certs/proxy-ca.pem"
+            keytool -importcert -cacerts -alias proxyca \\
+              -file "$CERT_PATH" -storepass changeit -noprompt
+          fi
+
+      - name: Resolve full dependency graph (warm local cache)
+        # Fails loudly if ANY dependency still can't be fetched, incl. org.ejml:ejml-all:0.31
+        run: mvn -B -fn dependency:go-offline
