@@ -346,6 +346,12 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         addBackgroundImageBasedGraphicsRequest(request, () -> {}, e -> {});
     }
 
+    private void clearBlockingRequestAndErrorCallback(Consumer<Throwable> errorCallback, Throwable throwable)
+    {
+        clearBlockingRequest();
+        errorCallback.accept(throwable);
+    }
+
     @Override
     public final void addBackgroundImageBasedGraphicsRequest(@NotNull ImageBasedGraphicsRequest request,
         Runnable finishedCallback, Consumer<Throwable> errorCallback)
@@ -388,6 +394,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         }
         else
         {
+            Consumer<Throwable> wrappedErrorCallback = throwable -> clearBlockingRequestAndErrorCallback(errorCallback, throwable);
             return renderableManager.tryRunNowOtherwiseWhenLoaded(new CancellableConsumer<>(
                 mainRenderable ->
                 {
@@ -395,11 +402,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                     {
                         requestList.add(new CancellableRunnable(
                             () -> tryRun(() -> request.executeRequest(mainRenderable, progressMonitor), finishedCallback, errorCallback),
-                            throwable ->
-                            {
-                                clearBlockingRequest();
-                                errorCallback.accept(throwable);
-                            }));
+                            wrappedErrorCallback));
                     }
 
                     // Notify listeners
@@ -408,7 +411,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                         r.run();
                     }
                 },
-                errorCallback));
+                wrappedErrorCallback));
         }
     }
 
@@ -462,6 +465,8 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         }
         else
         {
+            Consumer<Throwable> wrappedErrorCallback = throwable -> clearBlockingRequestAndErrorCallback(errorCallback, throwable);
+
             return renderableManager.tryRunNowOtherwiseWhenLoaded(new CancellableConsumer<>(
                 mainRenderable ->
                 {
@@ -479,13 +484,9 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                                         notifyCallback(p::complete);
                                         finishedCallback.run();
                                     },
-                                    errorCallback),
-                                errorCallback),
-                            throwable ->
-                            {
-                                clearBlockingRequest();
-                                errorCallback.accept(throwable);
-                            }));
+                                    wrappedErrorCallback),
+                                wrappedErrorCallback),
+                            wrappedErrorCallback));
                     }
 
                     for (Runnable r : requestAddedListeners)
@@ -493,7 +494,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                         r.run();
                     }
                 },
-                errorCallback));
+                wrappedErrorCallback));
         }
     }
 
