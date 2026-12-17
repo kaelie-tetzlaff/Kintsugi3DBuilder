@@ -20,7 +20,10 @@ import java.util.function.Consumer;
 /**
  * Callback overloads require non-null callbacks and run on the request execution thread, except rejection callbacks,
  * which run on the thread that rejects the request. Cancellation and blocked requests are reported to the error callback.
- * Exceptions thrown by callbacks are logged. Clearing the queue discards pending requests without invoking callbacks.
+ * Exceptions thrown by callbacks are logged.
+ * Clearing the queue discards pending requests and invokes the error callback to indicate that the request was not successfully completed.
+ * Finished callbacks will always run on the graphics thread; no guarantees are made about which thread error callbacks run on
+ * (in the event of cancellation, it typically runs on the thread that triggered the cancellation).
  */
 public interface GraphicsRequestQueue
 {
