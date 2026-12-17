@@ -96,7 +96,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         {
             // Reference equality is the most robust identity in case a request object has overridden equals()
             //noinspection ObjectEquality
-            if (currentBlockingRequest == requestHandle)
+            if (currentBlockingRequest.get() == requestHandle)
             {
                 notifyCallback(() -> progressMonitor.cancelComplete(e));
                 clearBlockingRequest(requestHandle);
@@ -264,26 +264,22 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     private void tryReplaceTexturesBackground(
         ThrowingSupplier<TextureResources<ContextType>> supplier, Consumer<TextureResources<ContextType>> consumer, Consumer<Throwable> errorCallback)
     {
-        TextureResources<ContextType> result;
-
         // Suppress warning about catching and not rethrowing AssertionError.
         // The request should effectively be regarded a "sandbox" where a critical logic error
         // should not result in the application terminating.
         try
         {
-            result = supplier.get();
+            consumer.accept(supplier.get());
         }
         catch (UserCancellationException e)
         {
             logCancellation(e);
             notifyCallback(errorCallback, e);
-            return;
         }
         catch (Exception e)
         {
             logException(e);
             notifyCallback(errorCallback, e);
-            return;
         }
         catch (AssertionError e)
         {
@@ -291,18 +287,12 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
             notifyCallback(errorCallback, e);
             throw e;
         }
-
-        // Due to early returns on exception cases, consumer should only run on success.
-        // Treat the consumer as any other callback in that we will catch exceptions but won't fire errorCallback.
-        // If errorCallback is appropriate, that decision is delegated to the consumer.
-        notifyCallback(() -> consumer.accept(result));
     }
 
     private void tryReplaceTextures(
         Object requestHandle, ThrowingSupplier<TextureResources<ContextType>> supplier, Consumer<TextureResources<ContextType>> consumer,
         Consumer<Throwable> errorCallback)
     {
-        TextureResources<ContextType> result;
 
         // Suppress warning about catching and not rethrowing AssertionError.
         // The request should effectively be regarded a "sandbox" where a critical logic error
@@ -310,19 +300,17 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         try
         {
             progressMonitor.start();
-            result = supplier.get();
+            consumer.accept(supplier.get());
         }
         catch (UserCancellationException e)
         {
             handleCancellation(e, requestHandle);
             notifyCallback(errorCallback, e);
-            return;
         }
         catch (Exception e)
         {
             handleException(e, requestHandle);
             notifyCallback(errorCallback, e);
-            return;
         }
         catch (AssertionError e)
         {
@@ -332,11 +320,6 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         }
 
         // Don't clear blocking request yet -- that's the responsibility of the consumer.
-
-        // Due to early returns on exception cases, consumer should only run on success.
-        // Treat the consumer as any other callback in that we will catch exceptions but won't fire errorCallback.
-        // If errorCallback is appropriate, that decision is delegated to the consumer.
-        notifyCallback(() -> consumer.accept(result));
     }
 
     /**
