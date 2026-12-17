@@ -190,28 +190,28 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         {
             progressMonitor.start();
             runnable.run();
+            clearBlockingRequest();
         }
         catch (UserCancellationException e)
         {
             handleCancellation(e);
+            clearBlockingRequest();
             notifyCallback(errorCallback, e);
             return;
         }
         catch (Exception e)
         {
             handleException(e);
+            clearBlockingRequest();
             notifyCallback(errorCallback, e);
             return;
         }
         catch (AssertionError e)
         {
             handleException(e);
+            clearBlockingRequest();
             notifyCallback(errorCallback, e);
             throw e;
-        }
-        finally
-        {
-            clearBlockingRequest();
         }
 
         // Due to early returns on exception cases, progressMonitor::complete and finishedCallback should only run on success.
@@ -269,28 +269,28 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         {
             progressMonitor.start();
             result = supplier.get();
+            clearBlockingRequest();
         }
         catch (UserCancellationException e)
         {
             handleCancellation(e);
+            clearBlockingRequest();
             notifyCallback(errorCallback, e);
             return;
         }
         catch (Exception e)
         {
             handleException(e);
+            clearBlockingRequest();
             notifyCallback(errorCallback, e);
             return;
         }
         catch (AssertionError e)
         {
             handleException(e);
+            clearBlockingRequest();
             notifyCallback(errorCallback, e);
             throw e;
-        }
-        finally
-        {
-            clearBlockingRequest();
         }
 
         // Due to early returns on exception cases, consumer should only run on success.
