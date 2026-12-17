@@ -281,31 +281,15 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     public final void addBackgroundImageBasedGraphicsRequest(@NotNull ImageBasedGraphicsRequest request,
         Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        if (renderableManager.getMainRenderable() == null)
-        {
-            // Instance is currently null, wait for a load and then call this function again (recursive-ish)
-            renderableManager.addMainRenderableLoadCallback(instance ->
-                addBackgroundImageBasedGraphicsRequest(request, finishedCallback, errorCallback));
-        }
-        else
+        renderableManager.tryRunNowOtherwiseWhenLoaded(mainRenderable ->
         {
             synchronized (requestList)
             {
                 requestList.add(new CancellableRunnable(() ->
                 {
                     // Check again for null, just in case
-                    ImageBasedRenderable<ContextType> mainRenderable = renderableManager.getMainRenderable();
-                    if (mainRenderable == null)
-                    {
-                        // Instance is currently null, wait for a load and then call this function again (recursive-ish)
-                        renderableManager.addMainRenderableLoadCallback(instance ->
-                            addBackgroundImageBasedGraphicsRequest(request, finishedCallback, errorCallback));
-                    }
-                    else
-                    {
-                        tryRunBackground(() -> request.executeRequest(mainRenderable, new DefaultProgressMonitor()),
-                            finishedCallback, errorCallback);
-                    }
+                    tryRunBackground(() -> request.executeRequest(mainRenderable, new DefaultProgressMonitor()),
+                        finishedCallback, errorCallback);
                 }, errorCallback));
             }
 
@@ -314,7 +298,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
             {
                 r.run();
             }
-        }
+        });
     }
 
     @Override
@@ -327,41 +311,19 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     public final boolean addImageBasedGraphicsRequest(@NotNull ImageBasedGraphicsRequest request,
         Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        if (renderableManager.getMainRenderable() == null)
+        if (checkBlocked(request, errorCallback))
         {
-            // Instance is currently null, wait for a load and then call this function again (recursive-ish)
-            renderableManager.addMainRenderableLoadCallback(
-                instance -> addImageBasedGraphicsRequest(request, finishedCallback, errorCallback));
             return false;
         }
         else
         {
-            if (checkBlocked(request, errorCallback))
-            {
-                return false;
-            }
-            else
+            return renderableManager.tryRunNowOtherwiseWhenLoaded(mainRenderable ->
             {
                 synchronized (requestList)
                 {
-                    requestList.add(new CancellableRunnable(() ->
-                    {
-                        // Check again for null, just in case
-                        ImageBasedRenderable<ContextType> mainRenderable = renderableManager.getMainRenderable();
-                        if (mainRenderable == null)
-                        {
-                            // Clear blocking request so that it can be registered again on the reattempt.
-                            clearBlockingRequest();
-
-                            // Instance is currently null, wait for a load and then call this function again (recursive-ish)
-                            renderableManager.addMainRenderableLoadCallback(instance ->
-                                addImageBasedGraphicsRequest(request, finishedCallback, errorCallback));
-                        }
-                        else
-                        {
-                            tryRun(() -> request.executeRequest(mainRenderable, progressMonitor), finishedCallback, errorCallback);
-                        }
-                    }, errorCallback));
+                    requestList.add(new CancellableRunnable(
+                        () -> tryRun(() -> request.executeRequest(mainRenderable, progressMonitor), finishedCallback, errorCallback),
+                        errorCallback));
                 }
 
                 // Notify listeners
@@ -369,9 +331,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                 {
                     r.run();
                 }
-
-                return true;
-            }
+            });
         }
     }
 
@@ -385,36 +345,16 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     public final void addBackgroundTextureReplacementGraphicsRequest(@NotNull TextureReplacementGraphicsRequest request,
         Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        if (renderableManager.getMainRenderable() == null)
-        {
-            // Instance is currently null, wait for a load and then call this function again (recursive-ish)
-            renderableManager.addMainRenderableLoadCallback(
-                instance ->
-                    addBackgroundTextureReplacementGraphicsRequest(request, finishedCallback, errorCallback));
-        }
-        else
+        renderableManager.tryRunNowOtherwiseWhenLoaded(mainRenderable ->
         {
             synchronized (requestList)
             {
-                requestList.add(new CancellableRunnable(() ->
-                {
-                    // Check again for null, just in case
-                    ImageBasedRenderable<ContextType> mainRenderable = renderableManager.getMainRenderable();
-                    if (mainRenderable == null)
-                    {
-                        // Instance is currently null, wait for a load and then call this function again (recursive-ish)
-                        renderableManager.addMainRenderableLoadCallback(
-                            instance ->
-                                addBackgroundTextureReplacementGraphicsRequest(request, finishedCallback, errorCallback));
-                    }
-                    else
-                    {
-                        tryRunBackground(
-                            () -> mainRenderable.getResources().replaceTextureResources(
-                                request.executeRequest(mainRenderable, new DefaultProgressMonitor())),
-                            finishedCallback, errorCallback);
-                    }
-                }, errorCallback));
+                requestList.add(new CancellableRunnable(
+                    () -> tryRunBackground(
+                        () -> mainRenderable.getResources().replaceTextureResources(
+                            request.executeRequest(mainRenderable, new DefaultProgressMonitor())),
+                        finishedCallback, errorCallback),
+                    errorCallback));
             }
 
             // Notify listeners
@@ -422,7 +362,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
             {
                 r.run();
             }
-        }
+        });
     }
 
     @Override
@@ -435,55 +375,29 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     public final boolean addTextureReplacementGraphicsRequest(@NotNull TextureReplacementGraphicsRequest request,
         Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        if (renderableManager.getMainRenderable() == null)
+        // Return early if another blocking request is already queued.
+        // Otherwise, register this request as a blocking request.
+        if (checkBlocked(request, errorCallback))
         {
-            // Instance is currently null, wait for a load and then call this function again (recursive-ish)
-            renderableManager.addMainRenderableLoadCallback(instance ->
-                addTextureReplacementGraphicsRequest(request, finishedCallback, errorCallback));
             return false;
         }
         else
         {
-            // Return early if another blocking request is already queued.
-            // Otherwise, register this request as a blocking request.
-            if (checkBlocked(request, errorCallback))
-            {
-                return false;
-            }
-            else
+            return renderableManager.tryRunNowOtherwiseWhenLoaded(mainRenderable ->
             {
                 synchronized (requestList)
                 {
                     requestList.add(new CancellableRunnable(() ->
-                    {
-                        // Check again for null, just in case
-                        ImageBasedRenderable<ContextType> mainRenderable = renderableManager.getMainRenderable();
-                        if (mainRenderable == null)
-                        {
-                            // Clear blocking request so that it can be registered again on the reattempt.
-                            clearBlockingRequest();
-
-                            // Instance is currently null, wait for a load and then call this function again (recursive-ish)
-                            renderableManager.addMainRenderableLoadCallback(instance ->
-                                addTextureReplacementGraphicsRequest(request, finishedCallback, errorCallback));
-                        }
-                        else
-                        {
-
-                            tryRun(() -> mainRenderable.getResources().replaceTextureResources(
-                                request.executeRequest(mainRenderable, progressMonitor)),
-                                finishedCallback, errorCallback);
-                        }
-                    }, errorCallback));
+                        tryRun(() -> mainRenderable.getResources().replaceTextureResources(request.executeRequest(mainRenderable, progressMonitor)),
+                            finishedCallback, errorCallback),
+                        errorCallback));
                 }
 
                 for (Runnable r : requestAddedListeners)
                 {
                     r.run();
                 }
-
-                return true;
-            }
+            });
         }
     }
 

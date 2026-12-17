@@ -98,7 +98,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     /**
      * These are one-shot callbacks for queuing up graphics requests before a project is loaded.
       */
-    private final List<Consumer<InteractiveRenderable<? extends Context<?>>>> instanceLoadCallbacks
+    private final List<Consumer<ImageBasedRenderable<ContextType>>> instanceLoadCallbacks
         = Collections.synchronizedList(new ArrayList<>(4));
 
     // These are the ongoing listeners for UI synchronization
@@ -162,20 +162,25 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
         return sceneViewport;
     }
 
-    /**
-     * Adds callbacks that will be invoked when the instance has finished loading.
-     * The callbacks will be cleared after being invoked and also when a project is closed (unload()),
-     * regardless of whether loading was successful to the point ot the callbacks being invoked.
-     *
-     * @param callback to add
-     */
     @Override
-    public final void addMainRenderableLoadCallback(Consumer<InteractiveRenderable<? extends Context<?>>> callback)
+    public final boolean tryRunNowOtherwiseWhenLoaded(Consumer<@NotNull ImageBasedRenderable<ContextType>> callback)
     {
+        ImageBasedRenderingEngine<ContextType> currentInstance;
         synchronized (instanceLoadCallbacks)
         {
-            instanceLoadCallbacks.add(callback);
+            // Get the reference to the current instance and add the callback, if needed, in a synchronized block to ensure the operation is atomic.
+            currentInstance = renderableInstance;
+            if (currentInstance == null)
+            {
+                // If the instance is not already loaded, add the callback to be run when the instance is loaded.
+                instanceLoadCallbacks.add(callback);
+                return false;
+            }
         }
+
+        // Otherwise, run the callback immediately on the currentInstance.
+        callback.accept(currentInstance);
+        return true;
     }
 
     /**
@@ -369,27 +374,34 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
             oldInstance.close();
         }
 
-        // Use the new instance as the active instance if initialization was successful
-        renderableInstance = newInstance;
+        Collection<Consumer<ImageBasedRenderable<ContextType>>> callbacksCopy;
 
         synchronized (instanceLoadCallbacks)
         {
-            // Invoke callbacks
-            for (Consumer<InteractiveRenderable<? extends Context<?>>> callback : instanceLoadCallbacks)
-            {
-                //noinspection ErrorNotRethrown
-                try
-                {
-                    callback.accept(newInstance);
-                }
-                catch (RuntimeException | AssertionError e)
-                {
-                    LOG.error("Error occurred while invoking an instance load callback.", e);
-                }
-            }
+            // Use the new instance as the active instance if initialization was successful
+            // Needs to be inside the synchronized block so that another module can check if renderable instance exists or not
+            // and either act immediately or schedule a callback to guarantee that the action runs by the time a renderable is available.
+            renderableInstance = newInstance;
+
+            // Don't block the synchronization lock with the callback but make sure that callbacks added after leaving the block aren't invoked.
+            callbacksCopy = new ArrayList<>(instanceLoadCallbacks);
 
             // Clear the list of callbacks for the next load.
             instanceLoadCallbacks.clear();
+        }
+
+        // Invoke callbacks
+        for (var callback : callbacksCopy)
+        {
+            //noinspection ErrorNotRethrown
+            try
+            {
+                callback.accept(newInstance);
+            }
+            catch (RuntimeException | AssertionError e)
+            {
+                LOG.error("Error occurred while invoking an instance load callback.", e);
+            }
         }
 
         // Notify listeners that project has loaded
@@ -804,14 +816,20 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
                 renderViews.clear();
 
                 currentInstance.close();
-                renderableInstance = null;
-                loadedViewSet = null;
-                loadedGeometry = null;
             }
 
-            // Make sure the list of callbacks is cleared for the next load.
-            // This is necessary since unload might have been invoked to do load failure before the callbacks were cleared in the normal sequence.
-            instanceLoadCallbacks.clear();
+            synchronized(instanceLoadCallbacks)
+            {
+                // Same as above; make sure that instanceLoadCallbacks are cleared atomically with setting renderableInstance to null.
+                renderableInstance = null;
+
+                // Make sure the list of callbacks is cleared for the next load.
+                // This is necessary since unload might have been invoked to do load failure before the callbacks were cleared in the normal sequence.
+                instanceLoadCallbacks.clear();
+            }
+
+            loadedViewSet = null;
+            loadedGeometry = null;
 
             onUnloadComplete.run();
         });
@@ -857,7 +875,12 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
             currentInstance.close();
         }
 
-        renderableInstance = null;
+        synchronized (instanceLoadCallbacks)
+        {
+            renderableInstance = null;
+            instanceLoadCallbacks.clear();
+        }
+
         loadedViewSet = null;
         loadedGeometry = null;
     }
