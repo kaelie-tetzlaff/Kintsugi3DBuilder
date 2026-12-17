@@ -95,7 +95,9 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     private ReadonlyGeneralSettingsModel settingsModel;
     private SelectableViewListModel viewListModel;
 
-    // These are one-shot callbacks for queuing up graphics requests before a project is loaded
+    /**
+     * These are one-shot callbacks for queuing up graphics requests before a project is loaded.
+      */
     private final List<Consumer<InteractiveRenderable<? extends Context<?>>>> instanceLoadCallbacks
         = Collections.synchronizedList(new ArrayList<>(4));
 
@@ -162,7 +164,8 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
 
     /**
      * Adds callbacks that will be invoked when the instance has finished loading.
-     * The callbacks will be cleared after being invoked.
+     * The callbacks will be cleared after being invoked and also when a project is closed (unload()),
+     * regardless of whether loading was successful to the point ot the callbacks being invoked.
      *
      * @param callback to add
      */
@@ -805,6 +808,10 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
                 loadedViewSet = null;
                 loadedGeometry = null;
             }
+
+            // Make sure the list of callbacks is cleared for the next load.
+            // This is necessary since unload might have been invoked to do load failure before the callbacks were cleared in the normal sequence.
+            instanceLoadCallbacks.clear();
 
             onUnloadComplete.run();
         });
