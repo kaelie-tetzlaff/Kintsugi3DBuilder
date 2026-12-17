@@ -27,7 +27,6 @@ import org.slf4j.LoggerFactory;
 import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 public class GraphicsRequestManager<ContextType extends Context<ContextType>> implements GraphicsRequestQueue
@@ -190,7 +189,6 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         {
             progressMonitor.start();
             runnable.run();
-            clearBlockingRequest();
         }
         catch (UserCancellationException e)
         {
@@ -216,6 +214,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
 
         // Due to early returns on exception cases, progressMonitor::complete and finishedCallback should only run on success.
         notifyCallback(progressMonitor::complete);
+        clearBlockingRequest();
         notifyCallback(finishedCallback);
     }
 
@@ -257,7 +256,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     }
 
     private void tryReplaceTextures(
-        ThrowingSupplier<TextureResources<ContextType>> supplier, BiConsumer<TextureResources<ContextType>, ProgressMonitor> consumer,
+        ThrowingSupplier<TextureResources<ContextType>> supplier, Consumer<TextureResources<ContextType>> consumer,
         Consumer<Throwable> errorCallback)
     {
         TextureResources<ContextType> result;
@@ -269,7 +268,6 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         {
             progressMonitor.start();
             result = supplier.get();
-            clearBlockingRequest();
         }
         catch (UserCancellationException e)
         {
@@ -296,7 +294,8 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         // Due to early returns on exception cases, consumer should only run on success.
         // Treat the consumer as any other callback in that we will catch exceptions but won't fire errorCallback.
         // If errorCallback is appropriate, that decision is delegated to the consumer.
-        notifyCallback(() -> consumer.accept(result, progressMonitor));
+        clearBlockingRequest();
+        notifyCallback(() -> consumer.accept(result));
     }
 
     /**
@@ -346,8 +345,17 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         addBackgroundImageBasedGraphicsRequest(request, () -> {}, e -> {});
     }
 
-    private void clearBlockingRequestAndErrorCallback(Consumer<Throwable> errorCallback, Throwable throwable)
+    private void wrapErrorCallback(Consumer<Throwable> errorCallback, Throwable throwable)
     {
+        if (throwable instanceof UserCancellationException)
+        {
+            handleCancellation((UserCancellationException) throwable);
+        }
+        else
+        {
+            handleException(throwable);
+        }
+
         clearBlockingRequest();
         errorCallback.accept(throwable);
     }
@@ -394,7 +402,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         }
         else
         {
-            Consumer<Throwable> wrappedErrorCallback = throwable -> clearBlockingRequestAndErrorCallback(errorCallback, throwable);
+            Consumer<Throwable> wrappedErrorCallback = throwable -> wrapErrorCallback(errorCallback, throwable);
             return renderableManager.tryRunNowOtherwiseWhenLoaded(new CancellableConsumer<>(
                 mainRenderable ->
                 {
@@ -465,7 +473,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         }
         else
         {
-            Consumer<Throwable> wrappedErrorCallback = throwable -> clearBlockingRequestAndErrorCallback(errorCallback, throwable);
+            Consumer<Throwable> wrappedErrorCallback = throwable -> wrapErrorCallback(errorCallback, throwable);
 
             return renderableManager.tryRunNowOtherwiseWhenLoaded(new CancellableConsumer<>(
                 mainRenderable ->
@@ -475,13 +483,13 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                         requestList.add(new CancellableRunnable(
                             () -> tryReplaceTextures(
                                 () -> request.executeRequest(mainRenderable, progressMonitor),
-                                (textures, p) -> mainRenderable.getResources().replaceTextureResources(
+                                textures -> mainRenderable.getResources().replaceTextureResources(
                                     textures,
                                     () ->
                                     {
                                         // Wrap progressMonitor::complete so that an exception doesn't prevent finishedCallback from running.
                                         // The call site for this lambda should be responsible for catching any exceptions thrown by finishedCallback.
-                                        notifyCallback(p::complete);
+                                        notifyCallback(() -> progressMonitor.complete());
                                         finishedCallback.run();
                                     },
                                     wrappedErrorCallback),
@@ -549,7 +557,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
             {
                 requestList.add(new CancellableRunnable(
                     () -> tryRun(() -> request.executeRequest(context, progressMonitor), finishedCallback, errorCallback),
-                    throwable -> clearBlockingRequestAndErrorCallback(errorCallback, throwable)));
+                    throwable -> wrapErrorCallback(errorCallback, throwable)));
             }
 
             // Notify listeners

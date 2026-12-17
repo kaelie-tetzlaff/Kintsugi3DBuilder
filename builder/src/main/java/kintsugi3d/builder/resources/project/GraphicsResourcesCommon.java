@@ -549,7 +549,6 @@ public final class GraphicsResourcesCommon<ContextType extends Context<ContextTy
                 }
                 finally
                 {
-
                     texturesReplaced.notify(new TexturesReplacedEvent(newTextureResources));
                 }
             }, errorCallback);
