@@ -17,6 +17,7 @@ package kintsugi3d.builder.rendering;
 
 import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.gl.core.Context;
+import kintsugi3d.gl.interactive.CancellableConsumer;
 import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
 import org.jetbrains.annotations.NotNull;
@@ -28,7 +29,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -125,7 +125,7 @@ class GraphicsRequestManagerCallbacksTest
     {
         GraphicsRequestManager<TestContext> queue = new GraphicsRequestManager<>(proxy(TestContext.class));
         AtomicReference<ImageBasedRenderable<TestContext>> renderable = new AtomicReference<>();
-        List<Consumer<?>> deferred = new ArrayList<>(1);
+        List<CancellableConsumer<ImageBasedRenderable<TestContext>>> deferred = new ArrayList<>(1);
         RenderableManager<TestContext, ImageBasedRenderable<TestContext>> manager =
             (RenderableManager<TestContext, ImageBasedRenderable<TestContext>>) Proxy.newProxyInstance(
                 RenderableManager.class.getClassLoader(), new Class<?>[] { RenderableManager.class },
@@ -135,9 +135,17 @@ class GraphicsRequestManagerCallbacksTest
                     {
                         return renderable.get();
                     }
-                    else if ("addMainRenderableLoadCallback".equals(method.getName()))
+                    else if ("tryRunNowOtherwiseWhenLoaded".equals(method.getName()))
                     {
-                        deferred.add((Consumer<?>) args[0]);
+                        CancellableConsumer<ImageBasedRenderable<TestContext>> callback =
+                            (CancellableConsumer<ImageBasedRenderable<TestContext>>) args[0];
+                        if (renderable.get() != null)
+                        {
+                            callback.accept(renderable.get());
+                            return true;
+                        }
+                        deferred.add(callback);
+                        return false;
                     }
                     //noinspection ReturnOfNull,SuspiciousInvocationHandlerImplementation
                     return null;
@@ -156,7 +164,7 @@ class GraphicsRequestManagerCallbacksTest
         assertEquals(1, deferred.size());
         assertTrue(queue.isEmpty());
         renderable.set((ImageBasedRenderable<TestContext>) proxy(ImageBasedRenderable.class));
-        deferred.get(0).accept(null);
+        deferred.get(0).accept(renderable.get());
         queue.executeQueue();
         assertEquals(1, completed.get());
         assertNull(error.get());
