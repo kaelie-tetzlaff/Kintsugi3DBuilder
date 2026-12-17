@@ -29,6 +29,16 @@ jobs:
           distribution: temurin
           java-version: 11
 
+      - name: Install Maven if missing
+        run: |
+          if ! command -v mvn >/dev/null 2>&1; then
+            echo "Maven not found - installing via apt"
+            sudo apt-get update
+            sudo apt-get install -y maven
+          else
+            echo "Maven already present: $(mvn -version | head -1)"
+          fi
+
       - name: Import proxy CA into JDK truststore
         run: |
           # Locate a custom/proxy root CA in the system bundle. Adjust the glob
