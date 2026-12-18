@@ -115,53 +115,23 @@ public final class ModelExporter
 
         if (materialExporter.getTextureResources() != null)
         {
-            Rendering.runLater(() ->
-            {
-                try
-                {
-                    exportTextures(modelFile.getParentFile());
-                }
-                catch (RuntimeException e)
-                {
-                    logTextureExportError(e);
-                    notifyCallback(() -> errorCallback.accept(e));
-                    return;
-                }
-                catch (AssertionError e)
-                {
-                    logTextureExportError(e);
-                    notifyCallback(() -> errorCallback.accept(e));
-                    throw e;
-                }
-
-                notifyCallback(finishedCallback);
-            });
+            Rendering.runLater(() -> exportTextures(modelFile.getParentFile()), finishedCallback, errorCallback);
         }
         else
         {
-            notifyCallback(finishedCallback);
-        }
-    }
-
-    private static void logTextureExportError(Throwable e)
-    {
-        LOG.error("Error occurred during texture export:", e);
-    }
-
-    private static void notifyCallback(Runnable callback)
-    {
-        try
-        {
-            callback.run();
-        }
-        catch (RuntimeException e)
-        {
-            callbackFailed(e);
-        }
-        catch (AssertionError e)
-        {
-            callbackFailed(e);
-            throw e;
+            try
+            {
+                finishedCallback.run();
+            }
+            catch (RuntimeException e)
+            {
+                callbackFailed(e);
+            }
+            catch (AssertionError e)
+            {
+                callbackFailed(e);
+                throw e;
+            }
         }
     }
 

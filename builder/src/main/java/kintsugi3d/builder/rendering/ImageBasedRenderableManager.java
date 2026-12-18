@@ -751,52 +751,25 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     @Override
     public final void saveAllMaterialFiles(@NotNull File materialDirectory, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
-        ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
-        if (currentInstance == null || currentInstance.getResourcesOrNull() == null)
+        try
         {
-            notifyCallback(finishedCallback);
-        }
-        else
-        {
-            TextureResources<ContextType> textureResources = currentInstance.getResources().getTextureResources();
-            if (textureResources == null)
+            ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
+            if (currentInstance == null || currentInstance.getResourcesOrNull() == null)
             {
-                notifyCallback(finishedCallback);
+                finishedCallback.run();
             }
             else
             {
-                Rendering.runLater(() ->
+                TextureResources<ContextType> textureResources = currentInstance.getResources().getTextureResources();
+                if (textureResources == null)
                 {
-                    try
-                    {
-                        textureResources.saveAll(materialDirectory);
-                    }
-                    catch (RuntimeException e)
-                    {
-                        LOG.error("Error saving material files.", e);
-                        notifyCallback(() -> errorCallback.accept(e));
-                        return;
-                    }
-                    catch (AssertionError e)
-                    {
-                        LOG.error("Error saving material files.", e);
-                        notifyCallback(() -> errorCallback.accept(e));
-                        throw e;
-                    }
-
-                    notifyCallback(finishedCallback);
-                },
-                finishedCallback,
-                errorCallback);
+                    finishedCallback.run();
+                }
+                else
+                {
+                    Rendering.runLater(() -> textureResources.saveAll(materialDirectory), finishedCallback, errorCallback);
+                }
             }
-        }
-    }
-
-    private static void notifyCallback(Runnable callback)
-    {
-        try
-        {
-            callback.run();
         }
         catch (RuntimeException e)
         {
@@ -811,7 +784,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
 
     private static void callbackFailed(Throwable e)
     {
-        LOG.error("Callback from saving textures failed.", e);
+        LOG.error("Error occurred in finished callback.", e);
     }
 
     @Override
@@ -827,7 +800,19 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
         }
         else
         {
-            notifyCallback(finishedCallback);
+            try
+            {
+                finishedCallback.run();
+            }
+            catch (RuntimeException e)
+            {
+                callbackFailed(e);
+            }
+            catch (AssertionError e)
+            {
+                callbackFailed(e);
+                throw e;
+            }
         }
     }
 
