@@ -80,20 +80,15 @@ public class ReplaceImageController extends DataReceiverPageControllerBase<Image
             {
                 // Try to load the texture
                 // If successful, this should trigger saving the project and also notify observers that the texture has changed.
-                validateData().replace(ReplaceImageController::handleError);
+                validateData().replace();
             }
             catch (IOException | RuntimeException e)
             {
-                handleError(e);
+                ExceptionHandling.error("Error replacing texture", e);
             }
         });
 
         return true;
-    }
-
-    private static void handleError(Throwable e)
-    {
-        ExceptionHandling.error("Error replacing texture", e);
     }
 
     private void updateNewTexture()

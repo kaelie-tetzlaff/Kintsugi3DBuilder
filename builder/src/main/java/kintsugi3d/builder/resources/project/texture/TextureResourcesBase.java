@@ -36,7 +36,6 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Consumer;
 
 public abstract class TextureResourcesBase<ContextType extends Context<ContextType>> extends ReadonlyTextureResourcesBase<ContextType>
     implements TextureResources<ContextType>
@@ -139,20 +138,19 @@ public abstract class TextureResourcesBase<ContextType extends Context<ContextTy
     }
 
     @Override
-    public final void replaceTextureWithSpecificFile(@NotNull TextureInfo key, @NotNull File newTextureFile, @NotNull Consumer<Throwable> errorCallback) throws IOException
+    public final void replaceTextureWithSpecificFile(@NotNull TextureInfo key, @NotNull File newTextureFile) throws IOException
     {
         getTextures().get(key).load(newTextureFile, true);
 
         // Save project so that the new texture is saved to disk and to ensure saved project consistency.
         // Should resolve synchronously -- saveProject is only asynchronous if called from a non-rendering thread.
-        Global.io().saveProject(() ->
+        Global.io().saveProjectSynchronous();
+
+        // Don't notify observers until after project is saved so that i.e. thumbnails are refreshed.
+        if (texturesObservable != null)
         {
-            // Don't notify observers until after project is saved so that i.e. thumbnails are refreshed.
-            if (texturesObservable != null)
-            {
-                texturesObservable.notify(new MappedChange<>(Type.MODIFIED, key.name, key));
-            }
-        }, errorCallback);
+            texturesObservable.notify(new MappedChange<>(Type.MODIFIED, key.name, key));
+        }
     }
 
     @Override
@@ -168,20 +166,19 @@ public abstract class TextureResourcesBase<ContextType extends Context<ContextTy
     }
 
     @Override
-    public final void replaceWeightMapWithSpecificFile(@NotNull BasisMaterialInfo material, @NotNull File newTextureFile, @NotNull Consumer<Throwable> errorCallback) throws IOException
+    public final void replaceWeightMapWithSpecificFile(@NotNull BasisMaterialInfo material, @NotNull File newTextureFile) throws IOException
     {
         validateMutableBasisWeightResources().replaceWeightMapWithSpecificFile(material.getName(), newTextureFile);
 
         // Save project so that the new weightmap is saved to disk and to ensure saved project consistency.
-        Global.io().saveProject(() ->
+        Global.io().saveProjectSynchronous();
+
+        // Don't notify observers until after project is saved so that i.e. thumbnails are refreshed.
+        if (texturesObservable != null)
         {
-            // Don't notify observers until after project is saved so that i.e. thumbnails are refreshed.
-            if (texturesObservable != null)
-            {
-                texturesObservable.notify(new MappedChange<>(Type.MODIFIED,
-                    BasisWeightResources.getUnpackedWeightMapName(material.getName()), new WeightmapTextureInfo(material)));
-            }
-        }, errorCallback);
+            texturesObservable.notify(new MappedChange<>(Type.MODIFIED,
+                BasisWeightResources.getUnpackedWeightMapName(material.getName()), new WeightmapTextureInfo(material)));
+        }
     }
 
     @Override

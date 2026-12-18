@@ -196,9 +196,10 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
             // Save the project before proceeding.
             // Hypothetically if any textures existed already they would be saved out asynchronously
             // but that shouldn't matter regardless since we just need to have a valid project file path right now.
+            // Errors will from saving the project will be logged but will not block continuing with load.
             try
             {
-                Global.io().saveProject(newProjectFile);
+                Global.io().saveProject(newProjectFile, () -> {}, e -> LOG.error("Error saving project", e));
             }
             catch (IOException e)
             {

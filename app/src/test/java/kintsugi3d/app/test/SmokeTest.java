@@ -421,7 +421,7 @@ public class SmokeTest
     private static void saveProject() throws IOException
     {
         int originalSaveCount = SAVE_COUNTER.get();
-        Global.io().saveProject();
+        Global.io().saveProjectQuiet();
         waitFor(() -> SAVE_COUNTER.get() > originalSaveCount, "save");
     }
 

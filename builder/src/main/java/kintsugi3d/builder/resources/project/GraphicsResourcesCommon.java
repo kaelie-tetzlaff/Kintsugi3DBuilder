@@ -509,8 +509,7 @@ public final class GraphicsResourcesCommon<ContextType extends Context<ContextTy
      * Must be run on the rendering thread.
      * @param newTextureResources
      */
-    public void replaceTextureResources(@Nullable TextureResources<ContextType> newTextureResources)
-        throws IOException
+    public void replaceTextureResources(@Nullable TextureResources<ContextType> newTextureResources) throws IOException
     {
         textureResources.close();
         textureResources = newTextureResources == null ? TextureResources.makeNull(context) : newTextureResources;
@@ -520,7 +519,7 @@ public final class GraphicsResourcesCommon<ContextType extends Context<ContextTy
 
         // Save project to avoid inconsistencies.
         // Will complete synchronously since we're on the rendering thread.
-        Global.io().saveProject();
+        Global.io().saveProjectSynchronous();
 
         if (hasProcessedWeightMaps())
         {

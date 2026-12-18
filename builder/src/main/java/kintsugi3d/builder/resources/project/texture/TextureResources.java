@@ -31,7 +31,6 @@ import java.io.IOException;
 import java.util.Collection;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.Consumer;
 
 public interface TextureResources<ContextType extends Context<ContextType>>
     extends Blittable<ReadonlyTextureResources<ContextType>>, ReadonlyTextureResources<ContextType>, TextureSet<ContextType>, ManagedResource
@@ -65,11 +64,9 @@ public interface TextureResources<ContextType extends Context<ContextType>>
      * Replaces a texture by key with a specific file.  This typically triggers saving the texture to disk.
      * @param key
      * @param newTextureFile
-     * @param errorCallback A callback that will be called if an error occurs during the replacement (i.e. saving texture to disk)
      * @throws IOException
      */
-    void replaceTextureWithSpecificFile(@NotNull TextureInfo key, @NotNull File newTextureFile, @NotNull Consumer<Throwable> errorCallback)
-        throws IOException;
+    void replaceTextureWithSpecificFile(@NotNull TextureInfo key, @NotNull File newTextureFile) throws IOException;
 
     /**
      * Refreshes a weightmap specified by its associated basis material using the default location for the given texture.
@@ -84,11 +81,9 @@ public interface TextureResources<ContextType extends Context<ContextType>>
      * Replaces a weightmap specified by its associated basis material with a specific file.  This typically triggers saving the texture to disk.
      * @param material The basis material associated with the texture to refresh.
      * @param newTextureFile
-     * @param errorCallback A callback that will be called if an error occurs during the replacement (i.e. saving weightmap to disk)
      * @throws IOException
      */
-    void replaceWeightMapWithSpecificFile(@NotNull BasisMaterialInfo material, @NotNull File newTextureFile, @NotNull Consumer<Throwable> errorCallback)
-        throws IOException;
+    void replaceWeightMapWithSpecificFile(@NotNull BasisMaterialInfo material, @NotNull File newTextureFile) throws IOException;
 
     /**
      * Refreshes all textures (including weightmaps) using the default location for each texture.
@@ -298,8 +293,7 @@ public interface TextureResources<ContextType extends Context<ContextType>>
             }
 
             @Override
-            public void replaceTextureWithSpecificFile(
-                @NotNull TextureInfo key, @NotNull File newTextureFile, @NotNull Consumer<Throwable> errorCallback)
+            public void replaceTextureWithSpecificFile(@NotNull TextureInfo key, @NotNull File newTextureFile)
             {
             }
 
@@ -314,8 +308,7 @@ public interface TextureResources<ContextType extends Context<ContextType>>
             }
 
             @Override
-            public void replaceWeightMapWithSpecificFile(
-                @NotNull BasisMaterialInfo material, @NotNull File newTextureFile, @NotNull Consumer<Throwable> errorCallback)
+            public void replaceWeightMapWithSpecificFile(@NotNull BasisMaterialInfo material, @NotNull File newTextureFile)
             {
             }
 
