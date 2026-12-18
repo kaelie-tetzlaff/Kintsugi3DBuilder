@@ -190,7 +190,7 @@ public class IOModel implements IO
     @Override
     public final @Nullable ReadonlyImageBasedRenderable<?> getMainRenderable()
     {
-        return handler.getMainRenderable();
+        return handler.tryGetMainRenderable();
     }
 
     @Override

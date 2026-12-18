@@ -15,9 +15,7 @@
 
 package kintsugi3d.builder.rendering;
 
-import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.gl.core.Context;
-import kintsugi3d.gl.interactive.CancellableConsumer;
 import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
 import org.jetbrains.annotations.NotNull;
@@ -25,8 +23,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -117,74 +113,5 @@ class GraphicsRequestManagerCallbacksTest
         assertSame(cancellation, error.get());
         assertEquals(1, completed.get());
         assertTrue(queue.isEmpty());
-    }
-
-    @Test
-    @SuppressWarnings("unchecked")
-    final void test_deferredImageRequestsRetainCallbacksAndTextureFailuresAreReported()
-    {
-        GraphicsRequestManager<TestContext> queue = new GraphicsRequestManager<>(proxy(TestContext.class));
-        AtomicReference<ImageBasedRenderable<TestContext>> renderable = new AtomicReference<>();
-        List<CancellableConsumer<ImageBasedRenderable<TestContext>>> deferred = new ArrayList<>(1);
-        RenderableManager<TestContext, ImageBasedRenderable<TestContext>> manager =
-            (RenderableManager<TestContext, ImageBasedRenderable<TestContext>>) Proxy.newProxyInstance(
-                RenderableManager.class.getClassLoader(), new Class<?>[] { RenderableManager.class },
-                (instance, method, args) ->
-                {
-                    if ("getMainRenderable".equals(method.getName()))
-                    {
-                        return renderable.get();
-                    }
-                    else if ("tryRunNowOtherwiseWhenLoaded".equals(method.getName()))
-                    {
-                        CancellableConsumer<ImageBasedRenderable<TestContext>> callback =
-                            (CancellableConsumer<ImageBasedRenderable<TestContext>>) args[0];
-                        if (renderable.get() != null)
-                        {
-                            callback.accept(renderable.get());
-                            return true;
-                        }
-                        deferred.add(callback);
-                        return false;
-                    }
-                    //noinspection ReturnOfNull,SuspiciousInvocationHandlerImplementation
-                    return null;
-                });
-        queue.setRenderableManager(manager);
-        AtomicInteger completed = new AtomicInteger();
-        AtomicReference<Throwable> error = new AtomicReference<>();
-        ImageBasedGraphicsRequest imageRequest = new ImageBasedGraphicsRequest()
-        {
-            @Override
-            public <C extends Context<C>> void executeRequest(@NotNull ReadonlyImageBasedRenderable<C> instance, @NotNull ProgressMonitor monitor)
-            {
-            }
-        };
-        queue.addBackgroundImageBasedGraphicsRequest(imageRequest, completed::incrementAndGet, error::set);
-        assertEquals(1, deferred.size());
-        assertTrue(queue.isEmpty());
-        renderable.set((ImageBasedRenderable<TestContext>) proxy(ImageBasedRenderable.class));
-        deferred.get(0).accept(renderable.get());
-        queue.executeQueue();
-        assertEquals(1, completed.get());
-        assertNull(error.get());
-
-        RuntimeException failure = new RuntimeException("texture");
-        TextureReplacementGraphicsRequest textureRequest = new TextureReplacementGraphicsRequest()
-        {
-            @SuppressWarnings("ProhibitedExceptionThrown")
-            @Override
-            public <C extends Context<C>> TextureResources<C> executeRequest(ReadonlyImageBasedRenderable<C> instance, @NotNull ProgressMonitor monitor)
-            {
-                throw failure;
-            }
-        };
-        AtomicInteger notifications = new AtomicInteger();
-        queue.addRequestAddedListener(notifications::incrementAndGet);
-        assertTrue(queue.addTextureReplacementGraphicsRequest(textureRequest, completed::incrementAndGet, error::set));
-        assertEquals(1, notifications.get());
-        queue.executeQueue();
-        assertSame(failure, error.get());
-        assertEquals(1, completed.get());
     }
 }

@@ -42,7 +42,7 @@ public interface IOHandler
 
 
     boolean isRenderableLoaded();
-    @Nullable ReadonlyImageBasedRenderable<?> getMainRenderable();
+    @Nullable ReadonlyImageBasedRenderable<?> tryGetMainRenderable();
     ReadonlyImageBasedRenderable<? extends Context<?>> getRenderableForShader(ShaderInfo shader);
 
     EventListeners<ProjectLoadedListener> projectLoadedListeners();

@@ -276,7 +276,7 @@ public final class RenderingBootstrap
                 try
                 {
                     // reload shader programs
-                    ImageBasedRenderable<OpenGLContext> mainRenderable = renderableManager.getMainRenderable();
+                    ImageBasedRenderable<OpenGLContext> mainRenderable = renderableManager.tryGetMainRenderable();
                     if (mainRenderable != null)
                     {
                         LOG.info("Reloading shaders...");

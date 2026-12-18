@@ -16,7 +16,10 @@
 package kintsugi3d.builder.rendering;
 
 import kintsugi3d.gl.core.Context;
-import kintsugi3d.gl.interactive.*;
+import kintsugi3d.gl.interactive.CancellableRunnable;
+import kintsugi3d.gl.interactive.DefaultProgressMonitor;
+import kintsugi3d.gl.interactive.ProgressMonitor;
+import kintsugi3d.gl.interactive.UserCancellationException;
 import kintsugi3d.util.ThrowingRunnable;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
@@ -313,7 +316,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         addBackgroundImageBasedGraphicsRequest(request, () -> {}, e -> {});
     }
 
-    private void wrapErrorCallback(Object requestHandle, Consumer<Throwable> errorCallback, Throwable throwable)
+    private void handleErrorCallback(Object requestHandle, Consumer<Throwable> errorCallback, Throwable throwable)
     {
         if (throwable instanceof UserCancellationException)
         {
@@ -330,21 +333,17 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     public final void addBackgroundImageBasedGraphicsRequest(@NotNull ImageBasedGraphicsRequest request,
         Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        renderableManager.tryRunNowOtherwiseWhenLoaded(new CancellableConsumer<>(
-            mainRenderable ->
-            {
-                synchronized (requestList)
-                {
-                    requestList.add(new CancellableRunnable(
-                        () -> tryRunBackground(() -> request.executeRequest(mainRenderable, new DefaultProgressMonitor()),
-                            finishedCallback, errorCallback),
-                        errorCallback));
-                }
+        synchronized (requestList)
+        {
+            requestList.add(new CancellableRunnable(
+                () -> tryRunBackground(
+                    () -> request.executeRequest(renderableManager.getMainRenderable(), new DefaultProgressMonitor()),
+                    finishedCallback, errorCallback),
+                errorCallback));
+        }
 
-                // Notify listeners
-                notifyRequestAdded();
-            },
-            errorCallback));
+        // Notify listeners
+        notifyRequestAdded();
     }
 
     @Override
@@ -363,21 +362,17 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         }
         else
         {
-            Consumer<Throwable> wrappedErrorCallback = throwable -> wrapErrorCallback(request, errorCallback, throwable);
-            return renderableManager.tryRunNowOtherwiseWhenLoaded(new CancellableConsumer<>(
-                mainRenderable ->
-                {
-                    synchronized (requestList)
-                    {
-                        requestList.add(new CancellableRunnable(
-                            () -> tryRun(request, () -> request.executeRequest(mainRenderable, progressMonitor), finishedCallback, errorCallback),
-                            wrappedErrorCallback));
-                    }
+            Consumer<Throwable> wrappedErrorCallback = throwable -> handleErrorCallback(request, errorCallback, throwable);
+            synchronized (requestList)
+            {
+                requestList.add(new CancellableRunnable(
+                    () -> tryRun(request, () -> request.executeRequest(renderableManager.getMainRenderable(), progressMonitor), finishedCallback, errorCallback),
+                    wrappedErrorCallback));
+            }
 
-                    // Notify listeners
-                    notifyRequestAdded();
-                },
-                wrappedErrorCallback));
+            // Notify listeners
+            notifyRequestAdded();
+            return true;
         }
     }
 
@@ -391,23 +386,22 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     public final void addBackgroundTextureReplacementGraphicsRequest(
         @NotNull TextureReplacementGraphicsRequest request, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        renderableManager.tryRunNowOtherwiseWhenLoaded(new CancellableConsumer<>(
-            mainRenderable ->
-            {
-                synchronized (requestList)
-                {
-                    requestList.add(new CancellableRunnable(
-                        () -> tryRunBackground(
-                            () -> mainRenderable.getResources().replaceTextureResources(
-                                request.executeRequest(mainRenderable, new DefaultProgressMonitor())),
-                            finishedCallback, errorCallback),
-                        errorCallback));
-                }
+        synchronized (requestList)
+        {
+            requestList.add(new CancellableRunnable(
+                () -> tryRunBackground(
+                    () ->
+                    {
+                        @NotNull ImageBasedRenderable<ContextType> mainRenderable = renderableManager.getMainRenderable();
+                        mainRenderable.getResources().replaceTextureResources(
+                            request.executeRequest(mainRenderable, new DefaultProgressMonitor()));
+                    },
+                    finishedCallback, errorCallback),
+                errorCallback));
+        }
 
-                // Notify listeners
-                notifyRequestAdded();
-            },
-            errorCallback));
+        // Notify listeners
+        notifyRequestAdded();
     }
 
     @Override
@@ -428,23 +422,22 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         }
         else
         {
-            Consumer<Throwable> wrappedErrorCallback = throwable -> wrapErrorCallback(request, errorCallback, throwable);
 
-            return renderableManager.tryRunNowOtherwiseWhenLoaded(new CancellableConsumer<>(
-                mainRenderable ->
-                {
-                    synchronized (requestList)
-                    {
-                        requestList.add(new CancellableRunnable(
-                            () -> tryRun(request,
-                                () -> mainRenderable.getResources().replaceTextureResources(request.executeRequest(mainRenderable, progressMonitor)),
-                                finishedCallback, errorCallback),
-                            wrappedErrorCallback));
-                    }
+            synchronized (requestList)
+            {
+                requestList.add(new CancellableRunnable(
+                    () -> tryRun(request,
+                        () ->
+                        {
+                            @NotNull ImageBasedRenderable<ContextType> mainRenderable = renderableManager.getMainRenderable();
+                            mainRenderable.getResources().replaceTextureResources(request.executeRequest(mainRenderable, progressMonitor));
+                        },
+                        finishedCallback, errorCallback),
+                    throwable -> handleErrorCallback(request, errorCallback, throwable)));
+            }
 
-                    notifyRequestAdded();
-                },
-                wrappedErrorCallback));
+            notifyRequestAdded();
+            return true;
         }
     }
 
@@ -495,7 +488,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
             {
                 requestList.add(new CancellableRunnable(
                     () -> tryRun(request, () -> request.executeRequest(context, progressMonitor), finishedCallback, errorCallback),
-                    throwable -> wrapErrorCallback(request, errorCallback, throwable)));
+                    throwable -> handleErrorCallback(request, errorCallback, throwable)));
             }
 
             // Notify listeners
@@ -508,12 +501,6 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     @Override
     public final void clear()
     {
-        // Clear deferred first since they typically go into the requestList once the renderable is loaded
-        // and we don't want a race condition if load finishes in between.
-        // Probably only need this if clear is invoked manually;
-        // typically, clear is called when unloading a project which also clears deferred requests.
-        renderableManager.clearRenderableLoadCallbacks();
-
         List<CancellableRunnable> toCancel;
         synchronized (requestList)
         {
