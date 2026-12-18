@@ -685,61 +685,41 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
     public final void saveGLTF(
         @NotNull File outputDirectory, @NotNull String filename, @NotNull ExportSettings settings,
         @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback, @NotNull ProgressMonitor progressMonitor)
+        throws IOException
     {
         LOG.info("Starting glTF export...");
 
         progressMonitor.setProcessName("Model Export");
         progressMonitor.setStageCount(1);
 
+        updateWorldSpaceDefinition();
+
+        Matrix4 transform = sceneModel.getFullModelMatrix();
+
+        // Scale to imported scale from the photogrammetry project if that exists, otherwise at the original, raw scale
+        // ViewSet should default to scale of 1.0 if nothing was imported.
+        transform = Matrix4.scale(getViewSet().getObjectScale()).times(transform);
+
+        ReadonlyTextureResources<ContextType> textureResources = getResources().getTextureResources();
+
+        ModelExporter exporter = ModelExporter.fromVertexGeometry(getGeometry(), transform);
+        settings.applyToExporter(exporter, textureResources, filename);
+
+        outputDirectory.mkdirs();
+        File modelFile = new File(outputDirectory, filename);
+
+        if (settings.shouldSaveTextures())
+        {
+            exporter.exportWithTextures(modelFile, finishedCallback, errorCallback);
+        }
+        else  // not saving textures
+        {
+            exporter.exportModelOnly(modelFile);
+        }
+
         try
         {
-            updateWorldSpaceDefinition();
-
-            Matrix4 transform = sceneModel.getFullModelMatrix();
-
-            // Scale to imported scale from the photogrammetry project if that exists, otherwise at the original, raw scale
-            // ViewSet should default to scale of 1.0 if nothing was imported.
-            transform = Matrix4.scale(getViewSet().getObjectScale()).times(transform);
-
-            ReadonlyTextureResources<ContextType> textureResources = getResources().getTextureResources();
-
-            ModelExporter exporter = ModelExporter.fromVertexGeometry(getGeometry(), transform);
-            settings.applyToExporter(exporter, textureResources, filename);
-
-            outputDirectory.mkdirs();
-            File modelFile = new File(outputDirectory, filename);
-
-            if (settings.shouldSaveTextures())
-            {
-                exporter.exportWithTextures(modelFile, finishedCallback, errorCallback);
-            }
-            else  // not saving textures
-            {
-                exporter.exportModelOnly(modelFile);
-            }
-        }
-        catch (IOException|RuntimeException e)
-        {
-            LOG.error("Error occurred during glTF export:", e);
-            notifyCallback(() -> errorCallback.accept(e));
-            return;
-        }
-        catch (AssertionError e)
-        {
-            LOG.error("Error occurred during glTF export:", e);
-            notifyCallback(() -> errorCallback.accept(e));
-            throw e;
-        }
-
-        notifyCallback(finishedCallback);
-        LOG.info("DONE!");
-    }
-
-    private static void notifyCallback(Runnable callback)
-    {
-        try
-        {
-            callback.run();
+            finishedCallback.run();
         }
         catch (RuntimeException e)
         {
@@ -750,6 +730,8 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
             callbackFailed(e);
             throw e;
         }
+
+        LOG.info("DONE!");
     }
 
     private static void callbackFailed(Throwable e)

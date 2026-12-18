@@ -26,6 +26,7 @@ import kintsugi3d.gl.interactive.ShaderBasedRenderable;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.function.Consumer;
 
 /**
@@ -52,8 +53,10 @@ public interface ImageBasedRenderable<ContextType extends Context<ContextType>>
     DynamicResourceManager getDynamicResourceManager();
 
     @Override
-    default void saveGLTF(@NotNull File outputDirectory, @NotNull ExportSettings settings,
-                          @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback, @NotNull ProgressMonitor progressMonitor)
+    default void saveGLTF(
+        @NotNull File outputDirectory, @NotNull ExportSettings settings,
+        @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback, @NotNull ProgressMonitor progressMonitor)
+        throws IOException
     {
         saveGLTF(outputDirectory, "model.glb", settings, finishedCallback, errorCallback, progressMonitor);
     }

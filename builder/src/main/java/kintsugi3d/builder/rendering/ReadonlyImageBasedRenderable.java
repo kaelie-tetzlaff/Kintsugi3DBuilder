@@ -24,6 +24,7 @@ import kintsugi3d.gl.interactive.SubdivisionRenderable;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.function.Consumer;
 
 public interface ReadonlyImageBasedRenderable<ContextType extends Context<ContextType>>
@@ -62,7 +63,8 @@ public interface ReadonlyImageBasedRenderable<ContextType extends Context<Contex
     String getInternalName();
 
     void saveGLTF(File outputDirectory, ExportSettings settings,
-                  @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback, @NotNull ProgressMonitor progressMonitor);
+                  @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback, @NotNull ProgressMonitor progressMonitor)
+        throws IOException;
 
     /**
      * Saves the glTF file.
@@ -92,5 +94,5 @@ public interface ReadonlyImageBasedRenderable<ContextType extends Context<Contex
      * @param finishedCallback
      */
     void saveGLTF(@NotNull File outputDirectory, @NotNull String filename, @NotNull ExportSettings settings,
-                  @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback, @NotNull ProgressMonitor progressMonitor);
+                  @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback, @NotNull ProgressMonitor progressMonitor) throws IOException;
 }

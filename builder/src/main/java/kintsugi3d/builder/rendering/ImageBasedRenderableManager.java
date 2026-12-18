@@ -792,6 +792,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
         @NotNull File outputDirectory, @NotNull ExportSettings settings,
         @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback,
         @SuppressWarnings("ParameterNameDiffersFromOverriddenParameter") @NotNull ProgressMonitor saveMonitor)
+        throws IOException
     {
         ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
         if (currentInstance != null)
