@@ -113,19 +113,20 @@ public interface IO
 
     /**
      * Saves the project, including textures and glTF model.  If the project file is not a .vset, the .vset will be created in a supporting files directory.
+     * On return, even if the textures and basis materials have been saved yet
+     * (which can happen asynchronously if invoked on a non-rendering thread),
+     * the project itself (including the view set) should be fully written out to disk.
      * @param projectFile The file path for the project.
      * @param finishedCallback Called after basis materials and textures have finished saving
      *                         which maybe asynchronous since this requires GPU access.
      *                         If called from the rendering thread, the callback will be synchronous.
-     *                         If called from a non-rendering thread, the callback may be synchronous or asynchronous .
+     *                         If called from a non-rendering thread, the callback may be synchronous or asynchronous.
      *                         depending on whether a rendering thread operation is required.
      * @param errorCallback    If called from a non-rendering thread, this callback may be invoked if an exception is thrown asynchronously.
      *                         It will typically not be invoked if called from the rendering thread since exceptions will be thrown directly.
-     * @return The file path for the .vset (which may match the project name or be in a supporting files directory).
-     *         On return, the textures and basis materials may not have been saved yet (which happens asynchronously),
-     *         but the project itself (including the view set) should be fully written out to disk,
-     *
-     * @throws IOException
+     * @throws IOException On synchronous IO operations that fail.
+     * If called from the rendering thread, all IO operations should be synchronous.
+     * If called from a non-rendering thread, exceptions may be synchronous (throwing from this method) or asynchronous (invoking the error callback).
      */
     void saveProject(@NotNull File projectFile, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback) throws IOException;
 
@@ -134,12 +135,13 @@ public interface IO
      * If the project file is not a .vset, the .vset will be created in a supporting files directory.
      * If this method is called from the rendering thread, it will complete synchronously.
      * Otherwise, it will try to complete asynchronously, but no exception will be thrown if it cannot complete synchronously.
+     * On return, even if the textures and basis materials have been saved yet
+     * (which can happen asynchronously if invoked on a non-rendering thread),
+     * the project itself (including the view set) should be fully written out to disk.
      * @param projectFile The file path for the project.
-     * @return The file path for the .vset (which may match the project name or be in a supporting files directory).
-     *         On return, the textures and basis materials may not have been saved yet (which happens asynchronously),
-     *         but the project itself (including the view set) should be fully written out to disk,
-     *
-     * @throws IOException
+     * @throws IOException On synchronous IO operations that fail.
+     * If called from the rendering thread, all IO operations should be synchronous.
+     * If called from a non-rendering thread, exceptions may be synchronous (throwing from this method) or asynchronous (silent failure).
      */
     default void saveProjectQuiet(@NotNull File projectFile) throws IOException
     {
@@ -150,9 +152,9 @@ public interface IO
      * Saves the project, including textures and glTF model, using the current loaded project filename.
      * If the project file is not a .vset, the .vset will be created in a supporting files directory.
      * If this method is called from the rendering thread, it will complete synchronously.
-     * If called from a non-rendering thread and/or is unable to complete synchronously, it will throw an IOException..
-     * @param projectFile  The file path for the project.
-     * @throws IOException
+     * If called from a non-rendering thread and/or is unable to complete synchronously, it will throw an IOException.
+     * @param projectFile The file path for the project.
+     * @throws IOException On all IO operations that fail, or if the save was not able to complete synchronously.
      */
     default void saveProjectSynchronous(@NotNull File projectFile) throws IOException
     {
@@ -194,17 +196,19 @@ public interface IO
     /**
      * Saves the project, including textures and glTF model, using the current loaded project filename.
      * If the project file is not a .vset, the .vset will be created in a supporting files directory.
+     * On return, even if the textures and basis materials have been saved yet
+     * (which can happen asynchronously if invoked on a non-rendering thread),
+     * the project itself (including the view set) should be fully written out to disk.
      * @param finishedCallback Called after basis materials and textures have finished saving
      *                         which maybe asynchronous since this requires GPU access.
      *                         If called from the rendering thread, the callback will be synchronous.
-     *                         If called from a non-rendering thread, the callback may be synchronous or asynchronous .
+     *                         If called from a non-rendering thread, the callback may be synchronous or asynchronous.
      *                         depending on whether a rendering thread operation is required.
      * @param errorCallback    If called from a non-rendering thread, this callback may be invoked if an exception is thrown asynchronously.
-     *                         It will typically not be invoked if called from the rendering thread since exceptions will be thrown directly.
-     * @return The file path for the .vset (which may match the project name or be in a supporting files directory).
-     *         On return, the textures and basis materials may not have been saved yet (which happens asynchronously),
-     *         but the project itself (including the view set) should be fully written out to disk,
-     * @throws IOException
+     *                         It will typically not be invoked if called from the rendering thread since exceptions will be thrown directly
+     * @throws IOException On synchronous IO operations that fail.
+     * If called from the rendering thread, all IO operations should be synchronous.
+     * If called from a non-rendering thread, exceptions may be synchronous (throwing from this method) or asynchronous (invoking the error callback).
      */
     default void saveProject(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback) throws IOException
     {
@@ -214,10 +218,12 @@ public interface IO
     /**
      * Saves the project, including textures and glTF model, using the current loaded project filename.
      * If the project file is not a .vset, the .vset will be created in a supporting files directory.
-     * @return The file path for the .vset (which may match the project name or be in a supporting files directory).
-     *         On return, the textures and basis materials may not have been saved yet (which happens asynchronously),
-     *         but the project itself (including the view set) should be fully written out to disk,
-     * @throws IOException
+     * On return, even if the textures and basis materials have been saved yet
+     * (which can happen asynchronously if invoked on a non-rendering thread),
+     * the project itself (including the view set) should be fully written out to disk.
+     * @throws IOException On synchronous IO operations that fail.
+     * If called from the rendering thread, all IO operations should be synchronous.
+     * If called from a non-rendering thread, exceptions may be synchronous (throwing from this method) or asynchronous (silent failure).
      */
     default void saveProjectQuiet() throws IOException
     {
@@ -228,8 +234,8 @@ public interface IO
      * Saves the project, including textures and glTF model, using the current loaded project filename.
      * If the project file is not a .vset, the .vset will be created in a supporting files directory.
      * If this method is called from the rendering thread, it will complete synchronously.
-     * If called from a non-rendering thread and/or is unable to complete synchronously, it will throw an IOException..
-     * @throws IOException
+     * If called from a non-rendering thread and/or is unable to complete synchronously, it will throw an IOException.
+     * @throws IOException On all IO operations that fail, or if the save was not able to complete synchronously.
      */
     default void saveProjectSynchronous() throws IOException
     {
