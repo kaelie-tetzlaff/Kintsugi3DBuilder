@@ -370,7 +370,7 @@ public class SmokeTest
         LOG.debug("Closing project...");
 
         AtomicBoolean open = new AtomicBoolean(true);
-        Global.io().closeProject(() -> open.set(false));
+        Global.io().closeProject(() -> open.set(false), e -> fail("Unexpected error closing project.", e));
 
         LOG.debug("Waiting for project to close...");
 

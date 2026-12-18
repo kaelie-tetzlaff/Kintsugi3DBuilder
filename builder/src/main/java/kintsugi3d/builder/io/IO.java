@@ -176,5 +176,5 @@ public interface IO
     void loadBackplate(File backplateFile) throws FileNotFoundException;
 
     void closeProject();
-    void closeProject(Runnable onCloseComplete);
+    void closeProject(Runnable finishedCallback, Consumer<Throwable> errorCallback);
 }

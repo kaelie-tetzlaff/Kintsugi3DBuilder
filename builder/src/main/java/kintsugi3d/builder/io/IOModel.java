@@ -291,18 +291,20 @@ public class IOModel implements IO
             return;
         }
 
-        closeProject(() ->
-        {
-            // Start the progress monitor immediately to reduce the risk of race conditions.
-            progressMonitor.start();
-
-            new Thread(() ->
+        closeProject(
+            () ->
             {
-                // Wait to notify that the project is opened until we're actually ready to start loading.
-                projectOpened.notify(new ProjectOpenedEvent(projectName));
-                tryLoad(loader, finishedCallback, errorCallback);
-            }, "Project Loading Thread").start();
-        });
+                // Start the progress monitor immediately to reduce the risk of race conditions.
+                progressMonitor.start();
+
+                new Thread(() ->
+                {
+                    // Wait to notify that the project is opened until we're actually ready to start loading.
+                    projectOpened.notify(new ProjectOpenedEvent(projectName));
+                    tryLoad(loader, finishedCallback, errorCallback);
+                }, "Project Loading Thread").start();
+            },
+            errorCallback);
     }
 
     @Override
@@ -638,15 +640,16 @@ public class IOModel implements IO
     @Override
     public final void closeProject()
     {
-        closeProject(() -> {});
+        closeProject(() -> {}, e -> {});
     }
 
     /**
      *
-     * @param onCloseComplete May block the UI thread.
+     * @param finishedCallback May block the UI thread.2
+     * @param errorCallback
      */
     @Override
-    public final void closeProject(Runnable onCloseComplete)
+    public final void closeProject(Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
         Rendering.clearQueue();
         cancellationMonitor.requestCancellation(() ->
@@ -660,7 +663,7 @@ public class IOModel implements IO
 
             handler.unload(() ->
             {
-                Global.state().getProjectModel().reset(onCloseComplete); // clear and set up defaults for the next load.
+                Global.state().getProjectModel().reset(finishedCallback); // clear and set up defaults for the next load.
             });
         });
     }

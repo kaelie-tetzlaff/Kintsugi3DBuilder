@@ -105,9 +105,9 @@ public class SynchronizedProjectModel implements ProjectModel
     }
 
     @Override
-    public final void confirmClose(String text, Runnable onClose)
+    public final void confirmClose(String text, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        Platform.runLater(() -> baseModel.confirmClose(text, onClose));
+        Platform.runLater(() -> baseModel.confirmClose(text, finishedCallback, errorCallback));
     }
 
     @Override
