@@ -127,11 +127,11 @@ public final class ModelExporter
 
         if (materialExporter.getTextureResources() != null)
         {
-            Rendering.runNowOrLater(() -> exportTextures(modelFile.getParentFile()), finishedCallback, errorCallback);
+            // Use runNowOrLater rather than runLater so that when this is part of a larger rendering thread operation it runs immediately.
+            Rendering.runNowOrLaterThrowing(() -> exportTextures(modelFile.getParentFile()), finishedCallback, errorCallback);
         }
         else
         {
-            // Don't try to catch exceptions from finishedCallback -- just let them propagate to the caller.
             finishedCallback.run();
         }
     }
@@ -149,7 +149,7 @@ public final class ModelExporter
         }
     }
 
-    private void exportTextures(File outputDirectory)
+    private void exportTextures(File outputDirectory) throws IOException
     {
         materialExporter.export(outputDirectory);
     }

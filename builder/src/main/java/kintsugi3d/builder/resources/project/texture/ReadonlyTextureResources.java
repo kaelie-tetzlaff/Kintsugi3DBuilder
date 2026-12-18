@@ -26,6 +26,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.stream.Collectors;
 
 public interface ReadonlyTextureResources<ContextType extends Context<ContextType>>
@@ -47,7 +48,7 @@ public interface ReadonlyTextureResources<ContextType extends Context<ContextTyp
      * @param outputDirectory  The directory in which to save the texture.
      * @param filenameOverride The filename to use.  If set to null, a default filename will be provided.
      */
-    void saveTexture(String texName, String format, File outputDirectory, String filenameOverride);
+    void saveTexture(String texName, String format, File outputDirectory, String filenameOverride) throws IOException;
 
     /**
      * Saves a texture to the filesystem in the specified format.
@@ -57,7 +58,7 @@ public interface ReadonlyTextureResources<ContextType extends Context<ContextTyp
      * @param outputDirectory  The directory in which to save the texture.
      * @param filenameOverride The filename to use.  If set to null, a default filename will be provided.
      */
-    default void saveTexture(@NotNull StandardTexture tex, String format, File outputDirectory, String filenameOverride)
+    default void saveTexture(@NotNull StandardTexture tex, String format, File outputDirectory, String filenameOverride) throws IOException
     {
         saveTexture(tex.getDetails().name, format, outputDirectory, filenameOverride);
     }
@@ -70,7 +71,7 @@ public interface ReadonlyTextureResources<ContextType extends Context<ContextTyp
      * @param outputDirectory The directory in which to save the textures.
      * @param filenamePrefix  A string to be prepended to each weightmap's filename.
      */
-    void savePackedWeightMaps(String format, File outputDirectory, String filenamePrefix);
+    void savePackedWeightMaps(String format, File outputDirectory, String filenamePrefix) throws IOException;
 
     /**
      * Saves packed weight map textures to the filesystem in the specified format
@@ -79,7 +80,7 @@ public interface ReadonlyTextureResources<ContextType extends Context<ContextTyp
      * @param format          The image format to use.  PNG, JPEG, and TIFF are supported.
      * @param outputDirectory The directory in which to save the textures.
      */
-    default void savePackedWeightMaps(String format, File outputDirectory)
+    default void savePackedWeightMaps(String format, File outputDirectory) throws IOException
     {
         savePackedWeightMaps(format, outputDirectory, "");
     }
@@ -91,7 +92,7 @@ public interface ReadonlyTextureResources<ContextType extends Context<ContextTyp
      * @param outputDirectory The directory in which to save the textures.
      * @param filenamePrefix  A string to be prepended to each weightmap's filename.
      */
-    void saveUnpackedWeightMaps(String format, File outputDirectory, String filenamePrefix);
+    void saveUnpackedWeightMaps(String format, File outputDirectory, String filenamePrefix) throws IOException;
 
     /**
      * Saves unpacked weight map textures to the filesystem in the specified format as grayscale images, using default filenames.
@@ -99,7 +100,7 @@ public interface ReadonlyTextureResources<ContextType extends Context<ContextTyp
      * @param format          The image format to use.  PNG, JPEG, and TIFF are supported.
      * @param outputDirectory The directory in which to save the textures.
      */
-    void saveUnpackedWeightMaps(String format, File outputDirectory);
+    void saveUnpackedWeightMaps(String format, File outputDirectory) throws IOException;
 
     /**
      * Saves the basis function to the filesystem as a CSV file.
@@ -107,14 +108,14 @@ public interface ReadonlyTextureResources<ContextType extends Context<ContextTyp
      * @param outputDirectory  The directory in which to save the basis functions.
      * @param filenameOverride The filename to use.  If set to null, a default filename will be provided.
      */
-    void saveBasisFunctions(File outputDirectory, @Nullable String filenameOverride);
+    void saveBasisFunctions(File outputDirectory, @Nullable String filenameOverride) throws IOException;
 
     /**
      * Saves basis function textures to the filesystem with a default filename.
      *
      * @param outputDirectory The directory in which to save the basis functions.
      */
-    default void saveBasisFunctions(File outputDirectory)
+    default void saveBasisFunctions(File outputDirectory) throws IOException
     {
         saveBasisFunctions(outputDirectory, null);
     }
@@ -128,6 +129,7 @@ public interface ReadonlyTextureResources<ContextType extends Context<ContextTyp
      *                        This can be set to the empty string "" to use just the base / default names.
      */
     default void saveNamedTextures(@NotNull Iterable<String> texNames, @NotNull String format, File outputDirectory, String filenamePrefix)
+        throws IOException
     {
         for (String name : texNames)
         {
@@ -142,7 +144,7 @@ public interface ReadonlyTextureResources<ContextType extends Context<ContextTyp
      * @param filenamePrefix  A prefix to attach to each file (i.e. the name of the project).
      *                        This can be set to the empty string "" to use just the base / default names.
      */
-    default void saveAllNamedTextures(@NotNull String format, File outputDirectory, String filenamePrefix)
+    default void saveAllNamedTextures(@NotNull String format, File outputDirectory, String filenamePrefix) throws IOException
     {
         saveNamedTextures(getTextures().keySet().stream().map(t -> t.name).collect(Collectors.toList()),
             format, outputDirectory, filenamePrefix);
@@ -155,7 +157,7 @@ public interface ReadonlyTextureResources<ContextType extends Context<ContextTyp
      * @param format          The image format to use.  PNG, JPEG, and TIFF are supported.
      * @param outputDirectory
      */
-    default void saveAll(@NotNull String format, File outputDirectory)
+    default void saveAll(@NotNull String format, File outputDirectory) throws IOException
     {
         saveAllNamedTextures(format, outputDirectory, "");
         saveBasisFunctions(outputDirectory, null);
@@ -168,7 +170,7 @@ public interface ReadonlyTextureResources<ContextType extends Context<ContextTyp
      *
      * @param outputDirectory
      */
-    default void saveAll(File outputDirectory)
+    default void saveAll(File outputDirectory) throws IOException
     {
         saveAll("PNG", outputDirectory);
     }

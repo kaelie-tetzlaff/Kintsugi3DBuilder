@@ -21,6 +21,7 @@ import kintsugi3d.gl.core.Program;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
+import java.io.IOException;
 
 public interface ReadonlyBasisResources<ContextType extends Context<ContextType>> extends ContextBound<ContextType>
 {
@@ -40,14 +41,14 @@ public interface ReadonlyBasisResources<ContextType extends Context<ContextType>
 
     int getBasisResolution();
 
-    void save(File outputDirectory, @Nullable String filenameOverride);
+    void save(File outputDirectory, @Nullable String filenameOverride) throws IOException;
 
     /**
      * Saves basis function textures to the filesystem with a default filename.
      *
      * @param outputDirectory The directory in which to save the basis functions.
      */
-    default void save(File outputDirectory)
+    default void save(File outputDirectory) throws IOException
     {
         save(outputDirectory, null);
     }

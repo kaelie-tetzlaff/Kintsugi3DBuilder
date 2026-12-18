@@ -19,6 +19,7 @@ import kintsugi3d.builder.core.Global;
 import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.interactive.EventPollable;
 import kintsugi3d.gl.interactive.SimpleRefreshable;
+import kintsugi3d.util.ThrowingRunnable;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
@@ -161,15 +162,30 @@ public final class Rendering
 
     public static void runLater(@NotNull Runnable runnable, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
-        runLater(new GraphicsRequest()
-        {
-            @Override
-            public <ContextType extends Context<ContextType>> void executeRequest(ContextType ignored)
+        runLater(
+            new GraphicsRequest()
             {
-                runnable.run();
-            }
-        },
-        finishedCallback, errorCallback);
+                @Override
+                public <ContextType extends Context<ContextType>> void executeRequest(ContextType ignored)
+                {
+                    runnable.run();
+                }
+            },
+            finishedCallback, errorCallback);
+    }
+
+    public static void runLaterThrowing(@NotNull ThrowingRunnable runnable, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
+    {
+        runLater(
+            new GraphicsRequest()
+            {
+                @Override
+                public <ContextType extends Context<ContextType>> void executeRequest(ContextType ignored) throws Exception
+                {
+                    runnable.run();
+                }
+            },
+            finishedCallback, errorCallback);
     }
 
     public static void runNowOrLater(@NotNull Runnable runnable, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
@@ -183,15 +199,47 @@ public final class Rendering
         }
         else
         {
-            getRequestQueue().addBackgroundGraphicsRequest(new GraphicsRequest()
-            {
-                @Override
-                public <ContextType extends Context<ContextType>> void executeRequest(ContextType ignored)
+            getRequestQueue().addBackgroundGraphicsRequest(
+                new GraphicsRequest()
                 {
-                    runnable.run();
-                }
-            },
-            finishedCallback, errorCallback);
+                    @Override
+                    public <ContextType extends Context<ContextType>> void executeRequest(ContextType ignored)
+                    {
+                        runnable.run();
+                    }
+                },
+                finishedCallback, errorCallback);
+        }
+    }
+
+    public static void runNowOrLaterThrowing(@NotNull ThrowingRunnable runnable, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
+    {
+        //noinspection StaticVariableUsedBeforeInitialization
+        if (Objects.equals(Thread.currentThread(), renderingThread))
+        {
+            // Runs immediately, bypasses queue.
+            try
+            {
+                runnable.run();
+                finishedCallback.run();
+            }
+            catch (Exception e)
+            {
+                errorCallback.accept(e);
+            }
+        }
+        else
+        {
+            getRequestQueue().addBackgroundGraphicsRequest(
+                new GraphicsRequest()
+                {
+                   @Override
+                   public <ContextType extends Context<ContextType>> void executeRequest(ContextType ignored) throws Exception
+                   {
+                       runnable.run();
+                   }
+                },
+                finishedCallback, errorCallback);
         }
     }
 

@@ -714,14 +714,14 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
         else
         {
             TextureResources<ContextType> textureResources = currentInstance.getResources().getTextureResources();
-            if (textureResources == null)
+            if (textureResources != null)
             {
-                finishedCallback.run();
+                // Use runNowOrLater rather than runLater so that when this is part of a larger rendering thread operation it runs immediately.
+                Rendering.runNowOrLaterThrowing(() -> textureResources.saveAll(materialDirectory), finishedCallback, errorCallback);
             }
             else
             {
-                // Use runNowOrLater rather than runLater so that when this is part of a larger rendering thread operation it runs immediately.
-                Rendering.runNowOrLater(() -> textureResources.saveAll(materialDirectory), finishedCallback, errorCallback);
+                finishedCallback.run();
             }
         }
     }

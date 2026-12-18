@@ -126,7 +126,7 @@ public abstract class BasisResourcesBase<ContextType extends Context<ContextType
     }
 
     @Override
-    public final void save(File outputDirectory, @Nullable String filenameOverride)
+    public final void save(File outputDirectory, @Nullable String filenameOverride) throws IOException
     {
         getBasis().save(outputDirectory,
             filenameOverride != null ? filenameOverride : BasisResources.getBasisFunctionsFilename());
@@ -135,10 +135,6 @@ public abstract class BasisResourcesBase<ContextType extends Context<ContextType
         try (BasisImageCreator<ContextType> basisImageCreator = new BasisImageCreator<>(context, basisResolution))
         {
             basisImageCreator.createImages(this, Global.io().getLoadedViewSet().getThumbnailImageDirectory());
-        }
-        catch (IOException e)
-        {
-            Global.state().getProjectModel().error("Error saving basis image thumbnails", e);
         }
     }
 
