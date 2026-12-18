@@ -95,7 +95,12 @@ public class Kintsugi3DViewerExporter extends PBRExporter
         // Check if we need to fallback to PNG to ensure alpha channels exist.
         String format = determineFileFormat(getTextureFileFormat(), true);
         getTextureResources().savePackedWeightMaps(format, outputDirectory, getTextureFilePrefix());
-        getTextureResources().saveBasisFunctions(outputDirectory, getBasisFunctionsUri());
+
+        getTextureResources().saveBasisFunctions(outputDirectory,
+            String.format("%sbasisFunctions.hdr", getTextureFilePrefix()));
+
+        // getTextureResources().saveBasisFunctions(outputDirectory,
+        //     getBasisFunctionsUri());
     }
 
     private @NotNull String getBasisFunctionsUri()
