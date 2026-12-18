@@ -765,7 +765,8 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
             }
             else
             {
-                Rendering.runLater(() -> textureResources.saveAll(materialDirectory), finishedCallback, errorCallback);
+                // Use runNowOrLater rather than runLater so that when this is part of a larger rendering thread operation it runs immediately.
+                Rendering.runNowOrLater(() -> textureResources.saveAll(materialDirectory), finishedCallback, errorCallback);
             }
         }
     }
