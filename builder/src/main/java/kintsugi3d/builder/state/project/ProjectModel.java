@@ -16,6 +16,7 @@
 package kintsugi3d.builder.state.project;
 
 import kintsugi3d.builder.core.texture.ImageReplacer;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.w3c.dom.Document;
 
@@ -30,19 +31,22 @@ public interface ProjectModel
 {
     /**
      * Clears everything and populates with defaults, typically for creating a new project.
-     * @param callback
+     * @param finishedCallback
+     * @param errorCallback
      */
-    void reset(Runnable callback);
+    void reset(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback);
 
     /**
      * Clears everything and populates with defaults, typically for creating a new project.
      */
-    void reset();
+    void resetQuiet();
 
     /**
      * Parses an XML document, typically read from a Kintsugi 3D Builder project file (.k3d) and sets up the lights, camera, etc.
+     * @param finishedCallback
+     * @param errorCallback
      */
-    void parseXMLDocument(Document document, Runnable callback, Consumer<RuntimeException> errorCallback);
+    void parseXMLDocument(Document document, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback);
 
     /**
      * Converts this project to an XML document that can be saved, typically as a Kintsugi 3D Builder project file (.k3d)

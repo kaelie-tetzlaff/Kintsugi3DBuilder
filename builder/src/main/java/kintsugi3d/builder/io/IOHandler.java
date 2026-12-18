@@ -96,7 +96,7 @@ public interface IOHandler
      * @param progressMonitor
      * @param finishedCallback If called from the rendering thread, the callback will be synchronous.
      *                         If called from a non-rendering thread, the callback will be asynchronous.
-     * @param errorCallback    If called from a non-rendering thread, this callback will be invoked if an exception is throw.
+     * @param errorCallback    If called from a non-rendering thread, this callback will be invoked if an exception is thrown.
      *                         It will typically not be invoked if called from the rendering thread since exceptions will be thrown directly.
      * @throws IOException
      */
@@ -106,12 +106,13 @@ public interface IOHandler
 
     /**
      *
-     * @param onUnloadComplete Whether or not a project needs to be unloaded, will run once the unload process has finished.
+     * @param finishedCallback Whether or not a project needs to be unloaded, will run once the unload process has finished.
      *                         This callback is the point at which it is safe to start loading another project again without a race condition.
      *                         The one exception to this rule is that UI elements may still update after the callable has run,
      *                         but the request to update them will have been submitted so it should usually be fine with FIFO sequencing.
+     * @param errorCallback Invoked if an exception is thrown.
      */
-    void unload(Runnable onUnloadComplete);
+    void unload(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback);
 
     void setProgressMonitor(@NotNull ProgressMonitor progressMonitor);
 }

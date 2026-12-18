@@ -438,7 +438,7 @@ public class IOModel implements IO
         notifyCallback(errorCallback, e);
     }
 
-    private void handleLoadError(Exception e, Consumer<Throwable> errorCallback)
+    private void handleLoadError(Throwable e, Consumer<Throwable> errorCallback)
     {
         LOG.error(LOAD_PROJECT_ERROR_MESSAGE, e);
         closeProject();
@@ -649,7 +649,7 @@ public class IOModel implements IO
      * @param errorCallback
      */
     @Override
-    public final void closeProject(Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    public final void closeProject(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         Rendering.clearQueue();
         cancellationMonitor.requestCancellation(() ->
@@ -661,10 +661,10 @@ public class IOModel implements IO
             // Because of this, project closed needs to fire even if no project is open.
             projectClosed.notify(new ProjectClosedEvent());
 
-            handler.unload(() ->
-            {
-                Global.state().getProjectModel().reset(finishedCallback); // clear and set up defaults for the next load.
-            });
+            handler.unload(
+                // clear and set up defaults for the next load.
+                () -> Global.state().getProjectModel().reset(finishedCallback, errorCallback),
+                errorCallback);
         });
     }
 

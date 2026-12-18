@@ -747,31 +747,32 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     }
 
     @Override
-    public final void unload(@NotNull Runnable onUnloadComplete)
+    public final void unload(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         // Use the runLater system so that the rendering loop knows that an operation that might take longer is queued.
-        Rendering.runLater(() ->
-        {
-            ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
-            if (currentInstance != null)
+        Rendering.runLater(
+            () ->
             {
-                // Empty sidebar; will be repopulated when another project is opened.
-                // TODO rework this; might be a race condition and also isn't the best dependency
-                Global.state().getTabModels().clearTabs();
+                ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
+                if (currentInstance != null)
+                {
+                    // Empty sidebar; will be repopulated when another project is opened.
+                    // TODO rework this; might be a race condition and also isn't the best dependency
+                    Global.state().getTabModels().clearTabs();
 
-                // Also remove render views which will be tied to the loaded project.
-                renderViewMap.clear();
-                renderViews.clear();
+                    // Also remove render views which will be tied to the loaded project.
+                    renderViewMap.clear();
+                    renderViews.clear();
 
-                currentInstance.close();
-            }
+                    currentInstance.close();
+                }
 
-            renderableInstance = null;
-            loadedViewSet = null;
-            loadedGeometry = null;
-
-            onUnloadComplete.run();
-        });
+                renderableInstance = null;
+                loadedViewSet = null;
+                loadedGeometry = null;
+            },
+            finishedCallback,
+            errorCallback);
     }
 
     @Override
