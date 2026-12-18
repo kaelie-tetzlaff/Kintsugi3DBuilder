@@ -47,6 +47,8 @@ public interface RenderableManager<ContextType extends Context<ContextType>, Ren
      */
     boolean tryRunNowOtherwiseWhenLoaded(CancellableConsumer<@NotNull RenderableType> callback);
 
+    void clearRenderableLoadCallbacks();
+
     void addRenderView(ShaderInfo shader, FramebufferSize viewSize,
                        int safeLeftPadding, int safeTopPadding, int safeRightPadding, int safeBottomPadding,
                        Consumer<FramebufferCanvas<?>> framebufferCallback);

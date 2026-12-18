@@ -374,7 +374,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
             oldInstance.close();
         }
 
-        Collection<Consumer<ImageBasedRenderable<ContextType>>> callbacksCopy;
+        Collection<? extends Consumer<ImageBasedRenderable<ContextType>>> callbacksCopy;
 
         synchronized (instanceLoadCallbacks)
         {
@@ -384,10 +384,8 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
             renderableInstance = newInstance;
 
             // Don't block the synchronization lock with the callback but make sure that callbacks added after leaving the block aren't invoked.
-            callbacksCopy = new ArrayList<>(instanceLoadCallbacks);
-
             // Clear the list of callbacks for the next load.
-            instanceLoadCallbacks.clear();
+            callbacksCopy = pollAllRenderableLoadCallbacks();
         }
 
         // Invoke callbacks
@@ -869,14 +867,34 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
         {
             // Same as above; make sure that instanceLoadCallbacks are cleared atomically with setting renderableInstance to null.
             renderableInstance = null;
+            callbacksCopy = pollAllRenderableLoadCallbacks();
+        }
 
-            callbacksCopy = new ArrayList<>(instanceLoadCallbacks);
+        cancelInstanceLoadCallbacks(callbacksCopy);
+    }
+
+    @Override
+    public final void clearRenderableLoadCallbacks()
+    {
+        cancelInstanceLoadCallbacks(pollAllRenderableLoadCallbacks());
+    }
+
+    private @NotNull Collection<CancellableConsumer<ImageBasedRenderable<ContextType>>> pollAllRenderableLoadCallbacks()
+    {
+        synchronized (instanceLoadCallbacks)
+        {
+            Collection<CancellableConsumer<ImageBasedRenderable<ContextType>>> result;
+            result = new ArrayList<>(instanceLoadCallbacks);
 
             // Make sure the list of callbacks is cleared for the next load.
             // This is necessary since unload might have been invoked to do load failure before the callbacks were cleared in the normal sequence.
             instanceLoadCallbacks.clear();
+            return result;
         }
+    }
 
+    private static <ContextType extends Context<ContextType>> void cancelInstanceLoadCallbacks(Collection<CancellableConsumer<ImageBasedRenderable<ContextType>>> callbacksCopy)
+    {
         for (var callback : callbacksCopy)
         {
             //noinspection ErrorNotRethrown

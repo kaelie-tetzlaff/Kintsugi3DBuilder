@@ -590,6 +590,12 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     @Override
     public final void clear()
     {
+        // Clear deferred first since they typically go into the requestList once the renderable is loaded
+        // and we don't want a race condition if load finishes in between.
+        // Probably only need this if clear is invoked manually;
+        // typically, clear is called when unloading a project which also clears deferred requests.
+        renderableManager.clearRenderableLoadCallbacks();
+
         List<CancellableRunnable> toCancel;
         synchronized (requestList)
         {
