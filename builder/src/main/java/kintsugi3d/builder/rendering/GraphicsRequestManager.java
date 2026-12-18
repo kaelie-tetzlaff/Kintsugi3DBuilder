@@ -195,6 +195,23 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         LOG.error("Graphics request callback failed.", e);
     }
 
+    private void notifyRequestAdded()
+    {
+        // Notify listeners
+        for (Runnable r : requestAddedListeners)
+        {
+            //noinspection ErrorNotRethrown
+            try
+            {
+                r.run();
+            }
+            catch (RuntimeException|AssertionError e)
+            {
+                LOG.error("Error occurred in request added listener.", e);
+            }
+        }
+    }
+
     static void tryRunBackground(ThrowingRunnable runnable, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
         // Suppress warning about catching and not rethrowing AssertionError.
@@ -293,7 +310,6 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         Object requestHandle, ThrowingSupplier<TextureResources<ContextType>> supplier, Consumer<TextureResources<ContextType>> consumer,
         Consumer<Throwable> errorCallback)
     {
-
         // Suppress warning about catching and not rethrowing AssertionError.
         // The request should effectively be regarded a "sandbox" where a critical logic error
         // should not result in the application terminating.
@@ -390,10 +406,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                 }
 
                 // Notify listeners
-                for (Runnable r :  requestAddedListeners)
-                {
-                    r.run();
-                }
+                notifyRequestAdded();
             },
             errorCallback));
     }
@@ -426,10 +439,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                     }
 
                     // Notify listeners
-                    for (Runnable r : requestAddedListeners)
-                    {
-                        r.run();
-                    }
+                    notifyRequestAdded();
                 },
                 wrappedErrorCallback));
         }
@@ -459,10 +469,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                 }
 
                 // Notify listeners
-                for (Runnable r :  requestAddedListeners)
-                {
-                    r.run();
-                }
+                notifyRequestAdded();
             },
             errorCallback));
     }
@@ -514,10 +521,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                             wrappedErrorCallback));
                     }
 
-                    for (Runnable r : requestAddedListeners)
-                    {
-                        r.run();
-                    }
+                    notifyRequestAdded();
                 },
                 wrappedErrorCallback));
         }
@@ -545,11 +549,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                 errorCallback));
         }
 
-        // Notify listeners
-        for (Runnable r : requestAddedListeners)
-        {
-            r.run();
-        }
+        notifyRequestAdded();
     }
 
     @Override
@@ -578,10 +578,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
             }
 
             // Notify listeners
-            for (Runnable r : requestAddedListeners)
-            {
-                r.run();
-            }
+            notifyRequestAdded();
 
             return true;
         }
