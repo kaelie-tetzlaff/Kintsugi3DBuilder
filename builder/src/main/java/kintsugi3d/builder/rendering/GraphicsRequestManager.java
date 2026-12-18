@@ -15,11 +15,9 @@
 
 package kintsugi3d.builder.rendering;
 
-import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.interactive.*;
 import kintsugi3d.util.ThrowingRunnable;
-import kintsugi3d.util.ThrowingSupplier;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -212,7 +210,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         }
     }
 
-    static void tryRunBackground(ThrowingRunnable runnable, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    private static void tryRunBackground(ThrowingRunnable runnable, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
         // Suppress warning about catching and not rethrowing AssertionError.
         // The request should effectively be regarded a "sandbox" where a critical logic error
@@ -278,66 +276,6 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         notifyCallback(finishedCallback);
     }
 
-    private void tryReplaceTexturesBackground(
-        ThrowingSupplier<TextureResources<ContextType>> supplier, Consumer<TextureResources<ContextType>> consumer, Consumer<Throwable> errorCallback)
-    {
-        // Suppress warning about catching and not rethrowing AssertionError.
-        // The request should effectively be regarded a "sandbox" where a critical logic error
-        // should not result in the application terminating.
-        try
-        {
-            consumer.accept(supplier.get());
-        }
-        catch (UserCancellationException e)
-        {
-            logCancellation(e);
-            notifyCallback(errorCallback, e);
-        }
-        catch (Exception e)
-        {
-            logException(e);
-            notifyCallback(errorCallback, e);
-        }
-        catch (AssertionError e)
-        {
-            logException(e);
-            notifyCallback(errorCallback, e);
-            throw e;
-        }
-    }
-
-    private void tryReplaceTextures(
-        Object requestHandle, ThrowingSupplier<TextureResources<ContextType>> supplier, Consumer<TextureResources<ContextType>> consumer,
-        Consumer<Throwable> errorCallback)
-    {
-        // Suppress warning about catching and not rethrowing AssertionError.
-        // The request should effectively be regarded a "sandbox" where a critical logic error
-        // should not result in the application terminating.
-        try
-        {
-            progressMonitor.start();
-            consumer.accept(supplier.get());
-        }
-        catch (UserCancellationException e)
-        {
-            handleCancellation(e, requestHandle);
-            notifyCallback(errorCallback, e);
-        }
-        catch (Exception e)
-        {
-            handleException(e, requestHandle);
-            notifyCallback(errorCallback, e);
-        }
-        catch (AssertionError e)
-        {
-            handleException(e, requestHandle);
-            notifyCallback(errorCallback, e);
-            throw e;
-        }
-
-        // Don't clear blocking request yet -- that's the responsibility of the consumer.
-    }
-
     /**
      * Returns true if another blocking request is already queued.
      * Otherwise, return false and register this request as a blocking request.
@@ -397,12 +335,10 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
             {
                 synchronized (requestList)
                 {
-                    requestList.add(new CancellableRunnable(() ->
-                    {
-                        // Check again for null, just in case
-                        tryRunBackground(() -> request.executeRequest(mainRenderable, new DefaultProgressMonitor()),
-                            finishedCallback, errorCallback);
-                    }, errorCallback));
+                    requestList.add(new CancellableRunnable(
+                        () -> tryRunBackground(() -> request.executeRequest(mainRenderable, new DefaultProgressMonitor()),
+                            finishedCallback, errorCallback),
+                        errorCallback));
                 }
 
                 // Notify listeners
@@ -452,8 +388,8 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     }
 
     @Override
-    public final void addBackgroundTextureReplacementGraphicsRequest(@NotNull TextureReplacementGraphicsRequest request,
-        Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    public final void addBackgroundTextureReplacementGraphicsRequest(
+        @NotNull TextureReplacementGraphicsRequest request, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
         renderableManager.tryRunNowOtherwiseWhenLoaded(new CancellableConsumer<>(
             mainRenderable ->
@@ -461,10 +397,10 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                 synchronized (requestList)
                 {
                     requestList.add(new CancellableRunnable(
-                        () -> tryReplaceTexturesBackground(
-                            () -> request.executeRequest(mainRenderable, new DefaultProgressMonitor()),
-                            textures -> mainRenderable.getResources().replaceTextureResources(textures, finishedCallback, errorCallback),
-                            errorCallback),
+                        () -> tryRunBackground(
+                            () -> mainRenderable.getResources().replaceTextureResources(
+                                request.executeRequest(mainRenderable, new DefaultProgressMonitor())),
+                            finishedCallback, errorCallback),
                         errorCallback));
                 }
 
@@ -481,8 +417,8 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     }
 
     @Override
-    public final boolean addTextureReplacementGraphicsRequest(@NotNull TextureReplacementGraphicsRequest request,
-        Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    public final boolean addTextureReplacementGraphicsRequest(
+        @NotNull TextureReplacementGraphicsRequest request, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
         // Return early if another blocking request is already queued.
         // Otherwise, register this request as a blocking request.
@@ -500,24 +436,9 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
                     synchronized (requestList)
                     {
                         requestList.add(new CancellableRunnable(
-                            () -> tryReplaceTextures(request,
-                                () -> request.executeRequest(mainRenderable, progressMonitor),
-                                textures -> mainRenderable.getResources().replaceTextureResources(
-                                    textures,
-                                    () ->
-                                    {
-                                        handleSuccess(request);
-
-                                        // The call site for this lambda should be responsible for catching any exceptions thrown by finishedCallback.
-                                        finishedCallback.run();
-                                    },
-                                    // We do need to wrap the error callback passed to replaceTextureResources
-                                    // to make sure that the blocking request is cleared and the progress monitor is notified
-                                    // when saving textures finishes (successfully or with cancellation / error).
-                                    wrappedErrorCallback),
-                                // tryReplaceTextures handles progressMonitor and blocking request itself on an exception,
-                                // so we want to just use the original errorCallback.
-                                errorCallback),
+                            () -> tryRun(request,
+                                () -> mainRenderable.getResources().replaceTextureResources(request.executeRequest(mainRenderable, progressMonitor)),
+                                finishedCallback, errorCallback),
                             wrappedErrorCallback));
                     }
 

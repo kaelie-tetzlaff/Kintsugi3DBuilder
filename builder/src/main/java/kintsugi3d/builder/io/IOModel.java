@@ -517,7 +517,7 @@ public class IOModel implements IO
         handler.saveGLTF(
             Objects.requireNonNull(getLoadedViewSet().getSupportingFilesDirectory(), "No supporting files directory specified."),
             /* defaults */ new ExportSettings(),
-            () ->
+            progressMonitor, () ->
             {
                 // Save textures and basis funtions (will be deferred to graphics thread).
                 handler.saveAllMaterialFiles(getLoadedViewSet().getSupportingFilesDirectory(), finishedCallback, errorCallback);
@@ -527,7 +527,7 @@ public class IOModel implements IO
 
                 progressMonitor.setStage(1, "Project saved.");
             },
-            errorCallback, progressMonitor);
+            errorCallback);
     }
 
     @Override

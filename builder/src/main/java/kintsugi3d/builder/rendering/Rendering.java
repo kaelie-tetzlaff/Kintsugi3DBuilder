@@ -178,7 +178,8 @@ public final class Rendering
         if (Objects.equals(Thread.currentThread(), renderingThread))
         {
             // Runs immediately, bypasses queue.
-            GraphicsRequestManager.tryRunBackground(runnable::run, finishedCallback, errorCallback);
+            runnable.run();
+            finishedCallback.run();
         }
         else
         {

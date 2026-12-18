@@ -89,8 +89,19 @@ public interface IOHandler
      */
     void saveAllMaterialFiles(@NotNull File materialDirectory, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback);
 
+    /**
+     *
+     * @param outputDirectory
+     * @param settings
+     * @param progressMonitor
+     * @param finishedCallback If called from the rendering thread, the callback will be synchronous.
+     *                         If called from a non-rendering thread, the callback will be asynchronous.
+     * @param errorCallback    If called from a non-rendering thread, this callback will be invoked if an exception is throw.
+     *                         It will typically not be invoked if called from the rendering thread since exceptions will be thrown directly.
+     * @throws IOException
+     */
     void saveGLTF(@NotNull File outputDirectory, @NotNull ExportSettings settings,
-                  @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback, @NotNull ProgressMonitor progressMonitor)
+                  @NotNull ProgressMonitor progressMonitor, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
         throws IOException;
 
     /**

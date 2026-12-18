@@ -684,7 +684,7 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
     @Override
     public final void saveGLTF(
         @NotNull File outputDirectory, @NotNull String filename, @NotNull ExportSettings settings,
-        @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback, @NotNull ProgressMonitor progressMonitor)
+        @NotNull ProgressMonitor progressMonitor, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
         throws IOException
     {
         LOG.info("Starting glTF export...");
@@ -715,27 +715,12 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
         else  // not saving textures
         {
             exporter.exportModelOnly(modelFile);
-        }
 
-        try
-        {
+            // Don't try to catch exceptions from finishedCallback -- just let them propagate to the caller.
             finishedCallback.run();
-        }
-        catch (RuntimeException e)
-        {
-            callbackFailed(e);
-        }
-        catch (AssertionError e)
-        {
-            callbackFailed(e);
-            throw e;
         }
 
         LOG.info("DONE!");
     }
 
-    private static void callbackFailed(Throwable e)
-    {
-        LOG.error("Callback from saving model failed.", e);
-    }
 }

@@ -108,6 +108,18 @@ public final class ModelExporter
         });
     }
 
+    /**
+     * Model is always saved synchronously.
+     * Textures may be saved synchronously or asynchronously depending on whether this is called from the rendering thread or not.
+     * Rendering.runNowOrLater() is used to ensure that the texture export runs on the rendering thread and
+     * decide whether it will be synchronous or asynchronous.
+     * @param modelFile
+     * @param finishedCallback If called from the rendering thread, the callback will be synchronous.
+     *                         If called from a non-rendering thread, the callback will be asynchronous.
+     * @param errorCallback    If called from a non-rendering thread, this callback will be invoked if an exception is throw.
+     *                         It will typically not be invoked if called from the rendering thread since exceptions will be thrown directly.
+     * @throws IOException
+     */
     public void exportWithTextures(@NotNull File modelFile, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
         throws IOException
     {
@@ -115,29 +127,13 @@ public final class ModelExporter
 
         if (materialExporter.getTextureResources() != null)
         {
-            Rendering.runLater(() -> exportTextures(modelFile.getParentFile()), finishedCallback, errorCallback);
+            Rendering.runNowOrLater(() -> exportTextures(modelFile.getParentFile()), finishedCallback, errorCallback);
         }
         else
         {
-            try
-            {
-                finishedCallback.run();
-            }
-            catch (RuntimeException e)
-            {
-                callbackFailed(e);
-            }
-            catch (AssertionError e)
-            {
-                callbackFailed(e);
-                throw e;
-            }
+            // Don't try to catch exceptions from finishedCallback -- just let them propagate to the caller.
+            finishedCallback.run();
         }
-    }
-
-    private static void callbackFailed(Throwable e)
-    {
-        LOG.error("Callback from texture export failed.", e);
     }
 
     public void exportModelOnly(@NotNull File file) throws IOException

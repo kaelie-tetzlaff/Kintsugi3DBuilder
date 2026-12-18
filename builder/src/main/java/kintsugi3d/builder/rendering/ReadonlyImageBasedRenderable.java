@@ -63,7 +63,7 @@ public interface ReadonlyImageBasedRenderable<ContextType extends Context<Contex
     String getInternalName();
 
     void saveGLTF(File outputDirectory, ExportSettings settings,
-                  @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback, @NotNull ProgressMonitor progressMonitor)
+                  @NotNull ProgressMonitor progressMonitor, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
         throws IOException;
 
     /**
@@ -91,8 +91,14 @@ public interface ReadonlyImageBasedRenderable<ContextType extends Context<Contex
      * @param outputDirectory
      * @param filename
      * @param settings
-     * @param finishedCallback
+     * @param progressMonitor
+     * @param finishedCallback Always runs when the save is complete.  This may be synchronous (if called on the rendering thread)
+     *                         or asynchronous (if called from a non-rendering thread).
+     *                         If called from the rendering thread, the callback will be synchronous.
+     *                         If called from a non-rendering thread, the callback will be asynchronous.
+     * @param errorCallback    If called from a non-rendering thread, this callback will be invoked if an exception is throw.
+     *                         It will typically not be invoked if called from the rendering thread since exceptions will be thrown directly.
      */
     void saveGLTF(@NotNull File outputDirectory, @NotNull String filename, @NotNull ExportSettings settings,
-                  @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback, @NotNull ProgressMonitor progressMonitor) throws IOException;
+                  @NotNull ProgressMonitor progressMonitor, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback) throws IOException;
 }

@@ -113,8 +113,11 @@ public interface IO
      * Saves the project, including textures and glTF model.  If the project file is not a .vset, the .vset will be created in a supporting files directory.
      * @param projectFile The file path for the project.
      * @param finishedCallback Called after basis materials and textures have finished saving,
-     *                         which maybe asynchronous since this requires GPU access.
-     *                         No guarantees are made about which thread the callback will run on.
+     *                       which maybe asynchronous since this requires GPU access.
+     *                         If called from the rendering thread, the callback will be synchronous.
+     *                         If called from a non-rendering thread, the callback will be asynchronous.
+     * @param errorCallback    If called from a non-rendering thread, this callback will be invoked if an exception is throw.
+     *                         It will typically not be invoked if called from the rendering thread since exceptions will be thrown directly.
      * @return The file path for the .vset (which may match the project name or be in a supporting files directory).
      *         On return, the textures and basis materials may not have been saved yet (which happens asynchronously),
      *         but the project itself (including the view set) should be fully written out to disk,
@@ -142,7 +145,10 @@ public interface IO
      * If the project file is not a .vset, the .vset will be created in a supporting files directory.
      * @param finishedCallback Called after basis materials and textures have finished saving,
      *                         which maybe asynchronous since this requires GPU access.
-     *                         No guarantees are made about which thread the callback will run on.
+     *                         If called from the rendering thread, the callback will be synchronous.
+     *                         If called from a non-rendering thread, the callback will be asynchronous.
+     * @param errorCallback    If called from a non-rendering thread, this callback will be invoked if an exception is throw.
+     *                         It will typically not be invoked if called from the rendering thread since exceptions will be thrown directly.
      * @return The file path for the .vset (which may match the project name or be in a supporting files directory).
      *         On return, the textures and basis materials may not have been saved yet (which happens asynchronously),
      *         but the project itself (including the view set) should be fully written out to disk,

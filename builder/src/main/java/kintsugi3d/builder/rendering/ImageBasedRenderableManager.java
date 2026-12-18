@@ -751,69 +751,41 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     @Override
     public final void saveAllMaterialFiles(@NotNull File materialDirectory, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
-        try
+        ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
+        if (currentInstance == null || currentInstance.getResourcesOrNull() == null)
         {
-            ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
-            if (currentInstance == null || currentInstance.getResourcesOrNull() == null)
+            finishedCallback.run();
+        }
+        else
+        {
+            TextureResources<ContextType> textureResources = currentInstance.getResources().getTextureResources();
+            if (textureResources == null)
             {
                 finishedCallback.run();
             }
             else
             {
-                TextureResources<ContextType> textureResources = currentInstance.getResources().getTextureResources();
-                if (textureResources == null)
-                {
-                    finishedCallback.run();
-                }
-                else
-                {
-                    Rendering.runLater(() -> textureResources.saveAll(materialDirectory), finishedCallback, errorCallback);
-                }
+                Rendering.runLater(() -> textureResources.saveAll(materialDirectory), finishedCallback, errorCallback);
             }
         }
-        catch (RuntimeException e)
-        {
-            callbackFailed(e);
-        }
-        catch (AssertionError e)
-        {
-            callbackFailed(e);
-            throw e;
-        }
-    }
-
-    private static void callbackFailed(Throwable e)
-    {
-        LOG.error("Error occurred in finished callback.", e);
     }
 
     @Override
     public final void saveGLTF(
         @NotNull File outputDirectory, @NotNull ExportSettings settings,
-        @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback,
-        @SuppressWarnings("ParameterNameDiffersFromOverriddenParameter") @NotNull ProgressMonitor saveMonitor)
+        @SuppressWarnings("ParameterNameDiffersFromOverriddenParameter") @NotNull ProgressMonitor saveMonitor,
+        @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
         throws IOException
     {
         ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
         if (currentInstance != null)
         {
-            currentInstance.saveGLTF(outputDirectory, settings, finishedCallback, errorCallback, saveMonitor);
+            currentInstance.saveGLTF(outputDirectory, settings, saveMonitor, finishedCallback, errorCallback);
         }
         else
         {
-            try
-            {
-                finishedCallback.run();
-            }
-            catch (RuntimeException e)
-            {
-                callbackFailed(e);
-            }
-            catch (AssertionError e)
-            {
-                callbackFailed(e);
-                throw e;
-            }
+            // Don't try to catch exceptions; let them propagate to the caller.
+            finishedCallback.run();
         }
     }
 
@@ -879,9 +851,10 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
         }
     }
 
-    private static <ContextType extends Context<ContextType>> void cancelInstanceLoadCallbacks(Collection<CancellableConsumer<ImageBasedRenderable<ContextType>>> callbacksCopy)
+    private static <ContextType extends Context<ContextType>> void cancelInstanceLoadCallbacks(
+        Iterable<CancellableConsumer<ImageBasedRenderable<ContextType>>> callbacks)
     {
-        for (var callback : callbacksCopy)
+        for (var callback : callbacks)
         {
             //noinspection ErrorNotRethrown
             try

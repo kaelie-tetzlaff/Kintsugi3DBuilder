@@ -144,6 +144,7 @@ public abstract class TextureResourcesBase<ContextType extends Context<ContextTy
         getTextures().get(key).load(newTextureFile, true);
 
         // Save project so that the new texture is saved to disk and to ensure saved project consistency.
+        // Should resolve synchronously -- saveProject is only asynchronous if called from a non-rendering thread.
         Global.io().saveProject(() ->
         {
             // Don't notify observers until after project is saved so that i.e. thumbnails are refreshed.

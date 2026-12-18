@@ -55,7 +55,6 @@ import java.io.File;
 import java.io.IOException;
 import java.util.Collection;
 import java.util.Locale;
-import java.util.function.Consumer;
 
 public final class GraphicsResourcesCommon<ContextType extends Context<ContextType>>
 {
@@ -506,8 +505,12 @@ public final class GraphicsResourcesCommon<ContextType extends Context<ContextTy
         return texturesReplaced;
     }
 
-    public void replaceTextureResources(
-        @Nullable TextureResources<ContextType> newTextureResources, Runnable finishedCallback, @NotNull Consumer<@NotNull Throwable> errorCallback)
+    /**
+     * Must be run on the rendering thread.
+     * @param newTextureResources
+     */
+    public void replaceTextureResources(@Nullable TextureResources<ContextType> newTextureResources)
+        throws IOException
     {
         textureResources.close();
         textureResources = newTextureResources == null ? TextureResources.makeNull(context) : newTextureResources;
@@ -516,71 +519,33 @@ public final class GraphicsResourcesCommon<ContextType extends Context<ContextTy
         textureResources.setTexturesObservable(texturesObservable);
 
         // Save project to avoid inconsistencies.
-        try
+        // Will complete synchronously since we're on the rendering thread.
+        Global.io().saveProject();
+
+        if (hasProcessedWeightMaps())
         {
-            Global.io().saveProject(() ->
+            IntVector2 processedTextureResolution = getProcessedWeightMapResolution();
+            projectProcessed.notify( new ProjectProcessedEvent(processedTextureResolution.x, processedTextureResolution.y));
+
+            // Perform reconstruction
+            //performReconstruction(renderable.getGraphicsResources(), renderable.getGraphicsResources().getSpecularMaterialResources());
+
+            if (viewSet.getProjectSettings().getBoolean("openViewerOnProcessingComplete"))
             {
-                if (hasProcessedWeightMaps())
-                {
-                    IntVector2 processedTextureResolution = getProcessedWeightMapResolution();
-                    projectProcessed.notify( new ProjectProcessedEvent(processedTextureResolution.x, processedTextureResolution.y));
-
-                    // Perform reconstruction
-                    //performReconstruction(renderable.getGraphicsResources(), renderable.getGraphicsResources().getSpecularMaterialResources());
-
-                    if (viewSet.getProjectSettings().getBoolean("openViewerOnProcessingComplete"))
-                    {
-                        try
-                        {
-                            Kintsugi3DViewerLauncher.launchViewer(new File(viewSet.getSupportingFilesDirectory(), "model.glb"));
-                        }
-                        catch (IOException | RuntimeException e)
-                        {
-                            // An error launching Viewer shouldn't be reported as an error via callbacks.
-                            // The project has Still been successfully processed and saved.
-                            Global.state().getProjectModel().error("Error launching Kintsugi 3D Viewer", e);
-                        }
-                    }
-                }
-
                 try
                 {
-                    notifyCallback(finishedCallback);
+                    Kintsugi3DViewerLauncher.launchViewer(new File(viewSet.getSupportingFilesDirectory(), "model.glb"));
                 }
-                finally
+                catch (IOException | RuntimeException e)
                 {
-                    texturesReplaced.notify(new TexturesReplacedEvent(newTextureResources));
+                    // An error launching Viewer shouldn't be reported as an error via callbacks.
+                    // The project has Still been successfully processed and saved.
+                    Global.state().getProjectModel().error("Error launching Kintsugi 3D Viewer", e);
                 }
-            }, errorCallback);
+            }
         }
-        catch (IOException e)
-        {
-            LOG.error("Error saving project after replacing textures.", e);
 
-            notifyCallback(() -> errorCallback.accept(e));
-        }
-    }
-
-    private static void notifyCallback(Runnable finishedCallback)
-    {
-        try
-        {
-            finishedCallback.run();
-        }
-        catch (RuntimeException e)
-        {
-            logCallbackError(e);
-        }
-        catch (AssertionError e)
-        {
-            logCallbackError(e);
-            throw e;
-        }
-    }
-
-    private static void logCallbackError(Throwable e)
-    {
-        LOG.error("Error notifying callback after replacing textures.", e);
+        texturesReplaced.notify(new TexturesReplacedEvent(newTextureResources));
     }
 
     /**
