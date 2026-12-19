@@ -371,7 +371,7 @@ public class SmokeTest
 
         AtomicBoolean open = new AtomicBoolean(true);
         AtomicReference<Throwable> error = new AtomicReference<>();
-        Global.io().closeProject(() -> open.set(false), error::set);
+        Global.io().closeProject(() -> open.set(false), e -> error.compareAndSet(null, e));
 
         LOG.debug("Waiting for project to close...");
 
@@ -893,6 +893,9 @@ public class SmokeTest
 
         EXPORT_FINISHED.set(false);
         File newFile = new File("test-output/export-output",String.format("%s.k3d",testName));
+
+        AtomicReference<Throwable> error = new AtomicReference<>();
+
         Rendering.getRequestQueue().addImageBasedGraphicsRequest(new ExportTexturesRequest(newFile, settings),
             () ->
             {
@@ -901,11 +904,16 @@ public class SmokeTest
             },
             e ->
             {
-                fail("Unexpected error exporting project.", e);
+                error.compareAndSet(null, e);
                 EXPORT_FINISHED.set(true);
             });
 
         waitForExport();
+
+        if (error.get() != null)
+        {
+            fail("Unexpected error exporting project.", error.get());
+        }
     }
 
     private static void testFitLightCalibration(File projectFile, String imageDirectory)
