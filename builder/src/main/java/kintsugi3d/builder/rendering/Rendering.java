@@ -21,12 +21,16 @@ import kintsugi3d.gl.interactive.EventPollable;
 import kintsugi3d.gl.interactive.SimpleRefreshable;
 import kintsugi3d.util.ThrowingRunnable;
 import org.jetbrains.annotations.NotNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.Objects;
 import java.util.function.Consumer;
 
 public final class Rendering
 {
+    private static final Logger LOG = LoggerFactory.getLogger(Rendering.class);
+
     private static volatile Context<?> context;
     private static volatile RenderableManager<?, ?> renderableManager;
     private static volatile GraphicsRequestQueue requestQueue;
@@ -226,16 +230,16 @@ public final class Rendering
             }
             catch (Exception e)
             {
-                errorCallback.accept(e);
+                notifyCallback(() -> errorCallback.accept(e));
                 return;
             }
             catch (AssertionError e)
             {
-                errorCallback.accept(e);
+                notifyCallback(() -> errorCallback.accept(e));
                 throw e;
             }
 
-            finishedCallback.run();
+            notifyCallback(finishedCallback);
         }
         else
         {
@@ -249,6 +253,19 @@ public final class Rendering
                    }
                 },
                 finishedCallback, errorCallback);
+        }
+    }
+
+    private static void notifyCallback(Runnable callback)
+    {
+        //noinspection ErrorNotRethrown
+        try
+        {
+            callback.run();
+        }
+        catch (RuntimeException | AssertionError e)
+        {
+            LOG.error("Error occurred while notifying a callback.", e);
         }
     }
 
