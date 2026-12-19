@@ -230,15 +230,12 @@ public class IOModel implements IO
 
     private static void notifyCallback(Consumer<Throwable> errorCallback, @NotNull Throwable failure)
     {
+        //noinspection ErrorNotRethrown
         try
         {
             errorCallback.accept(failure);
         }
-        catch (RuntimeException e)
-        {
-            callbackFailed(e);
-        }
-        catch (AssertionError e)
+        catch (RuntimeException | AssertionError e)
         {
             callbackFailed(e);
         }
