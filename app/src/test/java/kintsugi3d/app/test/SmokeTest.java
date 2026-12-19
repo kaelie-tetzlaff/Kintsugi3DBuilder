@@ -885,11 +885,17 @@ public class SmokeTest
 
         EXPORT_FINISHED.set(false);
         File newFile = new File("test-output/export-output",String.format("%s.k3d",testName));
-        Rendering.getRequestQueue().addImageBasedGraphicsRequest(new ExportTexturesRequest(newFile, settings, () ->
-        {
-            LOG.info("Project Exported");
-            EXPORT_FINISHED.set(true);
-        }));
+        Rendering.getRequestQueue().addImageBasedGraphicsRequest(new ExportTexturesRequest(newFile, settings),
+            () ->
+            {
+                LOG.info("Project Exported");
+                EXPORT_FINISHED.set(true);
+            },
+            e ->
+            {
+                fail("Unexpected error exporting project.", e);
+                EXPORT_FINISHED.set(true);
+            });
 
         waitForExport();
     }

@@ -33,18 +33,16 @@ public class ExportTexturesRequest implements ImageBasedGraphicsRequest
 {
     private final File exportLocationFile;
     private final ExportSettings settings;
-    private final Runnable callback;
 
-    public ExportTexturesRequest(File exportLocationFile, ExportSettings settings, Runnable callback)
+    public ExportTexturesRequest(File exportLocationFile, ExportSettings settings)
     {
         this.exportLocationFile = exportLocationFile;
         this.settings = settings;
-        this.callback = callback;
     }
 
-    public ExportTexturesRequest(File exportLocationFile, Runnable callback)
+    public ExportTexturesRequest(File exportLocationFile)
     {
-        this(exportLocationFile, getExportSettingsFromProject(), callback);
+        this(exportLocationFile, getExportSettingsFromProject());
     }
 
     private static @NotNull ExportSettings getExportSettingsFromProject()
@@ -78,10 +76,10 @@ public class ExportTexturesRequest implements ImageBasedGraphicsRequest
         // Includes textures is shouldSaveTextures is true
         renderable.saveGLTF(
             Objects.requireNonNull(exportLocationFile.getParentFile(), "Export location must be an absolute file path."),
-            exportLocationFile.getName(), settings, monitor, this::onSaveComplete, e -> {});
+            exportLocationFile.getName(), settings, monitor, this::launchViewer, e -> {});
     }
 
-    private void onSaveComplete()
+    private void launchViewer()
     {
         if (settings.shouldOpenViewerOnceComplete())
         {
@@ -89,11 +87,10 @@ public class ExportTexturesRequest implements ImageBasedGraphicsRequest
             {
                 Kintsugi3DViewerLauncher.launchViewer(exportLocationFile);
             }
-            catch (IOException|RuntimeException e)
+            catch (IOException | RuntimeException e)
             {
                 Global.state().getProjectModel().error("Error launching Kintsugi 3D Viewer", e);
             }
         }
-        callback.run();
     }
 }
