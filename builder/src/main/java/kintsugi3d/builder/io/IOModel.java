@@ -467,7 +467,8 @@ public class IOModel implements IO
 
         progressMonitor.setStageCount(1);
         progressMonitor.setStage(0, "Saving project...");
-        progressMonitor.setFinishingUpText("This shouldn't take long...");
+        progressMonitor.setMaxProgress(2.0);
+        progressMonitor.setProgress(0.0, "Saving project...");
 
         copyMasks();
         copyModelAndTextures();
@@ -521,13 +522,24 @@ public class IOModel implements IO
             /* defaults */ new ExportSettings(),
             progressMonitor, () ->
             {
+                progressMonitor.setProgress(1.0, "Saving textures...");
+
                 // Save textures and basis funtions (will be deferred to graphics thread).
-                handler.saveAllMaterialFiles(getLoadedViewSet().getSupportingFilesDirectory(), finishedCallback, errorCallback);
+                handler.saveAllMaterialFiles(getLoadedViewSet().getSupportingFilesDirectory(),
+                    () ->
+                    {
+                        progressMonitor.setStage(1, "Project saved.");
+                        progressMonitor.setProgress(2.0, "Finished!");
+                        finishedCallback.run();
+                    },
+                    e ->
+                    {
+                        progressMonitor.fail(e);
+                        errorCallback.accept(e);
+                    });
 
                 // Add to recent files
                 RecentProjects.getInstance().addToRecentFiles(projectFile.getAbsolutePath());
-
-                progressMonitor.setStage(1, "Project saved.");
             },
             errorCallback);
     }
