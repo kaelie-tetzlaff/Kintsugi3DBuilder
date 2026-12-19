@@ -50,6 +50,7 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.function.Consumer;
 
 /**
  * Project model with all the JavaFX properties and bindings.
@@ -302,11 +303,11 @@ public class ObservableProjectModel extends ProjectModelBase<
     }
 
     @Override
-    public final void confirmClose(String text, Runnable onClose)
+    public final void confirmClose(String text, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
         if (FrontendIO.confirmClose(text))
         {
-            Global.io().closeProject(onClose);
+            Global.io().closeProject(finishedCallback, errorCallback);
         }
     }
 

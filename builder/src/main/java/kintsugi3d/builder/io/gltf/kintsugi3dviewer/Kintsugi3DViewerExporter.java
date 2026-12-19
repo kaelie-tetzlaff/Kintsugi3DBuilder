@@ -25,6 +25,7 @@ import kintsugi3d.builder.resources.project.texture.TextureResources;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
+import java.io.IOException;
 
 /**
  * Exports just what is needed for Kintsugi 3D Viewer
@@ -90,7 +91,7 @@ public class Kintsugi3DViewerExporter extends PBRExporter
     }
 
     @Override
-    public final void saveAdditionalTextures(File outputDirectory)
+    public final void saveAdditionalTextures(File outputDirectory) throws IOException
     {
         // Check if we need to fallback to PNG to ensure alpha channels exist.
         String format = determineFileFormat(getTextureFileFormat(), true);

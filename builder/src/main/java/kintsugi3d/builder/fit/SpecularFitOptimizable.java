@@ -24,13 +24,13 @@ import kintsugi3d.builder.fit.normal.NormalOptimization;
 import kintsugi3d.builder.fit.roughness.RoughnessOptimization;
 import kintsugi3d.builder.fit.settings.ReadonlyBasisOptimizationSettings;
 import kintsugi3d.builder.fit.settings.ReadonlyNormalOptimizationSettings;
-import kintsugi3d.builder.resources.project.texture.ReadonlyTextureSet;
-import kintsugi3d.gl.interactive.ShaderResources;
-import kintsugi3d.gl.interactive.ShaderProgramFactory;
 import kintsugi3d.builder.resources.project.texture.ReadonlyTextureResourcesBase;
+import kintsugi3d.builder.resources.project.texture.ReadonlyTextureSet;
 import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.gl.core.*;
 import kintsugi3d.gl.interactive.ProgressMonitor;
+import kintsugi3d.gl.interactive.ShaderProgramFactory;
+import kintsugi3d.gl.interactive.ShaderResources;
 import kintsugi3d.gl.interactive.UserCancellationException;
 import kintsugi3d.gl.stream.GraphicsStream;
 import kintsugi3d.gl.stream.GraphicsStreamResource;
@@ -523,9 +523,15 @@ public final class SpecularFitOptimizable<ContextType extends Context<ContextTyp
 
         if (debugDirectory != null)
         {
-
-            saveTexture(StandardTexture.NORMAL_MAP, "PNG", debugDirectory,
-                TextureResources.getTextureFilename(StandardTexture.NORMAL_MAP, "PNG"));
+            try
+            {
+                saveTexture(StandardTexture.NORMAL_MAP, "PNG", debugDirectory,
+                    TextureResources.getTextureFilename(StandardTexture.NORMAL_MAP, "PNG"));
+            }
+            catch (IOException e)
+            {
+                LOG.error("Error occurred while saving normal map:", e);
+            }
         }
 
         if (errorCalculator.getReport().getError() > errorCalculator.getReport().getPreviousError())

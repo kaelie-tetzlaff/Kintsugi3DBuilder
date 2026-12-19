@@ -53,11 +53,12 @@ public class EventDispatcher<ListenerType, EventType> implements EventListeners<
         {
             for (ListenerType listener : listeners)
             {
+                //noinspection ErrorNotRethrown
                 try
                 {
                     notifyMethod.accept(listener, event);
                 }
-                catch (RuntimeException e)
+                catch (RuntimeException|AssertionError e)
                 {
                     LOG.error(e.getMessage(), e);
                 }

@@ -33,6 +33,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class TestingProjectModel extends ProjectModelBase<SerializableCameraSettings, SerializableEnvironmentSettings,
     SerializableLightGroupSettings<ObservableLightSettings>, ObservableLightSettings, SerializableObjectPoseSettings>
@@ -178,9 +179,9 @@ public class TestingProjectModel extends ProjectModelBase<SerializableCameraSett
     }
 
     @Override
-    public final void confirmClose(String text, Runnable onClose)
+    public final void confirmClose(String text, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        new Thread(onClose).start();
+        Global.io().closeProject(finishedCallback, errorCallback);
     }
 
     @Override

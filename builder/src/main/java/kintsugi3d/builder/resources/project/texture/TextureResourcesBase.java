@@ -143,14 +143,14 @@ public abstract class TextureResourcesBase<ContextType extends Context<ContextTy
         getTextures().get(key).load(newTextureFile, true);
 
         // Save project so that the new texture is saved to disk and to ensure saved project consistency.
-        Global.io().saveProject(() ->
+        // Should resolve synchronously -- saveProject is only asynchronous if called from a non-rendering thread.
+        Global.io().saveProjectSynchronous();
+
+        // Don't notify observers until after project is saved so that i.e. thumbnails are refreshed.
+        if (texturesObservable != null)
         {
-            // Don't notify observers until after project is saved so that i.e. thumbnails are refreshed.
-            if (texturesObservable != null)
-            {
-                texturesObservable.notify(new MappedChange<>(Type.MODIFIED, key.name, key));
-            }
-        });
+            texturesObservable.notify(new MappedChange<>(Type.MODIFIED, key.name, key));
+        }
     }
 
     @Override
@@ -171,15 +171,14 @@ public abstract class TextureResourcesBase<ContextType extends Context<ContextTy
         validateMutableBasisWeightResources().replaceWeightMapWithSpecificFile(material.getName(), newTextureFile);
 
         // Save project so that the new weightmap is saved to disk and to ensure saved project consistency.
-        Global.io().saveProject(() ->
+        Global.io().saveProjectSynchronous();
+
+        // Don't notify observers until after project is saved so that i.e. thumbnails are refreshed.
+        if (texturesObservable != null)
         {
-            // Don't notify observers until after project is saved so that i.e. thumbnails are refreshed.
-            if (texturesObservable != null)
-            {
-                texturesObservable.notify(new MappedChange<>(Type.MODIFIED,
-                    BasisWeightResources.getUnpackedWeightMapName(material.getName()), new WeightmapTextureInfo(material)));
-            }
-        });
+            texturesObservable.notify(new MappedChange<>(Type.MODIFIED,
+                BasisWeightResources.getUnpackedWeightMapName(material.getName()), new WeightmapTextureInfo(material)));
+        }
     }
 
     @Override

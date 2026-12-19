@@ -119,8 +119,7 @@ public class ExportModelController extends ProjectSettingsControllerBase
             exportLocationFile = objFileChooser.showSaveDialog(root.getScene().getWindow());
             if (exportLocationFile != null)
             {
-                return Rendering.getRequestQueue().addImageBasedGraphicsRequest(new ExportTexturesRequest(
-                    exportLocationFile,
+                return Rendering.getRequestQueue().addImageBasedGraphicsRequest(new ExportTexturesRequest(exportLocationFile),
                     () ->
                     {
                         // Display message when all textures have been saved on graphics thread.
@@ -133,7 +132,8 @@ public class ExportModelController extends ProjectSettingsControllerBase
                             saveInfo.setHeaderText(exportLocationFile.getName());
                             saveInfo.show();
                         });
-                    }));
+                    },
+                    e -> error("Error exporting model", e.getMessage()));
             }
             else
             {

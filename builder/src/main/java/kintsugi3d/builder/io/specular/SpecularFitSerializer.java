@@ -74,10 +74,12 @@ public final class SpecularFitSerializer
 
     public static void serializeBasisFunctions(
         int microfacetDistributionResolution, @NotNull MaterialBasis basis, File outputDirectory, @Nullable String filenameOverride)
+        throws IOException
     {
         // Text file format
-        try (PrintStream out = new PrintStream(new File(outputDirectory,
-            filenameOverride != null ? filenameOverride : BasisResources.getBasisFunctionsFilename()), StandardCharsets.UTF_8))
+        PrintStream out = new PrintStream(new File(outputDirectory,
+            filenameOverride != null ? filenameOverride : BasisResources.getBasisFunctionsFilename()), StandardCharsets.UTF_8);
+        try (out)
         {
             for (BasisMaterialInfo material : basis.getMaterials())
             {
@@ -159,9 +161,10 @@ public final class SpecularFitSerializer
                 out.print('\n');
             }
         }
-        catch (IOException e)
+
+        if (out.checkError())
         {
-            LOG.error("An error occurred saving basis functions:", e);
+            throw new IOException("An error occurred writing basis functions to file.");
         }
     }
 
