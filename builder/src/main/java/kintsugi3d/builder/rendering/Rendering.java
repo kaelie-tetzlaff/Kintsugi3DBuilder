@@ -200,7 +200,7 @@ public final class Rendering
         {
             // Runs immediately, bypasses queue.
             runnable.run();
-            finishedCallback.run();
+            notifyCallback(finishedCallback);
         }
         else
         {
