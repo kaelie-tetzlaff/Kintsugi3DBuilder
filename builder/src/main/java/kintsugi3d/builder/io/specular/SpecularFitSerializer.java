@@ -77,8 +77,9 @@ public final class SpecularFitSerializer
         throws IOException
     {
         // Text file format
-        try (PrintStream out = new PrintStream(new File(outputDirectory,
-            filenameOverride != null ? filenameOverride : BasisResources.getBasisFunctionsFilename()), StandardCharsets.UTF_8))
+        PrintStream out = new PrintStream(new File(outputDirectory,
+            filenameOverride != null ? filenameOverride : BasisResources.getBasisFunctionsFilename()), StandardCharsets.UTF_8);
+        try (out)
         {
             for (BasisMaterialInfo material : basis.getMaterials())
             {
@@ -159,11 +160,11 @@ public final class SpecularFitSerializer
 
                 out.print('\n');
             }
+        }
 
-            if (out.checkError())
-            {
-                throw new IOException("An error occurred writing basis functions to file.");
-            }
+        if (out.checkError())
+        {
+            throw new IOException("An error occurred writing basis functions to file.");
         }
     }
 
