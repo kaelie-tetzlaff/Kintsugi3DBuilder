@@ -167,44 +167,46 @@ public abstract class CacheModelBase implements CacheModel
     {
         Global.state().getProjectModel().confirmClose(
             "Deleting the entire cache requires the current project to be closed.  Are you sure you want to close the current project?",
-        () ->
-        {
-            // Project should now be closed; safe to delete everything.
-            Map<File, Consumer<File[]>> deleteMethods = getDeleteMethods();
-
-            new Thread(() ->
+            () ->
             {
-                try
-                {
-                    if (cacheCleanupInProgress.compareAndSet(false, true))
-                    {
-                        try
-                        {
-                            for (var entry : deleteMethods.entrySet())
-                            {
-                                clearCache(entry.getKey(), entry.getValue());
-                            }
-                        }
-                        finally
-                        {
-                            cacheCleanupInProgress.set(false);
-                        }
+                // Project should now be closed; safe to delete everything.
+                Map<File, Consumer<File[]>> deleteMethods = getDeleteMethods();
 
-                        // Refresh the cache size again to display the final reduced size (should be zero in theory).
-                        // Force a refresh if a cache size calculation is in progress to make sure that it doesn't get stuck on stale data.
-                        requestCacheSizeRefresh();
-                    }
-                    else
-                    {
-                        warnConcurrentCleanup();
-                    }
-                }
-                catch (IOException e)
+                new Thread(() ->
                 {
-                    handleCacheCleanupError(e);
-                }
-            }, "Clear Cache").start();
-        });
+                    try
+                    {
+                        if (cacheCleanupInProgress.compareAndSet(false, true))
+                        {
+                            try
+                            {
+                                for (var entry : deleteMethods.entrySet())
+                                {
+                                    clearCache(entry.getKey(), entry.getValue());
+                                }
+                            }
+                            finally
+                            {
+                                cacheCleanupInProgress.set(false);
+                            }
+
+                            // Refresh the cache size again to display the final reduced size (should be zero in theory).
+                            // Force a refresh if a cache size calculation is in progress to make sure that it doesn't get stuck on stale data.
+                            requestCacheSizeRefresh();
+                        }
+                        else
+                        {
+                            warnConcurrentCleanup();
+                        }
+                    }
+                    catch (IOException e)
+                    {
+                        handleCacheCleanupError(e);
+                    }
+                }, "Clear Cache").start();
+            },
+            e -> Global.state().getProjectModel().error(
+                "An error occurred while closing the project.  The cache cannot be cleared while the project is open.", e));
     }
 
     private static void clearCache(@NotNull File directory, @NotNull Consumer<File[]> deleteMethod) throws IOException

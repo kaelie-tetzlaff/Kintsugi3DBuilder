@@ -20,6 +20,7 @@ import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.core.FramebufferSize;
 import kintsugi3d.gl.interactive.InteractiveRenderable;
 import kintsugi3d.gl.window.FramebufferCanvas;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Consumer;
@@ -28,12 +29,12 @@ public interface RenderableManager<ContextType extends Context<ContextType>, Ren
     extends InteractiveRenderable<ContextType>
 {
     boolean isRenderableLoaded();
-
-    @Nullable RenderableType getMainRenderable();
-    void addMainRenderableLoadCallback(Consumer<InteractiveRenderable<? extends Context<?>>> callback);
+    @Nullable RenderableType tryGetMainRenderable();
+    @NotNull ImageBasedRenderable<ContextType> getMainRenderable();
 
     void addRenderView(ShaderInfo shader, FramebufferSize viewSize,
                        int safeLeftPadding, int safeTopPadding, int safeRightPadding, int safeBottomPadding,
                        Consumer<FramebufferCanvas<?>> framebufferCallback);
     void removeRenderView(ShaderInfo shader);
+
 }

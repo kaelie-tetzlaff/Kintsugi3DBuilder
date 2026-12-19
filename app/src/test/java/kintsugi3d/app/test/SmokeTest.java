@@ -370,16 +370,24 @@ public class SmokeTest
         LOG.debug("Closing project...");
 
         AtomicBoolean open = new AtomicBoolean(true);
-        Global.io().closeProject(() -> open.set(false));
+        AtomicReference<Throwable> error = new AtomicReference<>();
+        Global.io().closeProject(() -> open.set(false), e -> error.compareAndSet(null, e));
 
         LOG.debug("Waiting for project to close...");
 
-        while (open.get())
+        while (open.get() && error.get() == null)
         {
             Thread.onSpinWait();
         }
 
-        LOG.debug("Project is now closed.");
+        if (error.get() != null)
+        {
+            fail("Unexpected error closing project.", error.get());
+        }
+        else
+        {
+            LOG.debug("Project is now closed.");
+        }
     }
 
     private static void runSpecularFit()
@@ -421,7 +429,7 @@ public class SmokeTest
     private static void saveProject() throws IOException
     {
         int originalSaveCount = SAVE_COUNTER.get();
-        Global.io().saveProject();
+        Global.io().saveProjectQuiet();
         waitFor(() -> SAVE_COUNTER.get() > originalSaveCount, "save");
     }
 
@@ -885,13 +893,27 @@ public class SmokeTest
 
         EXPORT_FINISHED.set(false);
         File newFile = new File("test-output/export-output",String.format("%s.k3d",testName));
-        Rendering.getRequestQueue().addImageBasedGraphicsRequest(new ExportTexturesRequest(newFile, settings, () ->
-        {
-            LOG.info("Project Exported");
-            EXPORT_FINISHED.set(true);
-        }));
+
+        AtomicReference<Throwable> error = new AtomicReference<>();
+
+        Rendering.getRequestQueue().addImageBasedGraphicsRequest(new ExportTexturesRequest(newFile, settings),
+            () ->
+            {
+                LOG.info("Project Exported");
+                EXPORT_FINISHED.set(true);
+            },
+            e ->
+            {
+                error.compareAndSet(null, e);
+                EXPORT_FINISHED.set(true);
+            });
 
         waitForExport();
+
+        if (error.get() != null)
+        {
+            fail("Unexpected error exporting project.", error.get());
+        }
     }
 
     private static void testFitLightCalibration(File projectFile, String imageDirectory)

@@ -226,7 +226,7 @@ public abstract class SpecularDecompositionBase implements SpecularDecomposition
     }
 
     @Override
-    public final void saveBasisFunctions(File outputDirectory)
+    public final void saveBasisFunctions(File outputDirectory) throws IOException
     {
         getMaterialBasis().save(outputDirectory, null);
     }

@@ -63,6 +63,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
@@ -555,10 +556,9 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
                 logErrors = false; // Suppress recurring errors
             }
         }
-        catch (Error e)
+        catch (AssertionError e)
         {
             LOG.error("Error during draw call", e);
-            //noinspection ProhibitedExceptionThrown
             throw e;
         }
     }
@@ -683,51 +683,43 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
 
     @Override
     public final void saveGLTF(
-        @NotNull File outputDirectory, @NotNull String filename, @NotNull ExportSettings settings, @Nullable Runnable finishedCallback,
-        @NotNull ProgressMonitor progressMonitor)
+        @NotNull File outputDirectory, @NotNull String filename, @NotNull ExportSettings settings,
+        @NotNull ProgressMonitor progressMonitor, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
+        throws IOException
     {
         LOG.info("Starting glTF export...");
 
         progressMonitor.setProcessName("Model Export");
         progressMonitor.setStageCount(1);
 
-        try
+        updateWorldSpaceDefinition();
+
+        Matrix4 transform = sceneModel.getFullModelMatrix();
+
+        // Scale to imported scale from the photogrammetry project if that exists, otherwise at the original, raw scale
+        // ViewSet should default to scale of 1.0 if nothing was imported.
+        transform = Matrix4.scale(getViewSet().getObjectScale()).times(transform);
+
+        ReadonlyTextureResources<ContextType> textureResources = getResources().getTextureResources();
+
+        ModelExporter exporter = ModelExporter.fromVertexGeometry(getGeometry(), transform);
+        settings.applyToExporter(exporter, textureResources, filename);
+
+        outputDirectory.mkdirs();
+        File modelFile = new File(outputDirectory, filename);
+
+        if (settings.shouldSaveTextures())
         {
-            updateWorldSpaceDefinition();
-
-            Matrix4 transform = sceneModel.getFullModelMatrix();
-
-            // Scale to imported scale from the photogrammetry project if that exists, otherwise at the original, raw scale
-            // ViewSet should default to scale of 1.0 if nothing was imported.
-            transform = Matrix4.scale(getViewSet().getObjectScale()).times(transform);
-
-            ReadonlyTextureResources<ContextType> textureResources = getResources().getTextureResources();
-
-            ModelExporter exporter = ModelExporter.fromVertexGeometry(getGeometry(), transform);
-            settings.applyToExporter(exporter, textureResources, filename);
-
-            outputDirectory.mkdirs();
-            File modelFile = new File(outputDirectory, filename);
-
-            if (settings.shouldSaveTextures())
-            {
-                exporter.exportWithTextures(modelFile, finishedCallback);
-            }
-            else  // not saving textures
-            {
-                exporter.exportModelOnly(modelFile);
-
-                if (finishedCallback != null)
-                {
-                    finishedCallback.run();
-                }
-            }
-
-            LOG.info("DONE!");
+            exporter.exportWithTextures(modelFile, finishedCallback, errorCallback);
         }
-        catch (IOException e)
+        else  // not saving textures
         {
-            LOG.error("Error occurred during glTF export:", e);
+            exporter.exportModelOnly(modelFile);
+
+            // Don't try to catch exceptions from finishedCallback -- just let them propagate to the caller.
+            finishedCallback.run();
         }
+
+        LOG.info("DONE!");
     }
 }

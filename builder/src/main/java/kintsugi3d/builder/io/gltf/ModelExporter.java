@@ -34,12 +34,14 @@ import kintsugi3d.gl.vecmath.Matrix4;
 import kintsugi3d.gl.vecmath.Vector3;
 import kintsugi3d.gl.vecmath.Vector4;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.FloatBuffer;
+import java.util.function.Consumer;
 
 
 /* TODO possibly refactor ModelExporter and MaterialExporter into an abstract Exporter class using
@@ -48,6 +50,8 @@ import java.nio.FloatBuffer;
  */
 public final class ModelExporter
 {
+    private static final Logger LOG = LoggerFactory.getLogger(ModelExporter.class);
+
     private final GltfAssetV2 asset;
 
     private MaterialExporter materialExporter;
@@ -104,23 +108,29 @@ public final class ModelExporter
         });
     }
 
-    public void exportWithTextures(@NotNull File modelFile, @Nullable Runnable finishedCallback) throws IOException
+    /**
+     * Model is always saved synchronously.
+     * Textures may be saved synchronously or asynchronously depending on whether this is called from the rendering thread or not.
+     * Rendering.runNowOrLater() is used to ensure that the texture export runs on the rendering thread and
+     * decide whether it will be synchronous or asynchronous.
+     * @param modelFile
+     * @param finishedCallback If called from the rendering thread, the callback will be synchronous.
+     *                         If called from a non-rendering thread, the callback will be asynchronous.
+     * @param errorCallback    If called from a non-rendering thread, this callback will be invoked if an exception is throw.
+     *                         It will typically not be invoked if called from the rendering thread since exceptions will be thrown directly.
+     * @throws IOException
+     */
+    public void exportWithTextures(@NotNull File modelFile, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
+        throws IOException
     {
         exportModelOnly(modelFile);
 
         if (materialExporter.getTextureResources() != null)
         {
-            Rendering.runLater(() ->
-            {
-                exportTextures(modelFile.getParentFile());
-
-                if (finishedCallback != null)
-                {
-                    finishedCallback.run();
-                }
-            });
+            // Use runNowOrLater rather than runLater so that when this is part of a larger rendering thread operation it runs immediately.
+            Rendering.runNowOrLaterThrowing(() -> exportTextures(modelFile.getParentFile()), finishedCallback, errorCallback);
         }
-        else if (finishedCallback != null) // not saving textures
+        else
         {
             finishedCallback.run();
         }
@@ -139,7 +149,7 @@ public final class ModelExporter
         }
     }
 
-    private void exportTextures(File outputDirectory)
+    private void exportTextures(File outputDirectory) throws IOException
     {
         materialExporter.export(outputDirectory);
     }

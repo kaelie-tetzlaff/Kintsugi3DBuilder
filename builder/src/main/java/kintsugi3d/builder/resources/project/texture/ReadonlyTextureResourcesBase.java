@@ -80,25 +80,18 @@ public abstract class ReadonlyTextureResourcesBase<ContextType extends Context<C
     }
 
     @Override
-    public final void saveTexture(String texName, String format, File outputDirectory, @Nullable String filenameOverride)
+    public final void saveTexture(String texName, String format, File outputDirectory, @Nullable String filenameOverride) throws IOException
     {
-        try
+        ReadonlyTexture2D<ContextType> tex = getTexture(texName);
+        if (tex != null)
         {
-            ReadonlyTexture2D<ContextType> tex = getTexture(texName);
-            if (tex != null)
-            {
-                tex.getColorTextureReader().saveToFile(format, new File(outputDirectory,
-                    filenameOverride != null ? filenameOverride : BasisResources.getBasisFunctionsFilename()));
-            }
-        }
-        catch (IOException e)
-        {
-            LOG.error("An error occurred saving texture: {}", texName, e);
+            tex.getColorTextureReader().saveToFile(format, new File(outputDirectory,
+                filenameOverride != null ? filenameOverride : BasisResources.getBasisFunctionsFilename()));
         }
     }
 
     @Override
-    public final void savePackedWeightMaps(@NotNull String format, File outputDirectory, String filenamePrefix)
+    public final void savePackedWeightMaps(@NotNull String format, File outputDirectory, String filenamePrefix) throws IOException
     {
         ReadonlyBasisWeightResources<ContextType> weightResources = getBasisWeightResources();
         if (weightResources != null)
@@ -109,7 +102,7 @@ public abstract class ReadonlyTextureResourcesBase<ContextType extends Context<C
     }
 
     @Override
-    public final void saveUnpackedWeightMaps(String format, File outputDirectory, String filenamePrefix)
+    public final void saveUnpackedWeightMaps(String format, File outputDirectory, String filenamePrefix) throws IOException
     {
         ReadonlyBasisWeightResources<ContextType> weightResources = getBasisWeightResources();
         if (weightResources != null)
@@ -119,7 +112,7 @@ public abstract class ReadonlyTextureResourcesBase<ContextType extends Context<C
     }
 
     @Override
-    public final void saveUnpackedWeightMaps(String format, File outputDirectory)
+    public final void saveUnpackedWeightMaps(String format, File outputDirectory) throws IOException
     {
         ReadonlyBasisWeightResources<ContextType> weightResources = getBasisWeightResources();
         if (weightResources != null)
@@ -129,7 +122,7 @@ public abstract class ReadonlyTextureResourcesBase<ContextType extends Context<C
     }
 
     @Override
-    public final void saveBasisFunctions(File outputDirectory, String filenameOverride)
+    public final void saveBasisFunctions(File outputDirectory, String filenameOverride) throws IOException
     {
         ReadonlyBasisResources<ContextType> basisResources = getBasisResources();
         if (basisResources != null)

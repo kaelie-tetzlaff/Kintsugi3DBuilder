@@ -214,13 +214,18 @@ public final class FrontendIO
                         saveInfo.setHeaderText(projectFile.getName());
                         saveInfo.show();
                     });
-                });
+                }, FrontendIO::saveError);
             }
             catch (RuntimeException | IOException e)
             {
-                ExceptionHandling.error("An error occurred saving project", e);
+                saveError(e);
             }
         }
+    }
+
+    private static void saveError(Throwable e)
+    {
+        ExceptionHandling.error("An error occurred saving project", e);
     }
 
     /**

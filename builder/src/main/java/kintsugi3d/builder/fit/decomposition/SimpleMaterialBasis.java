@@ -21,6 +21,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -183,7 +184,7 @@ public class SimpleMaterialBasis implements MutableMaterialBasis
     }
 
     @Override
-    public final void save(File outputDirectory, String filenameOverride)
+    public final void save(File outputDirectory, String filenameOverride) throws IOException
     {
         SpecularFitSerializer.serializeBasisFunctions(specularResolution, this, outputDirectory, filenameOverride);
     }

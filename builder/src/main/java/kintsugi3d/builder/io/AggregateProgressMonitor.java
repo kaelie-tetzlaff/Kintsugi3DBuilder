@@ -18,12 +18,16 @@ package kintsugi3d.builder.io;
 import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
 import org.jetbrains.annotations.NotNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Collection;
 
 class AggregateProgressMonitor implements ProgressMonitor
 {
+    private static final Logger LOG = LoggerFactory.getLogger(AggregateProgressMonitor.class);
+
     private final Collection<ProgressMonitor> subMonitors = new ArrayList<>(8);
 
     final void addSubMonitor(@NotNull ProgressMonitor monitor)
@@ -36,7 +40,15 @@ class AggregateProgressMonitor implements ProgressMonitor
     {
         for (ProgressMonitor monitor : subMonitors)
         {
-            monitor.allowUserCancellation();
+            //noinspection ErrorNotRethrown
+            try
+            {
+                monitor.allowUserCancellation();
+            }
+            catch (RuntimeException|AssertionError e)
+            {
+                LOG.error("Error occurred while allowing user cancellation.", e);
+            }
         }
     }
 
@@ -45,7 +57,15 @@ class AggregateProgressMonitor implements ProgressMonitor
     {
         for (ProgressMonitor monitor : subMonitors)
         {
-            monitor.cancelComplete(e);
+            //noinspection ErrorNotRethrown
+            try
+            {
+                monitor.cancelComplete(e);
+            }
+            catch (RuntimeException|AssertionError e2)
+            {
+                LOG.error("Error occurred while notifying a monitor that process cancellation is complete.", e2);
+            }
         }
     }
 
@@ -54,7 +74,15 @@ class AggregateProgressMonitor implements ProgressMonitor
     {
         for (ProgressMonitor monitor : subMonitors)
         {
-            monitor.start();
+            //noinspection ErrorNotRethrown
+            try
+            {
+                monitor.start();
+            }
+            catch (RuntimeException|AssertionError e)
+            {
+                LOG.error("Error occurred while notifying a monitor that a process started.", e);
+            }
         }
     }
 
@@ -63,7 +91,15 @@ class AggregateProgressMonitor implements ProgressMonitor
     {
         for (ProgressMonitor monitor : subMonitors)
         {
-            monitor.setProcessName(processName);
+            //noinspection ErrorNotRethrown
+            try
+            {
+                monitor.setProcessName(processName);
+            }
+            catch (RuntimeException|AssertionError e)
+            {
+                LOG.error("Error occurred while notifying a monitor of the current process name.", e);
+            }
         }
     }
 
@@ -72,7 +108,15 @@ class AggregateProgressMonitor implements ProgressMonitor
     {
         for (ProgressMonitor monitor : subMonitors)
         {
-            monitor.setStageCount(count);
+            //noinspection ErrorNotRethrown
+            try
+            {
+                monitor.setStageCount(count);
+            }
+            catch (RuntimeException|AssertionError e)
+            {
+                LOG.error("Error occurred while notifying a monitor of the current process's stage count.", e);
+            }
         }
     }
 
@@ -81,7 +125,15 @@ class AggregateProgressMonitor implements ProgressMonitor
     {
         for (ProgressMonitor monitor : subMonitors)
         {
-            monitor.setStage(stage, message);
+            //noinspection ErrorNotRethrown
+            try
+            {
+                monitor.setStage(stage, message);
+            }
+            catch (RuntimeException|AssertionError e)
+            {
+                LOG.error("Error occurred while notifying a monitor of the current process's stage.", e);
+            }
         }
     }
 
@@ -90,7 +142,15 @@ class AggregateProgressMonitor implements ProgressMonitor
     {
         for (ProgressMonitor monitor : subMonitors)
         {
-            monitor.advanceStage(message);
+            //noinspection ErrorNotRethrown
+            try
+            {
+                monitor.advanceStage(message);
+            }
+            catch (RuntimeException|AssertionError e)
+            {
+                LOG.error("Error occurred while notifying a monitor that a process has advanced to the next stage.", e);
+            }
         }
     }
 
@@ -99,7 +159,15 @@ class AggregateProgressMonitor implements ProgressMonitor
     {
         for (ProgressMonitor monitor : subMonitors)
         {
-            monitor.setMaxProgress(maxProgress);
+            //noinspection ErrorNotRethrown
+            try
+            {
+                monitor.setMaxProgress(maxProgress);
+            }
+            catch (RuntimeException|AssertionError e)
+            {
+                LOG.error("Error occurred while notifying a monitor of the current process's maximum progress.", e);
+            }
         }
     }
 
@@ -108,7 +176,15 @@ class AggregateProgressMonitor implements ProgressMonitor
     {
         for (ProgressMonitor monitor : subMonitors)
         {
-            monitor.setProgress(progress, message);
+            //noinspection ErrorNotRethrown
+            try
+            {
+                monitor.setProgress(progress, message);
+            }
+            catch (RuntimeException|AssertionError e)
+            {
+                LOG.error("Error occurred while notifying a monitor of the current process's progress.", e);
+            }
         }
     }
 
@@ -117,7 +193,15 @@ class AggregateProgressMonitor implements ProgressMonitor
     {
         for (ProgressMonitor monitor : subMonitors)
         {
-            monitor.complete();
+            //noinspection ErrorNotRethrown
+            try
+            {
+                monitor.complete();
+            }
+            catch (RuntimeException|AssertionError e)
+            {
+                LOG.error("Error occurred while notifying a monitor that the current process is complete.", e);
+            }
         }
     }
 
@@ -126,7 +210,15 @@ class AggregateProgressMonitor implements ProgressMonitor
     {
         for (ProgressMonitor monitor : subMonitors)
         {
-            monitor.fail(e);
+            //noinspection ErrorNotRethrown
+            try
+            {
+                monitor.fail(e);
+            }
+            catch (RuntimeException|AssertionError ex)
+            {
+                LOG.error("Error occurred while notifying a monitor that the current process has failed.", ex);
+            }
         }
     }
 
@@ -135,7 +227,15 @@ class AggregateProgressMonitor implements ProgressMonitor
     {
         for (ProgressMonitor monitor : subMonitors)
         {
-            monitor.warn(e);
+            //noinspection ErrorNotRethrown
+            try
+            {
+                monitor.warn(e);
+            }
+            catch (RuntimeException|AssertionError ex)
+            {
+                LOG.error("Error occurred while notifying a monitor that the current process emitted a warning.", ex);
+            }
         }
     }
 
@@ -144,7 +244,15 @@ class AggregateProgressMonitor implements ProgressMonitor
     {
         for (ProgressMonitor monitor : subMonitors)
         {
-            monitor.blocked();
+            //noinspection ErrorNotRethrown
+            try
+            {
+                monitor.blocked();
+            }
+            catch (RuntimeException|AssertionError e)
+            {
+                LOG.error("Error occurred while notifying a monitor that the current process is blocked.", e);
+            }
         }
     }
 }

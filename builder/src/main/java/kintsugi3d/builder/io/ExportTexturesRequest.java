@@ -33,18 +33,16 @@ public class ExportTexturesRequest implements ImageBasedGraphicsRequest
 {
     private final File exportLocationFile;
     private final ExportSettings settings;
-    private final Runnable callback;
 
-    public ExportTexturesRequest(File exportLocationFile, ExportSettings settings, Runnable callback)
+    public ExportTexturesRequest(File exportLocationFile, ExportSettings settings)
     {
         this.exportLocationFile = exportLocationFile;
         this.settings = settings;
-        this.callback = callback;
     }
 
-    public ExportTexturesRequest(File exportLocationFile, Runnable callback)
+    public ExportTexturesRequest(File exportLocationFile)
     {
-        this(exportLocationFile, getExportSettingsFromProject(), callback);
+        this(exportLocationFile, getExportSettingsFromProject());
     }
 
     private static @NotNull ExportSettings getExportSettingsFromProject()
@@ -73,14 +71,18 @@ public class ExportTexturesRequest implements ImageBasedGraphicsRequest
     @Override
     public final <ContextType extends Context<ContextType>> void executeRequest(
         @NotNull ReadonlyImageBasedRenderable<ContextType> renderable, @NotNull ProgressMonitor monitor)
+        throws IOException
     {
         // Includes textures is shouldSaveTextures is true
-        renderable.saveGLTF(
+        // This should run on the rendering thread so it should be entirely synchronous.
+        renderable.saveGLTFSynchronous(
             Objects.requireNonNull(exportLocationFile.getParentFile(), "Export location must be an absolute file path."),
-            exportLocationFile.getName(), settings, this::onSaveComplete, monitor);
+            exportLocationFile.getName(), settings, monitor);
+
+        launchViewer();
     }
 
-    private void onSaveComplete()
+    private void launchViewer()
     {
         if (settings.shouldOpenViewerOnceComplete())
         {
@@ -88,11 +90,10 @@ public class ExportTexturesRequest implements ImageBasedGraphicsRequest
             {
                 Kintsugi3DViewerLauncher.launchViewer(exportLocationFile);
             }
-            catch (IOException|RuntimeException e)
+            catch (IOException | RuntimeException e)
             {
                 Global.state().getProjectModel().error("Error launching Kintsugi 3D Viewer", e);
             }
         }
-        callback.run();
     }
 }

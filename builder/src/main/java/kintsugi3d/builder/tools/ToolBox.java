@@ -80,10 +80,9 @@ public final class ToolBox implements CanvasListener
         {
             LOG.error("An error occurred handling scroll event", e);
         }
-        catch (Error e)
+        catch (AssertionError e)
         {
             LOG.error("An error occurred handling scroll event", e);
-            //noinspection ProhibitedExceptionThrown
             throw e;
         }
     }
@@ -107,10 +106,9 @@ public final class ToolBox implements CanvasListener
         {
             LOG.error("Error handling event", e);
         }
-        catch (Error e)
+        catch (AssertionError e)
         {
             LOG.error("Error handling event", e);
-            //noinspection ProhibitedExceptionThrown
             throw e;
         }
     }
@@ -130,10 +128,9 @@ public final class ToolBox implements CanvasListener
         {
             LOG.error("Error handling event", e);
         }
-        catch (Error e)
+        catch (AssertionError e)
         {
             LOG.error("Error handling event", e);
-            //noinspection ProhibitedExceptionThrown
             throw e;
         }
     }
@@ -160,10 +157,9 @@ public final class ToolBox implements CanvasListener
             {
                 LOG.error("Error handling event", e);
             }
-            catch (Error e)
+            catch (AssertionError e)
             {
                 LOG.error("Error handling event", e);
-                //noinspection ProhibitedExceptionThrown
                 throw e;
             }
         }
@@ -193,10 +189,9 @@ public final class ToolBox implements CanvasListener
         {
             LOG.error("Error handling event", e);
         }
-        catch (Error e)
+        catch (AssertionError e)
         {
             LOG.error("Error handling event", e);
-            //noinspection ProhibitedExceptionThrown
             throw e;
         }
     }

@@ -18,6 +18,7 @@ package kintsugi3d.builder.fit.decomposition;
 import kintsugi3d.gl.core.*;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.function.IntFunction;
 
 public interface ReadonlyBasisWeightResources<ContextType extends Context<ContextType>> extends ContextBound<ContextType>, Croppable<BasisWeightResources<ContextType>>
@@ -39,7 +40,7 @@ public interface ReadonlyBasisWeightResources<ContextType extends Context<Contex
      * @param outputDirectory The directory in which to save the textures.
      * @param filenameGenerator Function that produces the filename for each numbered weightmap.
      */
-    void savePacked(int weightsPerImage, String format, File outputDirectory, IntFunction<String> filenameGenerator);
+    void savePacked(int weightsPerImage, String format, File outputDirectory, IntFunction<String> filenameGenerator) throws IOException;
 
     /**
      * Saves unpacked weight map textures to the filesystem in the specified format as grayscale images.
@@ -49,7 +50,7 @@ public interface ReadonlyBasisWeightResources<ContextType extends Context<Contex
      * @param outputDirectory The directory in which to save the textures.
      * @param filenamePrefix  A string to be prepended to each weightmap's filename.
      */
-    void saveUnpacked(String format, File outputDirectory, String filenamePrefix);
+    void saveUnpacked(String format, File outputDirectory, String filenamePrefix) throws IOException;
 
     /**
      * Saves unpacked weight map textures to the filesystem in the specified format as grayscale images, using default filenames.
@@ -58,7 +59,7 @@ public interface ReadonlyBasisWeightResources<ContextType extends Context<Contex
      * @param format          The image format to use.  PNG, JPEG, and TIFF are supported.
      * @param outputDirectory The directory in which to save the textures.
      */
-    default void saveUnpacked(String format, File outputDirectory)
+    default void saveUnpacked(String format, File outputDirectory) throws IOException
     {
         saveUnpacked(format, outputDirectory, "");
     }

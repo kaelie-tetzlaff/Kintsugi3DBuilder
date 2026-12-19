@@ -31,9 +31,10 @@ class ManagedSceneViewport implements SceneViewport
     @Override
     public final @Nullable Object getObjectAtCoordinates(double x, double y)
     {
-        if (renderableManager.getMainRenderable() != null)
+        ViewportRenderable<?> renderable = renderableManager.tryGetMainRenderable();
+        if (renderable != null)
         {
-            return renderableManager.getMainRenderable().getSceneViewport().getObjectAtCoordinates(x, y);
+            return renderable.getSceneViewport().getObjectAtCoordinates(x, y);
         }
         else
         {
@@ -44,9 +45,10 @@ class ManagedSceneViewport implements SceneViewport
     @Override
     public final Vector3 get3DPositionAtCoordinates(double x, double y)
     {
-        if (renderableManager.getMainRenderable() != null)
+        ViewportRenderable<?> renderable = renderableManager.tryGetMainRenderable();
+        if (renderable != null)
         {
-            return renderableManager.getMainRenderable().getSceneViewport().get3DPositionAtCoordinates(x, y);
+            return renderable.getSceneViewport().get3DPositionAtCoordinates(x, y);
         }
         else
         {
@@ -57,9 +59,10 @@ class ManagedSceneViewport implements SceneViewport
     @Override
     public final Vector3 getViewingDirection(double x, double y)
     {
-        if (renderableManager.getMainRenderable() != null)
+        ViewportRenderable<?> renderable = renderableManager.tryGetMainRenderable();
+        if (renderable != null)
         {
-            return renderableManager.getMainRenderable().getSceneViewport().getViewingDirection(x, y);
+            return renderable.getSceneViewport().getViewingDirection(x, y);
         }
         else
         {
@@ -70,9 +73,10 @@ class ManagedSceneViewport implements SceneViewport
     @Override
     public final Vector3 getViewportCenter()
     {
-        if (renderableManager.getMainRenderable() != null)
+        ViewportRenderable<?> renderable = renderableManager.tryGetMainRenderable();
+        if (renderable != null)
         {
-            return renderableManager.getMainRenderable().getSceneViewport().getViewportCenter();
+            return renderable.getSceneViewport().getViewportCenter();
         }
         else
         {
@@ -83,9 +87,10 @@ class ManagedSceneViewport implements SceneViewport
     @Override
     public final Vector2 projectPoint(Vector3 point)
     {
-        if (renderableManager.getMainRenderable() != null)
+        ViewportRenderable<?> renderable = renderableManager.tryGetMainRenderable();
+        if (renderable != null)
         {
-            return renderableManager.getMainRenderable().getSceneViewport().projectPoint(point);
+            return renderable.getSceneViewport().projectPoint(point);
         }
         else
         {
@@ -96,9 +101,10 @@ class ManagedSceneViewport implements SceneViewport
     @Override
     public final float getLightWidgetScale()
     {
-        if (renderableManager.getMainRenderable() != null)
+        ViewportRenderable<?> renderable = renderableManager.tryGetMainRenderable();
+        if (renderable != null)
         {
-            return renderableManager.getMainRenderable().getSceneViewport().getLightWidgetScale();
+            return renderable.getSceneViewport().getLightWidgetScale();
         }
         else
         {

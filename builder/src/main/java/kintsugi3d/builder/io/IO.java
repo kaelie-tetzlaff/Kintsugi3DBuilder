@@ -31,6 +31,8 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 public interface IO
@@ -83,76 +85,191 @@ public interface IO
     @Nullable ReadonlyVertexGeometry getLoadedGeometry();
     @Nullable ReadonlyImageBasedRenderable<?> getMainRenderable();
     ReadonlyImageBasedRenderable<?> getRenderableForShader(ShaderInfo shader);
+
     void requestLoadFromLooseFiles(File newProjectFile, String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions);
+
+    /**
+     * Callback overloads report completion after loading, or failure (including cancellation or a blocked request).
+     * Callbacks must be non-null and may run on any thread. Exceptions thrown by callbacks are logged.
+     */
+    void requestLoadFromLooseFiles(File newProjectFile, String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions,
+        @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback);
+
     void requestHotSwapLooseFiles(String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions);
+
+    /**
+     * Callback overloads report completion after loading, or failure (including cancellation or a blocked request).
+     * Callbacks must be non-null and may run on any thread. Exceptions thrown by callbacks are logged.
+     */
+    void requestHotSwapLooseFiles(String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions,
+        Runnable finishedCallback, Consumer<Throwable> errorCallback);
+
     void requestLoadFromMetashapeModel(File newProjectFile, MetashapeModel model);
+
+    /**
+     * Callback overloads report completion after loading, or failure (including cancellation or a blocked request).
+     * Callbacks must be non-null and may run on any thread. Exceptions thrown by callbacks are logged.
+     */
+    void requestLoadFromMetashapeModel(File newProjectFile, MetashapeModel model,
+        @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback);
+
     void requestLoadExistingProject(File projectFile);
+
+    /**
+     * Callback overloads report completion after loading, or failure (including cancellation or a blocked request).
+     * Callbacks must be non-null and may run on any thread. Exceptions thrown by callbacks are logged.
+     */
+    void requestLoadExistingProject(File projectFile, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback);
+
     File getViewSetFileForProject(File projectFile) throws IOException;
 
+    /**
+     * Callback overloads report completion after loading, or failure (including cancellation or a blocked request).
+     * Callbacks must be non-null and may run on any thread. Exceptions thrown by callbacks are logged.
+     */
     void recalibrateLightIntensity(Runnable finishedCallback, Consumer<Throwable> errorCallback);
 
     void awaitRecalibrateLightIntensity();
 
     /**
      * Saves the project, including textures and glTF model.  If the project file is not a .vset, the .vset will be created in a supporting files directory.
+     * On return, even if the textures and basis materials have been saved yet
+     * (which can happen asynchronously if invoked on a non-rendering thread),
+     * the project itself (including the view set) should be fully written out to disk.
      * @param projectFile The file path for the project.
-     * @param finishedCallback Called after basis materials and textures have finished saving,
+     * @param finishedCallback Called after basis materials and textures have finished saving
      *                         which maybe asynchronous since this requires GPU access.
-     *                         No guarantees are made about which thread the callback will run on.
-     * @return The file path for the .vset (which may match the project name or be in a supporting files directory).
-     *         On return, the textures and basis materials may not have been saved yet (which happens asynchronously),
-     *         but the project itself (including the view set) should be fully written out to disk,
-     *
-     * @throws IOException
+     *                         If called from the rendering thread, the callback will be synchronous.
+     *                         If called from a non-rendering thread, the callback may be synchronous or asynchronous.
+     *                         depending on whether a rendering thread operation is required.
+     * @param errorCallback    If called from a non-rendering thread, this callback may be invoked if an exception is thrown asynchronously.
+     *                         It will typically not be invoked if called from the rendering thread since exceptions will be thrown directly.
+     * @throws IOException On synchronous IO operations that fail.
+     * If called from the rendering thread, all IO operations should be synchronous.
+     * If called from a non-rendering thread, exceptions may be synchronous (throwing from this method) or asynchronous (invoking the error callback).
      */
-    void saveProject(@NotNull File projectFile, @Nullable Runnable finishedCallback) throws IOException;
+    void saveProject(@NotNull File projectFile, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback) throws IOException;
 
     /**
-     * Saves the project, including textures and glTF model.  If the project file is not a .vset, the .vset will be created in a supporting files directory.
+     * Saves the project, including textures and glTF model.
+     * If the project file is not a .vset, the .vset will be created in a supporting files directory.
+     * If this method is called from the rendering thread, it will complete synchronously.
+     * Otherwise, it will try to complete asynchronously, but no exception will be thrown if it cannot complete synchronously.
+     * On return, even if the textures and basis materials have been saved yet
+     * (which can happen asynchronously if invoked on a non-rendering thread),
+     * the project itself (including the view set) should be fully written out to disk.
      * @param projectFile The file path for the project.
-     * @return The file path for the .vset (which may match the project name or be in a supporting files directory).
-     *         On return, the textures and basis materials may not have been saved yet (which happens asynchronously),
-     *         but the project itself (including the view set) should be fully written out to disk,
-     *
-     * @throws IOException
+     * @throws IOException On synchronous IO operations that fail.
+     * If called from the rendering thread, all IO operations should be synchronous.
+     * If called from a non-rendering thread, exceptions may be synchronous (throwing from this method) or asynchronous (silent failure).
      */
-    default void saveProject(@NotNull File projectFile) throws IOException
+    default void saveProjectQuiet(@NotNull File projectFile) throws IOException
     {
-        saveProject(projectFile, null);
+        saveProject(projectFile, () -> {}, e -> {});
     }
 
     /**
      * Saves the project, including textures and glTF model, using the current loaded project filename.
      * If the project file is not a .vset, the .vset will be created in a supporting files directory.
-     * @param finishedCallback Called after basis materials and textures have finished saving,
-     *                         which maybe asynchronous since this requires GPU access.
-     *                         No guarantees are made about which thread the callback will run on.
-     * @return The file path for the .vset (which may match the project name or be in a supporting files directory).
-     *         On return, the textures and basis materials may not have been saved yet (which happens asynchronously),
-     *         but the project itself (including the view set) should be fully written out to disk,
-     * @throws IOException
+     * If this method is called from the rendering thread, it will complete synchronously.
+     * If called from a non-rendering thread and/or is unable to complete synchronously, it will throw an IOException.
+     * @param projectFile The file path for the project.
+     * @throws IOException On all IO operations that fail, or if the save was not able to complete synchronously.
      */
-    default void saveProject(Runnable finishedCallback) throws IOException
+    default void saveProjectSynchronous(@NotNull File projectFile) throws IOException
     {
-        saveProject(validateProjectFile(), finishedCallback);
+        AtomicBoolean finished = new AtomicBoolean(false);
+        AtomicReference<Throwable> error = new AtomicReference<>();
+
+        // Save project to avoid inconsistencies.
+        // Will complete synchronously since we're on the rendering thread.
+        saveProject(projectFile,
+            () -> finished.compareAndSet(false, true),
+            e -> error.compareAndSet(null, e)
+        );
+
+        Throwable throwable = error.get();
+        if (throwable instanceof IOException)
+        {
+            throw (IOException) throwable;
+        }
+        else if (throwable instanceof RuntimeException)
+        {
+            //noinspection ProhibitedExceptionThrown
+            throw (RuntimeException) throwable;
+        }
+        else if (throwable instanceof Error)
+        {
+            //noinspection ProhibitedExceptionThrown
+            throw (Error) throwable;
+        }
+        else if (throwable != null)
+        {
+            throw new IOException("An error occurred while saving the project.", throwable);
+        }
+        else if (!finished.get())
+        {
+            throw new IOException("Project save did not complete synchronously.");
+        }
     }
 
     /**
      * Saves the project, including textures and glTF model, using the current loaded project filename.
      * If the project file is not a .vset, the .vset will be created in a supporting files directory.
-     * @return The file path for the .vset (which may match the project name or be in a supporting files directory).
-     *         On return, the textures and basis materials may not have been saved yet (which happens asynchronously),
-     *         but the project itself (including the view set) should be fully written out to disk,
-     * @throws IOException
+     * On return, even if the textures and basis materials have been saved yet
+     * (which can happen asynchronously if invoked on a non-rendering thread),
+     * the project itself (including the view set) should be fully written out to disk.
+     * @param finishedCallback Called after basis materials and textures have finished saving
+     *                         which maybe asynchronous since this requires GPU access.
+     *                         If called from the rendering thread, the callback will be synchronous.
+     *                         If called from a non-rendering thread, the callback may be synchronous or asynchronous.
+     *                         depending on whether a rendering thread operation is required.
+     * @param errorCallback    If called from a non-rendering thread, this callback may be invoked if an exception is thrown asynchronously.
+     *                         It will typically not be invoked if called from the rendering thread since exceptions will be thrown directly.
+     * @throws IOException On synchronous IO operations that fail.
+     * If called from the rendering thread, all IO operations should be synchronous.
+     * If called from a non-rendering thread, exceptions may be synchronous (throwing from this method) or asynchronous (invoking the error callback).
      */
-    default void saveProject() throws IOException
+    default void saveProject(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback) throws IOException
     {
-        saveProject(validateProjectFile(), null);
+        saveProject(validateProjectFile(), finishedCallback, errorCallback);
+    }
+
+    /**
+     * Saves the project, including textures and glTF model, using the current loaded project filename.
+     * If the project file is not a .vset, the .vset will be created in a supporting files directory.
+     * On return, even if the textures and basis materials have been saved yet
+     * (which can happen asynchronously if invoked on a non-rendering thread),
+     * the project itself (including the view set) should be fully written out to disk.
+     * @throws IOException On synchronous IO operations that fail.
+     * If called from the rendering thread, all IO operations should be synchronous.
+     * If called from a non-rendering thread, exceptions may be synchronous (throwing from this method) or asynchronous (silent failure).
+     */
+    default void saveProjectQuiet() throws IOException
+    {
+        saveProject(validateProjectFile(), () -> {}, e -> {});
+    }
+
+    /**
+     * Saves the project, including textures and glTF model, using the current loaded project filename.
+     * If the project file is not a .vset, the .vset will be created in a supporting files directory.
+     * If this method is called from the rendering thread, it will complete synchronously.
+     * If called from a non-rendering thread and/or is unable to complete synchronously, it will throw an IOException.
+     * @throws IOException On all IO operations that fail, or if the save was not able to complete synchronously.
+     */
+    default void saveProjectSynchronous() throws IOException
+    {
+        saveProjectSynchronous(validateProjectFile());
     }
 
     @Nullable EncodableColorImage loadEnvironmentMap(File environmentMapFile) throws FileNotFoundException;
     void loadBackplate(File backplateFile) throws FileNotFoundException;
 
     void closeProject();
-    void closeProject(Runnable onCloseComplete);
+
+    /**
+     * Callback overloads report completion after loading, or failure (including cancellation or a blocked request).
+     * Callbacks must be non-null and may run on any thread. Exceptions thrown by callbacks are logged.
+     */
+    void closeProject(Runnable finishedCallback, Consumer<Throwable> errorCallback);
 }

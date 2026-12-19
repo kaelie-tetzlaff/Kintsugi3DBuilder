@@ -505,7 +505,11 @@ public final class GraphicsResourcesCommon<ContextType extends Context<ContextTy
         return texturesReplaced;
     }
 
-    public void replaceTextureResources(@Nullable TextureResources<ContextType> newTextureResources)
+    /**
+     * Must be run on the rendering thread.
+     * @param newTextureResources
+     */
+    public void replaceTextureResources(@Nullable TextureResources<ContextType> newTextureResources) throws IOException
     {
         textureResources.close();
         textureResources = newTextureResources == null ? TextureResources.makeNull(context) : newTextureResources;
@@ -513,38 +517,45 @@ public final class GraphicsResourcesCommon<ContextType extends Context<ContextTy
         textureResources.setBasisObservable(basisObservable);
         textureResources.setTexturesObservable(texturesObservable);
 
-        // Save project to avoid inconsistencies.
         try
         {
-            Global.io().saveProject(() ->
-            {
-                if (hasProcessedWeightMaps())
-                {
-                    IntVector2 processedTextureResolution = getProcessedWeightMapResolution();
-                    projectProcessed.notify( new ProjectProcessedEvent(processedTextureResolution.x, processedTextureResolution.y));
-
-                    // Perform reconstruction
-                    //performReconstruction(renderable.getGraphicsResources(), renderable.getGraphicsResources().getSpecularMaterialResources());
-
-                    if (viewSet.getProjectSettings().getBoolean("openViewerOnProcessingComplete"))
-                    {
-                        try
-                        {
-                            Kintsugi3DViewerLauncher.launchViewer(new File(viewSet.getSupportingFilesDirectory(), "model.glb"));
-                        }
-                        catch (IOException | RuntimeException e)
-                        {
-                            Global.state().getProjectModel().error("Error launching Kintsugi 3D Viewer", e);
-                        }
-                    }
-                }
-
-                texturesReplaced.notify(new TexturesReplacedEvent(newTextureResources));
-            });
+            // Save project to avoid inconsistencies.
+            // Will complete synchronously since we're on the rendering thread.
+            Global.io().saveProjectSynchronous();
         }
-        catch (IOException e)
+        finally
         {
-            LOG.error("Error saving project after replacing textures.", e);
+            // Notify that textures were replaced (and processed if applicable) even if saving failed.
+            // The state of the renderer should still be consistent, but will be lost if the project is not saved again successfully.
+            texturesReplaced.notify(new TexturesReplacedEvent(newTextureResources));
+
+            if (hasProcessedWeightMaps())
+            {
+                IntVector2 processedTextureResolution = getProcessedWeightMapResolution();
+                projectProcessed.notify(new ProjectProcessedEvent(processedTextureResolution.x, processedTextureResolution.y));
+
+                // Perform reconstruction
+                //performReconstruction(renderable.getGraphicsResources(), renderable.getGraphicsResources().getSpecularMaterialResources());
+            }
+        }
+
+        // Only try to open Kintsugi 3D Viewer if saving succeeded -- since it reads files off the hard drive,
+        // there's no point if the save didn't go through.
+        if (hasProcessedWeightMaps())
+        {
+            if (viewSet.getProjectSettings().getBoolean("openViewerOnProcessingComplete"))
+            {
+                try
+                {
+                    Kintsugi3DViewerLauncher.launchViewer(new File(viewSet.getSupportingFilesDirectory(), "model.glb"));
+                }
+                catch (IOException | RuntimeException e)
+                {
+                    // An error launching Viewer shouldn't be reported as an error via callbacks.
+                    // The project has Still been successfully processed and saved.
+                    Global.state().getProjectModel().error("Error launching Kintsugi 3D Viewer", e);
+                }
+            }
         }
     }
 

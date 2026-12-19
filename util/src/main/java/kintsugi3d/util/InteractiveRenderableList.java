@@ -84,12 +84,11 @@ public class InteractiveRenderableList<ContextType extends Context<ContextType>,
                 LOG.error("Error while initializing renderable", e);
                 renderables.remove(r);
             }
-            catch (Error e)
+            catch (AssertionError e)
             {
                 LOG.error("Error while initializing renderable", e);
                 renderables.remove(r);
 
-                //noinspection ProhibitedExceptionThrown
                 throw e;
             }
         }

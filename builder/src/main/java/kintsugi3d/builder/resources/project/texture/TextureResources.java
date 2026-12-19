@@ -57,10 +57,11 @@ public interface TextureResources<ContextType extends Context<ContextType>>
      * @param parentDirectory
      * @throws IOException
      */
-    void replaceTextureWithDefaultFile(@NotNull TextureInfo key, @NotNull File parentDirectory) throws IOException;
+    void replaceTextureWithDefaultFile(@NotNull TextureInfo key, @NotNull File parentDirectory)
+        throws IOException;
 
     /**
-     * Replaces a texture by key with a specific file.
+     * Replaces a texture by key with a specific file.  This typically triggers saving the texture to disk.
      * @param key
      * @param newTextureFile
      * @throws IOException
@@ -73,10 +74,11 @@ public interface TextureResources<ContextType extends Context<ContextType>>
      * @param parentDirectory
      * @throws IOException
      */
-    void replaceWeightMapWithDefaultFile(@NotNull BasisMaterialInfo material, @NotNull File parentDirectory) throws IOException;
+    void replaceWeightMapWithDefaultFile(@NotNull BasisMaterialInfo material, @NotNull File parentDirectory)
+        throws IOException;
 
     /**
-     * Replaces a weightmap specified by its associated basis material with a specific file.
+     * Replaces a weightmap specified by its associated basis material with a specific file.  This typically triggers saving the texture to disk.
      * @param material The basis material associated with the texture to refresh.
      * @param newTextureFile
      * @throws IOException
@@ -289,6 +291,7 @@ public interface TextureResources<ContextType extends Context<ContextType>>
             public void saveBasisFunctions(File outputDirectory, String filenameOverride)
             {
             }
+
             @Override
             public void replaceTextureWithSpecificFile(@NotNull TextureInfo key, @NotNull File newTextureFile)
             {

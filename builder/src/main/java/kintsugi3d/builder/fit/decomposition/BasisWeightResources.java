@@ -264,37 +264,23 @@ public class BasisWeightResources<ContextType extends Context<ContextType>>
     }
 
     @Override
-    public final void savePacked(int weightsPerImage, String format, File outputDirectory, @NotNull IntFunction<String> filenameGenerator)
+    public final void savePacked(int weightsPerImage, String format, File outputDirectory, @NotNull IntFunction<String> filenameGenerator) throws IOException
     {
         // Save the packed weight maps for used by external viewer
-        try
-        {
-            // Packed basis materials are assumed to exclude disabled materials; viewers do not expect disabled materials
-            save(weightsPerImage, getActiveMaterialCount(), format, outputDirectory, filenameGenerator);
-        }
-        catch (IOException e)
-        {
-            LOG.error("An error occurred saving unpacked weight maps.", e);
-        }
+        // Packed basis materials are assumed to exclude disabled materials; viewers do not expect disabled materials
+        save(weightsPerImage, getActiveMaterialCount(), format, outputDirectory, filenameGenerator);
     }
 
     @Override
-    public final void saveUnpacked(@NotNull String format, File outputDirectory, String filenamePrefix)
+    public final void saveUnpacked(@NotNull String format, File outputDirectory, String filenamePrefix) throws IOException
     {
         List<? extends BasisMaterialInfo> materialList = basis.getIndexableMaterialList();
 
         // Save the unpacked weight maps for reloading the project in the future
-        try
-        {
-            // Explicitly use the listed name for unpacked weightmaps to ensure that they align with the names
-            // listed in basisMaterials.csv, and include any disabled materials present in the weight map array.
-            save(1, Math.min(getMaterialCount(), weightMaps.getDepth()), format, outputDirectory,
-                i -> getUnpackedWeightMapFilename(materialList.get(i).getName(), format, filenamePrefix));
-        }
-        catch (IOException e)
-        {
-            LOG.error("An error occurred saving unpacked weight maps.", e);
-        }
+        // Explicitly use the listed name for unpacked weightmaps to ensure that they align with the names
+        // listed in basisMaterials.csv, and include any disabled materials present in the weight map array.
+        save(1, Math.min(getMaterialCount(), weightMaps.getDepth()), format, outputDirectory,
+            i -> getUnpackedWeightMapFilename(materialList.get(i).getName(), format, filenamePrefix));
     }
 
     private void save(int weightsPerImage, int materialCount, String format, File outputDirectory, @NotNull IntFunction<String> filenameGenerator)
