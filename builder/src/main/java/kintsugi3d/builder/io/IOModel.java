@@ -241,7 +241,6 @@ public class IOModel implements IO
         catch (AssertionError e)
         {
             callbackFailed(e);
-            throw e;
         }
     }
 
@@ -252,6 +251,7 @@ public class IOModel implements IO
 
     private void tryLoad(ThrowingRunnable loader, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
+        //noinspection ErrorNotRethrown
         try
         {
             loader.run();
@@ -261,15 +261,10 @@ public class IOModel implements IO
             handleCancellation(e, errorCallback);
             return;
         }
-        catch (Exception e)
+        catch (Exception | AssertionError e)
         {
             handleLoadError(e, errorCallback);
             return;
-        }
-        catch (AssertionError e)
-        {
-            handleAssertionError(e, errorCallback);
-            throw e;
         }
 
         // Due to early returns on exception cases, finishedCallback should only run on success.
@@ -287,7 +282,7 @@ public class IOModel implements IO
         if (Rendering.hasBlockingRequest())
         {
             progressMonitor.blocked();
-            notifyCallback(errorCallback, new IllegalStateException("Another graphics request is in progress."));
+            errorCallback.accept(new IllegalStateException("Another graphics request is in progress."));
             return;
         }
 
@@ -444,14 +439,6 @@ public class IOModel implements IO
         closeProject();
         progressMonitor.fail(e);
         notifyCallback(errorCallback, e);
-    }
-
-    private void handleAssertionError(AssertionError e, Consumer<Throwable> errorCallback)
-    {
-        LOG.error(LOAD_PROJECT_ERROR_MESSAGE, e);
-        progressMonitor.fail(e);
-        notifyCallback(errorCallback, e);
-        // Don't close the project; the assertion error is expected to be rethrown and propagate up.
     }
 
     @Override

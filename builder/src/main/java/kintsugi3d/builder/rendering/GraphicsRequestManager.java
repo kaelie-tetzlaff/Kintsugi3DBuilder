@@ -366,7 +366,9 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
             synchronized (requestList)
             {
                 requestList.add(new CancellableRunnable(
-                    () -> tryRun(request, () -> request.executeRequest(renderableManager.getMainRenderable(), progressMonitor), finishedCallback, errorCallback),
+                    () -> tryRun(request,
+                        () -> request.executeRequest(renderableManager.getMainRenderable(), progressMonitor),
+                        finishedCallback, errorCallback),
                     wrappedErrorCallback));
             }
 
