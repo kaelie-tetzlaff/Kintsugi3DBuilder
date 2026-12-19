@@ -87,6 +87,7 @@ public interface IO
     ReadonlyImageBasedRenderable<?> getRenderableForShader(ShaderInfo shader);
 
     void requestLoadFromLooseFiles(File newProjectFile, String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions);
+
     /**
      * Callback overloads report completion after loading, or failure (including cancellation or a blocked request).
      * Callbacks must be non-null and may run on any thread. Exceptions thrown by callbacks are logged.
@@ -95,18 +96,37 @@ public interface IO
         @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback);
 
     void requestHotSwapLooseFiles(String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions);
+
+    /**
+     * Callback overloads report completion after loading, or failure (including cancellation or a blocked request).
+     * Callbacks must be non-null and may run on any thread. Exceptions thrown by callbacks are logged.
+     */
     void requestHotSwapLooseFiles(String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions,
         Runnable finishedCallback, Consumer<Throwable> errorCallback);
 
     void requestLoadFromMetashapeModel(File newProjectFile, MetashapeModel model);
+
+    /**
+     * Callback overloads report completion after loading, or failure (including cancellation or a blocked request).
+     * Callbacks must be non-null and may run on any thread. Exceptions thrown by callbacks are logged.
+     */
     void requestLoadFromMetashapeModel(File newProjectFile, MetashapeModel model,
         @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback);
 
     void requestLoadExistingProject(File projectFile);
+
+    /**
+     * Callback overloads report completion after loading, or failure (including cancellation or a blocked request).
+     * Callbacks must be non-null and may run on any thread. Exceptions thrown by callbacks are logged.
+     */
     void requestLoadExistingProject(File projectFile, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback);
 
     File getViewSetFileForProject(File projectFile) throws IOException;
 
+    /**
+     * Callback overloads report completion after loading, or failure (including cancellation or a blocked request).
+     * Callbacks must be non-null and may run on any thread. Exceptions thrown by callbacks are logged.
+     */
     void recalibrateLightIntensity(Runnable finishedCallback, Consumer<Throwable> errorCallback);
 
     void awaitRecalibrateLightIntensity();
@@ -246,5 +266,10 @@ public interface IO
     void loadBackplate(File backplateFile) throws FileNotFoundException;
 
     void closeProject();
+
+    /**
+     * Callback overloads report completion after loading, or failure (including cancellation or a blocked request).
+     * Callbacks must be non-null and may run on any thread. Exceptions thrown by callbacks are logged.
+     */
     void closeProject(Runnable finishedCallback, Consumer<Throwable> errorCallback);
 }

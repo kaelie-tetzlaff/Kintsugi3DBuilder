@@ -275,7 +275,7 @@ public class IOModel implements IO
         if (Rendering.hasBlockingRequest())
         {
             progressMonitor.blocked();
-            errorCallback.accept(new IllegalStateException("Another graphics request is in progress."));
+            notifyCallback(errorCallback, new IllegalStateException("Another graphics request is in progress."));
             return;
         }
 
