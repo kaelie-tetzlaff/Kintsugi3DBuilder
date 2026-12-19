@@ -205,7 +205,7 @@ public interface IO
      *                         If called from a non-rendering thread, the callback may be synchronous or asynchronous.
      *                         depending on whether a rendering thread operation is required.
      * @param errorCallback    If called from a non-rendering thread, this callback may be invoked if an exception is thrown asynchronously.
-     *                         It will typically not be invoked if called from the rendering thread since exceptions will be thrown directly
+     *                         It will typically not be invoked if called from the rendering thread since exceptions will be thrown directly.
      * @throws IOException On synchronous IO operations that fail.
      * If called from the rendering thread, all IO operations should be synchronous.
      * If called from a non-rendering thread, exceptions may be synchronous (throwing from this method) or asynchronous (invoking the error callback).

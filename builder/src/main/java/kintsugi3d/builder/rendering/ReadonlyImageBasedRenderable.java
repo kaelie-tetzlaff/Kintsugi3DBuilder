@@ -62,12 +62,48 @@ public interface ReadonlyImageBasedRenderable<ContextType extends Context<Contex
      */
     String getInternalName();
 
-    void saveGLTF(File outputDirectory, ExportSettings settings,
-                  @NotNull ProgressMonitor progressMonitor, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
+    /**
+     * Saves the glTF file.
+     * Various export settings are available, including the ability to toggle whether textures are saved automatically.
+     * Typically, there are three scenarios in which this might be called.<br><br>
+     * 1) When specular fit / process textures finishes, export the glTF model so that it can be previewed in Kintsugi 3D Viewer.
+     * In this scenario, typically it should be configured to not re-export the textures
+     * since the specular fit process saves textures automatically as it processes them.<br><br>
+     * 2) When the project is saved, similarly export the glTF model so that it can be previewed in Kintsugi 3D Viewer.
+     * In this scenario, texture saving should be the responsibility of the code module that also handles loading
+     * so that projects can successfully find the texture files.
+     * Ideally this matches the texture filenames specified in the glTF model
+     * so that the Kintsugi 3D Viewer can load them successfully --
+     * but this is a lower priority than ensuring that Kintsugi 3D Builder projects open correctly.<br><br>
+     * 3) When exporting the project, save the glTF model for use in Kintsugi 3D Viewer, Sketchfab, etc.
+     * This is the one scenario in which the glTF model export should also handle texture export --
+     * since the primary purpose is for transmission to Kintsugi 3D Viewer, Sketchfab and so on,
+     * so it is critical that the textures can be found by the glTF model
+     * (more so than the convenience feature of opening in Kintsugi 3D Viewer;
+     * this is the primary export mechanism and must work correctly.)
+     * This also the only scenario in which exporting LODs is relevant since they aren't really needed
+     * or desirable for the Kintsugi 3D Viewer preview, or used by Builder itself.
+     *
+     * @param outputDirectory
+     * @param settings
+     * @param progressMonitor
+     * @param finishedCallback Always runs when the save is complete.  This may be synchronous or asynchronous.
+     *                         If called from the rendering thread, the callback will be synchronous.
+     *                         If called from a non-rendering thread, the callback may be synchronous or asynchronous.
+     *                         depending on whether a rendering thread operation is required.
+     * @param errorCallback    If called from a non-rendering thread, this callback may be invoked if an exception is thrown asynchronously.
+     *                         It will typically not be invoked if called from the rendering thread since exceptions will be thrown directly.
+     * @throws IOException On synchronous IO operations that fail.
+     * If called from the rendering thread, all IO operations should be synchronous.
+     * If called from a non-rendering thread, exceptions may be synchronous (throwing from this method) or asynchronous (invoking the error callback).
+     */
+    void saveGLTF(
+        File outputDirectory, ExportSettings settings,
+        @NotNull ProgressMonitor progressMonitor, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
         throws IOException;
 
     /**
-     * Saves the glTF file.
+     * Saves the glTF file with a custom filename.
      * Various export settings are available, including the ability to toggle whether textures are saved automatically.
      * Typically, there are three scenarios in which this might be called.<br><br>
      * 1) When specular fit / process textures finishes, export the glTF model so that it can be previewed in Kintsugi 3D Viewer.
@@ -92,13 +128,18 @@ public interface ReadonlyImageBasedRenderable<ContextType extends Context<Contex
      * @param filename
      * @param settings
      * @param progressMonitor
-     * @param finishedCallback Always runs when the save is complete.  This may be synchronous (if called on the rendering thread)
-     *                         or asynchronous (if called from a non-rendering thread).
+     * @param finishedCallback Always runs when the save is complete.  This may be synchronous or asynchronous.
      *                         If called from the rendering thread, the callback will be synchronous.
-     *                         If called from a non-rendering thread, the callback will be asynchronous.
-     * @param errorCallback    If called from a non-rendering thread, this callback will be invoked if an exception is throw.
+     *                         If called from a non-rendering thread, the callback may be synchronous or asynchronous.
+     *                         depending on whether a rendering thread operation is required.
+     * @param errorCallback    If called from a non-rendering thread, this callback may be invoked if an exception is thrown asynchronously.
      *                         It will typically not be invoked if called from the rendering thread since exceptions will be thrown directly.
+     * @throws IOException On synchronous IO operations that fail.
+     * If called from the rendering thread, all IO operations should be synchronous.
+     * If called from a non-rendering thread, exceptions may be synchronous (throwing from this method) or asynchronous (invoking the error callback).
      */
-    void saveGLTF(@NotNull File outputDirectory, @NotNull String filename, @NotNull ExportSettings settings,
-                  @NotNull ProgressMonitor progressMonitor, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback) throws IOException;
+    void saveGLTF(
+        @NotNull File outputDirectory, @NotNull String filename, @NotNull ExportSettings settings,
+        @NotNull ProgressMonitor progressMonitor, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
+        throws IOException;
 }
