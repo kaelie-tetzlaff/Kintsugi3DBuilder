@@ -223,12 +223,19 @@ public final class Rendering
             try
             {
                 runnable.run();
-                finishedCallback.run();
             }
             catch (Exception e)
             {
                 errorCallback.accept(e);
+                return;
             }
+            catch (AssertionError e)
+            {
+                errorCallback.accept(e);
+                throw e;
+            }
+
+            finishedCallback.run();
         }
         else
         {
