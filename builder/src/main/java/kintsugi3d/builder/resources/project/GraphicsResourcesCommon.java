@@ -517,18 +517,32 @@ public final class GraphicsResourcesCommon<ContextType extends Context<ContextTy
         textureResources.setBasisObservable(basisObservable);
         textureResources.setTexturesObservable(texturesObservable);
 
-        // Save project to avoid inconsistencies.
-        // Will complete synchronously since we're on the rendering thread.
-        Global.io().saveProjectSynchronous();
+        try
+        {
+            // Save project to avoid inconsistencies.
+            // Will complete synchronously since we're on the rendering thread.
+            Global.io().saveProjectSynchronous();
+        }
+        finally
+        {
+            // Notify that textures were replaced (and processed if applicable) even if saving failed.
+            // The state of the renderer should still be consistent, but will be lost if the project is not saved again successfully.
+            texturesReplaced.notify(new TexturesReplacedEvent(newTextureResources));
 
+            if (hasProcessedWeightMaps())
+            {
+                IntVector2 processedTextureResolution = getProcessedWeightMapResolution();
+                projectProcessed.notify(new ProjectProcessedEvent(processedTextureResolution.x, processedTextureResolution.y));
+
+                // Perform reconstruction
+                //performReconstruction(renderable.getGraphicsResources(), renderable.getGraphicsResources().getSpecularMaterialResources());
+            }
+        }
+
+        // Only try to open Kintsugi 3D Viewer if saving succeeded -- since it reads files off the hard drive,
+        // there's no point if the save didn't go through.
         if (hasProcessedWeightMaps())
         {
-            IntVector2 processedTextureResolution = getProcessedWeightMapResolution();
-            projectProcessed.notify( new ProjectProcessedEvent(processedTextureResolution.x, processedTextureResolution.y));
-
-            // Perform reconstruction
-            //performReconstruction(renderable.getGraphicsResources(), renderable.getGraphicsResources().getSpecularMaterialResources());
-
             if (viewSet.getProjectSettings().getBoolean("openViewerOnProcessingComplete"))
             {
                 try
@@ -543,8 +557,6 @@ public final class GraphicsResourcesCommon<ContextType extends Context<ContextTy
                 }
             }
         }
-
-        texturesReplaced.notify(new TexturesReplacedEvent(newTextureResources));
     }
 
     /**
