@@ -249,7 +249,7 @@ public interface ReadonlyImageBasedRenderable<ContextType extends Context<Contex
         }
         else if (throwable != null)
         {
-            throw new IOException("An exception ocurred while saving glTF model.", throwable);
+            throw new IOException("An exception occurred while saving glTF model.", throwable);
         }
         else if (!finished.get())
         {

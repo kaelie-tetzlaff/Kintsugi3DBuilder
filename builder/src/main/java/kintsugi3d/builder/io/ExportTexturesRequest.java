@@ -74,9 +74,12 @@ public class ExportTexturesRequest implements ImageBasedGraphicsRequest
         throws IOException
     {
         // Includes textures is shouldSaveTextures is true
-        renderable.saveGLTF(
+        // This should run on the rendering thread so it should be entirely synchronous.
+        renderable.saveGLTFSynchronous(
             Objects.requireNonNull(exportLocationFile.getParentFile(), "Export location must be an absolute file path."),
-            exportLocationFile.getName(), settings, monitor, this::launchViewer, e -> {});
+            exportLocationFile.getName(), settings, monitor);
+
+        launchViewer();
     }
 
     private void launchViewer()
