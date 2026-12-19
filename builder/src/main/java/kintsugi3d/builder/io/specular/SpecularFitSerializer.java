@@ -159,6 +159,11 @@ public final class SpecularFitSerializer
 
                 out.print('\n');
             }
+
+            if (out.checkError())
+            {
+                throw new IOException("An error occurred writing basis functions to file.");
+            }
         }
     }
 
