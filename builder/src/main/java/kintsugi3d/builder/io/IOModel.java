@@ -213,18 +213,14 @@ public class IOModel implements IO
 
     private static void notifyCallback(@NotNull Runnable finishedCallback)
     {
+        //noinspection ErrorNotRethrown
         try
         {
             finishedCallback.run();
         }
-        catch (RuntimeException e)
+        catch (RuntimeException | AssertionError e)
         {
             callbackFailed(e);
-        }
-        catch (AssertionError e)
-        {
-            callbackFailed(e);
-            throw e;
         }
     }
 
