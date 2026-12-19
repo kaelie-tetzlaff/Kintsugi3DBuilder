@@ -375,7 +375,7 @@ public class SmokeTest
 
         LOG.debug("Waiting for project to close...");
 
-        while (open.get() && error.get() != null)
+        while (open.get() && error.get() == null)
         {
             Thread.onSpinWait();
         }
