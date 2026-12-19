@@ -174,7 +174,8 @@ public final class Rendering
             finishedCallback, errorCallback);
     }
 
-    public static void runLaterThrowing(@NotNull ThrowingRunnable runnable, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
+    public static void runLaterThrowing(
+        @NotNull ThrowingRunnable runnable, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         runLater(
             new GraphicsRequest()
@@ -212,7 +213,8 @@ public final class Rendering
         }
     }
 
-    public static void runNowOrLaterThrowing(@NotNull ThrowingRunnable runnable, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
+    public static void runNowOrLaterThrowing(
+        @NotNull ThrowingRunnable runnable, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         //noinspection StaticVariableUsedBeforeInitialization
         if (Objects.equals(Thread.currentThread(), renderingThread))

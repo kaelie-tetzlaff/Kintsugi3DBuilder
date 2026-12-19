@@ -722,5 +722,4 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
 
         LOG.info("DONE!");
     }
-
 }

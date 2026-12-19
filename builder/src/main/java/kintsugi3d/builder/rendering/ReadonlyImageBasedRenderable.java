@@ -25,6 +25,8 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 public interface ReadonlyImageBasedRenderable<ContextType extends Context<ContextType>>
@@ -142,4 +144,116 @@ public interface ReadonlyImageBasedRenderable<ContextType extends Context<Contex
         @NotNull File outputDirectory, @NotNull String filename, @NotNull ExportSettings settings,
         @NotNull ProgressMonitor progressMonitor, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
         throws IOException;
+
+    /**
+     * Saves the glTF file.
+     * Various export settings are available, including the ability to toggle whether textures are saved automatically.
+     * Typically, there are three scenarios in which this might be called.<br><br>
+     * 1) When specular fit / process textures finishes, export the glTF model so that it can be previewed in Kintsugi 3D Viewer.
+     * In this scenario, typically it should be configured to not re-export the textures
+     * since the specular fit process saves textures automatically as it processes them.<br><br>
+     * 2) When the project is saved, similarly export the glTF model so that it can be previewed in Kintsugi 3D Viewer.
+     * In this scenario, texture saving should be the responsibility of the code module that also handles loading
+     * so that projects can successfully find the texture files.
+     * Ideally this matches the texture filenames specified in the glTF model
+     * so that the Kintsugi 3D Viewer can load them successfully --
+     * but this is a lower priority than ensuring that Kintsugi 3D Builder projects open correctly.<br><br>
+     * 3) When exporting the project, save the glTF model for use in Kintsugi 3D Viewer, Sketchfab, etc.
+     * This is the one scenario in which the glTF model export should also handle texture export --
+     * since the primary purpose is for transmission to Kintsugi 3D Viewer, Sketchfab and so on,
+     * so it is critical that the textures can be found by the glTF model
+     * (more so than the convenience feature of opening in Kintsugi 3D Viewer;
+     * this is the primary export mechanism and must work correctly.)
+     * This also the only scenario in which exporting LODs is relevant since they aren't really needed
+     * or desirable for the Kintsugi 3D Viewer preview, or used by Builder itself.
+     * <p>
+     * This version of the method is synchronous and will fail unless the save can complete synchronously
+     * (typically, when invoked from the rendering thread).
+     *
+     * @param outputDirectory
+     * @param settings
+     * @param progressMonitor
+     * @throws IOException On synchronous IO operations that fail.
+     */
+    default void saveGLTFSynchronous(
+        @NotNull File outputDirectory, @NotNull ExportSettings settings,
+        @NotNull ProgressMonitor progressMonitor)
+        throws IOException
+    {
+        AtomicBoolean finished = new AtomicBoolean(false);
+        AtomicReference<Throwable> error = new AtomicReference<>(null);
+        saveGLTF(outputDirectory, settings, progressMonitor, () -> finished.set(true), error::set);
+
+        checkAndRethrowIfFailed(finished, error);
+    }
+
+    /**
+     * Saves the glTF file with a custom filename.
+     * Various export settings are available, including the ability to toggle whether textures are saved automatically.
+     * Typically, there are three scenarios in which this might be called.<br><br>
+     * 1) When specular fit / process textures finishes, export the glTF model so that it can be previewed in Kintsugi 3D Viewer.
+     * In this scenario, typically it should be configured to not re-export the textures
+     * since the specular fit process saves textures automatically as it processes them.<br><br>
+     * 2) When the project is saved, similarly export the glTF model so that it can be previewed in Kintsugi 3D Viewer.
+     * In this scenario, texture saving should be the responsibility of the code module that also handles loading
+     * so that projects can successfully find the texture files.
+     * Ideally this matches the texture filenames specified in the glTF model
+     * so that the Kintsugi 3D Viewer can load them successfully --
+     * but this is a lower priority than ensuring that Kintsugi 3D Builder projects open correctly.<br><br>
+     * 3) When exporting the project, save the glTF model for use in Kintsugi 3D Viewer, Sketchfab, etc.
+     * This is the one scenario in which the glTF model export should also handle texture export --
+     * since the primary purpose is for transmission to Kintsugi 3D Viewer, Sketchfab and so on,
+     * so it is critical that the textures can be found by the glTF model
+     * (more so than the convenience feature of opening in Kintsugi 3D Viewer;
+     * this is the primary export mechanism and must work correctly.)
+     * This also the only scenario in which exporting LODs is relevant since they aren't really needed
+     * or desirable for the Kintsugi 3D Viewer preview, or used by Builder itself.
+     * <p>
+     * This version of the method is synchronous and will fail unless the save can complete synchronously
+     * (typically, when invoked from the rendering thread).
+     *
+     * @param outputDirectory
+     * @param filename
+     * @param settings
+     * @param progressMonitor
+     * @throws IOException On synchronous IO operations that fail.
+     */
+    default void saveGLTFSynchronous(
+        @NotNull File outputDirectory, @NotNull String filename, @NotNull ExportSettings settings,
+        @NotNull ProgressMonitor progressMonitor)
+        throws IOException
+    {
+        AtomicBoolean finished = new AtomicBoolean(false);
+        AtomicReference<Throwable> error = new AtomicReference<>(null);
+        saveGLTF(outputDirectory, filename, settings, progressMonitor, () -> finished.set(true), error::set);
+
+        checkAndRethrowIfFailed(finished, error);
+    }
+
+    private static void checkAndRethrowIfFailed(AtomicBoolean finished, AtomicReference<Throwable> error) throws IOException
+    {
+        Throwable throwable = error.get();
+        if (throwable instanceof IOException)
+        {
+            throw (IOException) throwable;
+        }
+        else if (throwable instanceof RuntimeException)
+        {
+            //noinspection ProhibitedExceptionThrown
+            throw (RuntimeException) throwable;
+        }
+        else if (throwable instanceof Error)
+        {
+            //noinspection ProhibitedExceptionThrown
+            throw (Error) throwable;
+        }
+        else if (throwable != null)
+        {
+            throw new IOException("An exception ocurred while saving glTF model.", throwable);
+        }
+        else if (!finished.get())
+        {
+            throw new IOException("glTF model save did not finish synchronously.");
+        }
+    }
 }
