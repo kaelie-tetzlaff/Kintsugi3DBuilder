@@ -255,11 +255,12 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
                     return;
                 }
             }
+            //noinspection ErrorNotRethrown
             try
             {
                 initializeInstance(newInstance);
             }
-            catch (InitializationException|RuntimeException e)
+            catch (InitializationException|RuntimeException|AssertionError e)
             {
                 if (e.getCause() instanceof UserCancellationException)
                 {
@@ -313,27 +314,27 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
             LOG.warn("Loading thread interrupted while waiting for loading to complete.", e);
         }
 
-        Throwable exception = exceptionRef.get();
-        if (exception != null)
+        Throwable throwable = exceptionRef.get();
+        if (throwable != null)
         {
             //noinspection ChainOfInstanceofChecks
-            if (exception instanceof UserCancellationException)
+            if (throwable instanceof UserCancellationException)
             {
-                throw (UserCancellationException) exception;
+                throw (UserCancellationException) throwable;
             }
-            else if (exception instanceof InitializationException)
+            else if (throwable instanceof InitializationException)
             {
-                throw (InitializationException) exception;
+                throw (InitializationException) throwable;
             }
-            else if (exception instanceof RuntimeException)
+            else if (throwable instanceof RuntimeException)
             {
                 //noinspection ProhibitedExceptionThrown
-                throw (RuntimeException) exception;
+                throw (RuntimeException) throwable;
             }
-            else if (exception instanceof Error)
+            else if (throwable instanceof Error)
             {
                 //noinspection ProhibitedExceptionThrown
-                throw (Error)exception;
+                throw (Error)throwable;
             }
         }
     }
