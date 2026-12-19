@@ -370,16 +370,24 @@ public class SmokeTest
         LOG.debug("Closing project...");
 
         AtomicBoolean open = new AtomicBoolean(true);
-        Global.io().closeProject(() -> open.set(false), e -> fail("Unexpected error closing project.", e));
+        AtomicReference<Throwable> error = new AtomicReference<>();
+        Global.io().closeProject(() -> open.set(false), error::set);
 
         LOG.debug("Waiting for project to close...");
 
-        while (open.get())
+        while (open.get() && error.get() != null)
         {
             Thread.onSpinWait();
         }
 
-        LOG.debug("Project is now closed.");
+        if (error.get() != null)
+        {
+            fail("Unexpected error closing project.", error.get());
+        }
+        else
+        {
+            LOG.debug("Project is now closed.");
+        }
     }
 
     private static void runSpecularFit()
