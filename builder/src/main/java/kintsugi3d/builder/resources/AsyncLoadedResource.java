@@ -246,8 +246,8 @@ public class AsyncLoadedResource<CPUResourceType, GPUResourceType>
             }
             finally
             {
-                monitor.complete();
                 pendingLoadMonitor = null;
+                monitor.complete();
             }
         }
     }
