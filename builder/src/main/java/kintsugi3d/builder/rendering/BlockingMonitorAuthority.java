@@ -106,7 +106,10 @@ public final class BlockingMonitorAuthority
     public void tryStart(@NotNull Consumer<ProgressMonitor> request, @NotNull Consumer<Throwable> errorCallback)
     {
         ProgressMonitor requestMonitor = ThrowingSupplier.tryGet(() -> start(request), errorCallback);
-        request.accept(requestMonitor);
+        if (requestMonitor != null)
+        {
+            request.accept(requestMonitor);
+        }
     }
 
     public void startOrAwaitCancellation(@NotNull Consumer<ProgressMonitor> request)
