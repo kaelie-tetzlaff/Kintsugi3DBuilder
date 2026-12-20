@@ -219,7 +219,7 @@ public final class Rendering
         if (Objects.equals(Thread.currentThread(), renderingThread))
         {
             // Runs immediately, bypasses queue.
-            if (runnable.tryRun(errorCallback))
+            if (runnable.tryRun(e -> notifyCallback(() -> errorCallback.accept(e))))
             {
                 notifyCallback(finishedCallback);
             }
