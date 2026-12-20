@@ -120,7 +120,8 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
      */
     public static @Nullable RequestBoundProgressMonitor tryStartBlockingRequest(@NotNull Object request, Consumer<Throwable> errorCallback)
     {
-        return ThrowingSupplier.tryGet(() -> BlockingMonitorAuthority.getInstance().start(request), errorCallback);
+        return ThrowingSupplier.tryGet(() -> BlockingMonitorAuthority.getInstance().start(request),
+            e -> tryNotify(() -> errorCallback.accept(e)));
     }
 
     @Override
