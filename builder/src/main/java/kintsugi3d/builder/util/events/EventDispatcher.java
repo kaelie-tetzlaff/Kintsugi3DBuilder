@@ -49,19 +49,22 @@ public class EventDispatcher<ListenerType, EventType> implements EventListeners<
 
     public final void notify(EventType event)
     {
+        Collection<ListenerType> listenersCopy;
         synchronized(listeners)
         {
-            for (ListenerType listener : listeners)
+            listenersCopy = new ArrayList<>(listeners);
+        }
+
+        for (ListenerType listener : listenersCopy)
+        {
+            //noinspection ErrorNotRethrown
+            try
             {
-                //noinspection ErrorNotRethrown
-                try
-                {
-                    notifyMethod.accept(listener, event);
-                }
-                catch (RuntimeException|AssertionError e)
-                {
-                    LOG.error(e.getMessage(), e);
-                }
+                notifyMethod.accept(listener, event);
+            }
+            catch (RuntimeException|AssertionError e)
+            {
+                LOG.error(e.getMessage(), e);
             }
         }
     }
