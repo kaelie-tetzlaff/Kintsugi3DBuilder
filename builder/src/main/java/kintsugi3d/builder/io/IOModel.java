@@ -82,7 +82,6 @@ public class IOModel implements IO
     private static final String VIEW_SET_LOADING_THREAD_NAME = "View Set Loading Thread";
 
     private volatile IOHandler handler;
-    private final CancellationMonitor cancellationMonitor = new CancellationMonitor();
 
     // Set defaults just in case the load options model is never set (i.e. testing)
     private ReadonlyLoadOptionsModel loadOptionsModel = new SimpleLoadOptionsModel();
@@ -96,11 +95,6 @@ public class IOModel implements IO
         = new EventDispatcher<>(ProjectSavedListener::onProjectSaved);
     private final EventDispatcher<ProjectClosedListener, ProjectClosedEvent> projectClosed
         = new EventDispatcher<>(ProjectClosedListener::onProjectClosed);
-
-    public IOModel()
-    {
-        BlockingMonitorAuthority.getInstance().addSubMonitor(cancellationMonitor);
-    }
 
     @Override
     public final void initialize(@SuppressWarnings("ParameterHidesMemberVariable") IOHandler handler)
@@ -227,7 +221,7 @@ public class IOModel implements IO
         @NotNull UserCancellationException e, @NotNull ProgressMonitor progressMonitor, @NotNull Consumer<Throwable> errorCallback)
     {
         LOG.info(PROJECT_LOAD_CANCELLED_MESSAGE, e);
-        closeProject();
+        requestCloseProject();
         progressMonitor.cancelComplete(e);
         notifyCallback(() -> errorCallback.accept(e));
     }
@@ -236,7 +230,7 @@ public class IOModel implements IO
         @NotNull Throwable e, @NotNull ProgressMonitor progressMonitor, @NotNull Consumer<Throwable> errorCallback)
     {
         LOG.error(LOAD_PROJECT_ERROR_MESSAGE, e);
-        closeProject();
+        requestCloseProject();
         progressMonitor.fail(e);
         notifyCallback(() -> errorCallback.accept(e));
     }
@@ -259,17 +253,14 @@ public class IOModel implements IO
     private void requestLoad(
         String projectName, @NotNull ThrowingConsumer<ProgressMonitor> loader, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        closeProject(() ->
-            BlockingMonitorAuthority.getInstance().tryStart(loader,
-                requestMonitor ->
-                    new Thread(() ->
-                        {
-                            // Wait to notify that the project is opened until we're actually ready to start loading.
-                            projectOpened.notify(new ProjectOpenedEvent(projectName));
-                            tryLoad(loader, requestMonitor, finishedCallback, errorCallback);
-                        },
-                        "Project Loading Thread").start(),
-                e -> notifyCallback(() -> errorCallback.accept(e))),
+        requestCloseProject(requestMonitor ->
+            new Thread(() ->
+                {
+                    // Wait to notify that the project is opened until we're actually ready to start loading.
+                    projectOpened.notify(new ProjectOpenedEvent(projectName));
+                    tryLoad(loader, requestMonitor, finishedCallback, errorCallback);
+                },
+                "Project Loading Thread").start(),
             errorCallback);
     }
 
@@ -607,34 +598,48 @@ public class IOModel implements IO
     }
 
     @Override
-    public final void closeProject()
+    public final void requestCloseProject()
     {
-        closeProject(() -> {}, e -> {});
+        requestCloseProject(() -> {}, e -> {});
     }
 
     /**
      *
-     * @param finishedCallback May block the UI thread.2
+     * @param finishedCallback May block the UI thread.
      * @param errorCallback
      */
     @Override
-    public final void closeProject(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
+    public final void requestCloseProject(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         Rendering.clearQueue();
-        cancellationMonitor.requestCancellation(() ->
-        {
-            currentViewSetFile = null;
-            currentProjectFile = null;
+        BlockingMonitorAuthority.getInstance().requestCancellation(() -> closeProject(finishedCallback, errorCallback));
+    }
 
-            // A "project opened" event might have fired even if no view set or project file have been set yet.
-            // Because of this, project closed needs to fire even if no project is open.
-            projectClosed.notify(new ProjectClosedEvent());
+    /**
+     * Closes the project, cancelling any currently running requests, and immediately hands off the blocking request lock to a new specified request.
+     * @param nextRequest
+     * @param errorCallback
+     */
+    private void requestCloseProject(@NotNull Consumer<ProgressMonitor> nextRequest, @NotNull Consumer<Throwable> errorCallback)
+    {
+        Rendering.clearQueue();
+        BlockingMonitorAuthority.getInstance().startOrAwaitCancellation(
+            requestMonitor -> closeProject(() -> nextRequest.accept(requestMonitor), errorCallback));
+    }
 
-            handler.unload(
-                // clear and set up defaults for the next load.
-                () -> Global.state().getProjectModel().reset(finishedCallback, errorCallback),
-                errorCallback);
-        });
+    private void closeProject(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
+    {
+        currentViewSetFile = null;
+        currentProjectFile = null;
+
+        // A "project opened" event might have fired even if no view set or project file have been set yet.
+        // Because of this, project closed needs to fire even if no project is open.
+        projectClosed.notify(new ProjectClosedEvent());
+
+        handler.unload(
+            // clear and set up defaults for the next load.
+            () -> Global.state().getProjectModel().reset(finishedCallback, errorCallback),
+            errorCallback);
     }
 
     @Override

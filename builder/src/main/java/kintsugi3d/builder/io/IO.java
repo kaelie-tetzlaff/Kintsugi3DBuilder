@@ -282,11 +282,11 @@ public interface IO
     @Nullable EncodableColorImage loadEnvironmentMap(File environmentMapFile) throws FileNotFoundException;
     void loadBackplate(File backplateFile) throws FileNotFoundException;
 
-    void closeProject();
+    void requestCloseProject();
 
     /**
      * Callback overloads report completion after loading, or failure (including cancellation or a blocked request).
      * Callbacks must be non-null and may run on any thread. Exceptions thrown by callbacks are logged.
      */
-    void closeProject(Runnable finishedCallback, Consumer<Throwable> errorCallback);
+    void requestCloseProject(Runnable finishedCallback, Consumer<Throwable> errorCallback);
 }

@@ -118,7 +118,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
      * @param request
      * @return
      */
-    public static @Nullable RequestBoundProgressMonitor tryStartBlockingRequest(@NotNull Object request, Consumer<Throwable> errorCallback)
+    public static @Nullable ProgressMonitor tryStartBlockingRequest(@NotNull Object request, Consumer<Throwable> errorCallback)
     {
         return ThrowingSupplier.tryGet(() -> BlockingMonitorAuthority.getInstance().start(request),
             e -> tryNotify(() -> errorCallback.accept(e)));
@@ -164,7 +164,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     {
         // Return early if another blocking request is already queued.
         // Otherwise, register this request as a blocking request.
-        RequestBoundProgressMonitor requestMonitor = tryStartBlockingRequest(request, errorCallback);
+        ProgressMonitor requestMonitor = tryStartBlockingRequest(request, errorCallback);
         if (requestMonitor == null)
         {
             return false;
@@ -226,7 +226,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     {
         // Return early if another blocking request is already queued.
         // Otherwise, register this request as a blocking request.
-        RequestBoundProgressMonitor requestMonitor = tryStartBlockingRequest(request, errorCallback);
+        ProgressMonitor requestMonitor = tryStartBlockingRequest(request, errorCallback);
         if (requestMonitor == null)
         {
             return false;
@@ -289,7 +289,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     {
         // Return early if another blocking request is already queued.
         // Otherwise, register this request as a blocking request.
-        RequestBoundProgressMonitor requestMonitor = tryStartBlockingRequest(request, errorCallback);
+        ProgressMonitor requestMonitor = tryStartBlockingRequest(request, errorCallback);
         if (requestMonitor == null)
         {
             return false;

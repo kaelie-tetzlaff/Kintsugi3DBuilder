@@ -13,7 +13,7 @@
  * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
-package kintsugi3d.builder.io;
+package kintsugi3d.builder.rendering;
 
 import kintsugi3d.gl.interactive.StartableProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
@@ -31,6 +31,11 @@ final class CancellationMonitor implements StartableProgressMonitor
     private boolean cancelRequested = false;
     private final Collection<Runnable> cancelCallbacks = new ArrayList<>(1);
     private final Object lock = new Object();
+
+    public void requestCancellation()
+    {
+        requestCancellation(() -> {});
+    }
 
     /**
      *

@@ -316,7 +316,7 @@ public class SmokeTest
 
         AtomicBoolean open = new AtomicBoolean(true);
         AtomicReference<Throwable> error = new AtomicReference<>();
-        Global.io().closeProject(() -> open.set(false), e -> error.compareAndSet(null, e));
+        Global.io().requestCloseProject(() -> open.set(false), e -> error.compareAndSet(null, e));
 
         LOG.debug("Waiting for project to close...");
 

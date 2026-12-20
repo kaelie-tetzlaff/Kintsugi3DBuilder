@@ -313,7 +313,7 @@ public final class FrontendIO
     {
         if (confirmClose("Are you sure you want to close the current project?"))
         {
-            Global.io().closeProject();
+            Global.io().requestCloseProject();
         }
     }
 }

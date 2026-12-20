@@ -182,7 +182,7 @@ public class TestingProjectModel extends ProjectModelBase<SerializableCameraSett
     @Override
     public final void confirmClose(String text, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        Global.io().closeProject(finishedCallback, errorCallback);
+        Global.io().requestCloseProject(finishedCallback, errorCallback);
     }
 
     @Override

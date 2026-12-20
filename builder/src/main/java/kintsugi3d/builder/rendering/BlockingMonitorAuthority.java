@@ -15,6 +15,7 @@
 
 package kintsugi3d.builder.rendering;
 
+import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.gl.interactive.StartableProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
 import kintsugi3d.util.ThrowingRunnable;
@@ -34,11 +35,15 @@ public final class BlockingMonitorAuthority
     private static final BlockingMonitorAuthority INSTANCE = new BlockingMonitorAuthority();
 
     private final ProgressMonitorCollection baseMonitors = new ProgressMonitorCollection();
-    private final ErrorLoggingProgressMonitor errorLoggingProgressMonitor = new ErrorLoggingProgressMonitor();
+    private final CancellationMonitor cancellationMonitor = new CancellationMonitor();
     private final AtomicReference<Object> currentBlockingRequest = new AtomicReference<>();
+
+    private final AtomicReference<Consumer<ProgressMonitor>> waitingRequest = new AtomicReference<>();
 
     private BlockingMonitorAuthority()
     {
+        baseMonitors.addSubMonitor(cancellationMonitor);
+        baseMonitors.addSubMonitor(new ErrorLoggingProgressMonitor());
     }
 
     public static @NotNull BlockingMonitorAuthority getInstance()
@@ -61,7 +66,7 @@ public final class BlockingMonitorAuthority
      * @param requestHandle
      * @return null If the lock could not be acquired, otherwise a progress monitor handle that can be used to complete the process.
      */
-    public @Nullable RequestBoundProgressMonitor tryStart(@NotNull Object requestHandle)
+    public @Nullable ProgressMonitor tryStart(@NotNull Object requestHandle)
     {
         if (currentBlockingRequest.compareAndSet(null, requestHandle))
         {
@@ -81,9 +86,9 @@ public final class BlockingMonitorAuthority
      * @return A progress monitor handle that can be used to complete the process.
      * @throws IllegalStateException If the lock could not be acquired.
      */
-    public RequestBoundProgressMonitor start(@NotNull Object requestHandle)
+    public ProgressMonitor start(@NotNull Object requestHandle)
     {
-        RequestBoundProgressMonitor monitor = tryStart(requestHandle);
+        ProgressMonitor monitor = tryStart(requestHandle);
         if (monitor == null)
         {
             throw new IllegalStateException("A blocking request is already in progress.");
@@ -96,20 +101,56 @@ public final class BlockingMonitorAuthority
 
     /**&
      * Reserves the blocking lock and immediately starts a process.
-     * @param requestHandle
      * @return null If the lock could not be acquired, otherwise a progress monitor handle that can be used to complete the process.
      */
-    public void tryStart(
-        @NotNull Object requestHandle, @NotNull Consumer<RequestBoundProgressMonitor> startedCallback, @NotNull Consumer<Throwable> errorCallback)
+    public void tryStart(@NotNull Consumer<ProgressMonitor> request, @NotNull Consumer<Throwable> errorCallback)
     {
-        RequestBoundProgressMonitor requestMonitor = ThrowingSupplier.tryGet(() -> start(requestHandle), errorCallback);
-        startedCallback.accept(requestMonitor);
+        ProgressMonitor requestMonitor = ThrowingSupplier.tryGet(() -> start(request), errorCallback);
+        request.accept(requestMonitor);
     }
 
-    public void cancelComplete(UserCancellationException e, Object requestHandle)
+    public void startOrAwaitCancellation(@NotNull Consumer<ProgressMonitor> request)
     {
-        errorLoggingProgressMonitor.cancelComplete(e);
+        synchronized (currentBlockingRequest)
+        {
+            // See if we can just start immediately.
+            if (!currentBlockingRequest.compareAndSet(null, request))
+            {
+                // Can't start immediately; are we replacing another waiting request?
+                Object prevWaitingRequest = waitingRequest.getAndSet(request);
 
+                if (prevWaitingRequest != null) // Replacing another waiting request
+                {
+                    //  This will probably just print an object address but it at least signals in the log that
+                    //  something that was expected to run was canceled.
+                    LOG.info("Cancelled a request that was itself waiting cancellation: {}", prevWaitingRequest);
+                }
+
+                // Request cancellation.  We've already registered the request as waiting so it can run as soon as
+                // the request is canceled, fails, or completes successfully.
+                cancellationMonitor.requestCancellation();
+
+                return;
+            }
+        }
+
+        // Only if the request successfully started synchronously.
+        tryNotify(baseMonitors::start);
+        request.accept(new RequestBoundProgressMonitor(this, request));
+    }
+
+    public void requestCancellation(@NotNull Runnable cancelCallback)
+    {
+        cancellationMonitor.requestCancellation(cancelCallback);
+    }
+
+    public void requestCancellation()
+    {
+        cancellationMonitor.requestCancellation();
+    }
+
+    void cancelComplete(UserCancellationException e, Object requestHandle)
+    {
         synchronized (currentBlockingRequest)
         {
             // Reference equality is the most robust identity in case a request object has overridden equals()
@@ -126,7 +167,7 @@ public final class BlockingMonitorAuthority
         }
     }
 
-    public void fail(Throwable e, Object requestHandle)
+    void fail(Throwable e, Object requestHandle)
     {
         Throwable cause = e.getCause();
         if (cause instanceof UserCancellationException)
@@ -135,8 +176,6 @@ public final class BlockingMonitorAuthority
         }
         else
         {
-            errorLoggingProgressMonitor.fail(e);
-
             synchronized (currentBlockingRequest)
             {
                 // Reference equality is the most robust identity in case a request object has overridden equals()
@@ -154,7 +193,7 @@ public final class BlockingMonitorAuthority
         }
     }
 
-    public void complete(Object requestHandle)
+    void complete(Object requestHandle)
     {
         synchronized (currentBlockingRequest)
         {
@@ -180,50 +219,54 @@ public final class BlockingMonitorAuthority
 
     private void clearBlockingRequest(Object blockingRequest)
     {
-        currentBlockingRequest.compareAndSet(blockingRequest, null);
+        synchronized (waitingRequest)
+        {
+            currentBlockingRequest.compareAndSet(blockingRequest, waitingRequest.get());
+            waitingRequest.set(null);
+        }
     }
 
-    public void allowUserCancellation() throws UserCancellationException
+    void allowUserCancellation() throws UserCancellationException
     {
         baseMonitors.allowUserCancellation();
     }
 
-    public void setProcessName(String processName)
+    void setProcessName(String processName)
     {
         baseMonitors.setProcessName(processName);
     }
 
-    public void setStageCount(int count)
+    void setStageCount(int count)
     {
         baseMonitors.setStageCount(count);
     }
 
-    public void setStage(int stage, String message)
+    void setStage(int stage, String message)
     {
         baseMonitors.setStage(stage, message);
     }
 
-    public void advanceStage(String message)
+    void advanceStage(String message)
     {
         baseMonitors.advanceStage(message);
     }
 
-    public void setFinishingUpText(String finishingUpText)
+    void setFinishingUpText(String finishingUpText)
     {
         baseMonitors.setFinishingUpText(finishingUpText);
     }
 
-    public void setMaxProgress(double maxProgress)
+    void setMaxProgress(double maxProgress)
     {
         baseMonitors.setMaxProgress(maxProgress);
     }
 
-    public void setProgress(double progress, String message)
+    void setProgress(double progress, String message)
     {
         baseMonitors.setProgress(progress, message);
     }
 
-    public void warn(Throwable e)
+    void warn(Throwable e)
     {
         baseMonitors.warn(e);
     }

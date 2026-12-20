@@ -15,13 +15,13 @@
 
 package kintsugi3d.builder.rendering;
 
-import kintsugi3d.gl.interactive.DefaultProgressMonitor;
+import kintsugi3d.gl.interactive.DefaultStartableProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-class ErrorLoggingProgressMonitor extends DefaultProgressMonitor
+class ErrorLoggingProgressMonitor extends DefaultStartableProgressMonitor
 {
     private static final Logger LOG = LoggerFactory.getLogger(ErrorLoggingProgressMonitor.class);
 
