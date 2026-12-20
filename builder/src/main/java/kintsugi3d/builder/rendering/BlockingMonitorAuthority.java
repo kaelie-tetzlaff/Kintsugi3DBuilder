@@ -18,12 +18,14 @@ package kintsugi3d.builder.rendering;
 import kintsugi3d.gl.interactive.StartableProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
 import kintsugi3d.util.ThrowingRunnable;
+import kintsugi3d.util.ThrowingSupplier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 public final class BlockingMonitorAuthority
 {
@@ -54,6 +56,11 @@ public final class BlockingMonitorAuthority
         return currentBlockingRequest.get() != null;
     }
 
+    /**
+     * Attempts to reserve the blocking lock and immediately start a process.
+     * @param requestHandle
+     * @return null If the lock could not be acquired, otherwise a progress monitor handle that can be used to complete the process.
+     */
     public @Nullable RequestBoundProgressMonitor tryStart(@NotNull Object requestHandle)
     {
         if (currentBlockingRequest.compareAndSet(null, requestHandle))
@@ -68,6 +75,12 @@ public final class BlockingMonitorAuthority
         }
     }
 
+    /**&
+     * Reserves the blocking lock and immediately starts a process.
+     * @param requestHandle
+     * @return A progress monitor handle that can be used to complete the process.
+     * @throws IllegalStateException If the lock could not be acquired.
+     */
     public RequestBoundProgressMonitor start(@NotNull Object requestHandle)
     {
         RequestBoundProgressMonitor monitor = tryStart(requestHandle);
@@ -79,6 +92,18 @@ public final class BlockingMonitorAuthority
         {
             return monitor;
         }
+    }
+
+    /**&
+     * Reserves the blocking lock and immediately starts a process.
+     * @param requestHandle
+     * @return null If the lock could not be acquired, otherwise a progress monitor handle that can be used to complete the process.
+     */
+    public void tryStart(
+        @NotNull Object requestHandle, @NotNull Consumer<RequestBoundProgressMonitor> startedCallback, @NotNull Consumer<Throwable> errorCallback)
+    {
+        RequestBoundProgressMonitor requestMonitor = ThrowingSupplier.tryGet(() -> start(requestHandle), errorCallback);
+        startedCallback.accept(requestMonitor);
     }
 
     public void cancelComplete(UserCancellationException e, Object requestHandle)

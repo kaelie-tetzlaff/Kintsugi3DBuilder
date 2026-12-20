@@ -15,13 +15,8 @@
 
 package kintsugi3d.gl.interactive;
 
-/**
- * A monitor that fires callbacks at key points during the loading of an unstructured light field.
- *
- */
 public interface StartableProgressMonitor extends ProgressMonitor
 {
-
     /**
      * A callback fired when the unstructured light field starts to load.
      * This will always be fired before setProgress() or complete().
@@ -29,7 +24,7 @@ public interface StartableProgressMonitor extends ProgressMonitor
     void start();
 
     /**
-     * Used to indicate tot he user that a process did not run in order to prevent multiple processes from conflicting with each other.
+     * Used to indicate to the user that a process did not run in order to prevent multiple processes from conflicting with each other.
      */
     void blocked();
 }

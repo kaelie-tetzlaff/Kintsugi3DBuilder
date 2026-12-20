@@ -23,7 +23,7 @@ public class RequestBoundProgressMonitor implements ProgressMonitor
     private final BlockingMonitorAuthority blockingMonitor;
     private final Object requestHandle;
 
-    public RequestBoundProgressMonitor(BlockingMonitorAuthority blockingMonitor, Object requestHandle)
+    RequestBoundProgressMonitor(BlockingMonitorAuthority blockingMonitor, Object requestHandle)
     {
         this.blockingMonitor = blockingMonitor;
         this.requestHandle = requestHandle;

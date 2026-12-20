@@ -28,7 +28,6 @@ import kintsugi3d.builder.io.metashape.MetashapeTextures;
 import kintsugi3d.builder.rendering.BlockingMonitorAuthority;
 import kintsugi3d.builder.rendering.ReadonlyImageBasedRenderable;
 import kintsugi3d.builder.rendering.Rendering;
-import kintsugi3d.builder.rendering.RequestBoundProgressMonitor;
 import kintsugi3d.builder.resources.project.cache.ImageCache;
 import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.builder.state.shader.ShaderInfo;
@@ -46,7 +45,6 @@ import kintsugi3d.gl.util.ImageHelper;
 import kintsugi3d.gl.vecmath.Vector3;
 import kintsugi3d.util.EncodableColorImage;
 import kintsugi3d.util.ThrowingConsumer;
-import kintsugi3d.util.ThrowingSupplier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -209,26 +207,8 @@ public class IOModel implements IO
         }
         catch (RuntimeException | AssertionError e)
         {
-            callbackFailed(e);
+            LOG.error("Project load callback failed.", e);
         }
-    }
-
-    private static void notifyCallback(Consumer<Throwable> errorCallback, @NotNull Throwable failure)
-    {
-        //noinspection ErrorNotRethrown
-        try
-        {
-            errorCallback.accept(failure);
-        }
-        catch (RuntimeException | AssertionError e)
-        {
-            callbackFailed(e);
-        }
-    }
-
-    private static void callbackFailed(Throwable e)
-    {
-        LOG.error("Project load callback failed.", e);
     }
 
     private void handleException(@NotNull Throwable throwable, @NotNull ProgressMonitor progressMonitor, @NotNull Consumer<Throwable> errorCallback)
@@ -241,6 +221,24 @@ public class IOModel implements IO
         {
             handleLoadError(throwable, progressMonitor, errorCallback);
         }
+    }
+
+    private void handleCancellation(
+        @NotNull UserCancellationException e, @NotNull ProgressMonitor progressMonitor, @NotNull Consumer<Throwable> errorCallback)
+    {
+        LOG.info(PROJECT_LOAD_CANCELLED_MESSAGE, e);
+        closeProject();
+        progressMonitor.cancelComplete(e);
+        notifyCallback(() -> errorCallback.accept(e));
+    }
+
+    private void handleLoadError(
+        @NotNull Throwable e, @NotNull ProgressMonitor progressMonitor, @NotNull Consumer<Throwable> errorCallback)
+    {
+        LOG.error(LOAD_PROJECT_ERROR_MESSAGE, e);
+        closeProject();
+        progressMonitor.fail(e);
+        notifyCallback(() -> errorCallback.accept(e));
     }
 
     private void tryLoad(
@@ -261,21 +259,18 @@ public class IOModel implements IO
     private void requestLoad(
         String projectName, @NotNull ThrowingConsumer<ProgressMonitor> loader, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        // need to check for conflicting process early so crucial info isn't unloaded
-        RequestBoundProgressMonitor requestMonitor =
-            ThrowingSupplier.tryGet(() -> BlockingMonitorAuthority.getInstance().start(loader), e -> notifyCallback(errorCallback, e));
-        if (requestMonitor != null)
-        {
-            closeProject(() ->
-                new Thread(() ->
-                    {
-                        // Wait to notify that the project is opened until we're actually ready to start loading.
-                        projectOpened.notify(new ProjectOpenedEvent(projectName));
-                        tryLoad(loader, requestMonitor, finishedCallback, errorCallback);
-                    },
-                    "Project Loading Thread").start(),
-                errorCallback);
-        }
+        closeProject(() ->
+            BlockingMonitorAuthority.getInstance().tryStart(loader,
+                requestMonitor ->
+                    new Thread(() ->
+                        {
+                            // Wait to notify that the project is opened until we're actually ready to start loading.
+                            projectOpened.notify(new ProjectOpenedEvent(projectName));
+                            tryLoad(loader, requestMonitor, finishedCallback, errorCallback);
+                        },
+                        "Project Loading Thread").start(),
+                e -> notifyCallback(() -> errorCallback.accept(e))),
+            errorCallback);
     }
 
     @Override
@@ -412,24 +407,6 @@ public class IOModel implements IO
             // VSET file is presumably already in a supporting files directory, so just use that directory by default
             handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, vsetFile.getParentFile(), loadOptionsModel, progressMonitor);
         }
-    }
-
-    private void handleCancellation(
-        @NotNull UserCancellationException e, @NotNull ProgressMonitor progressMonitor, @NotNull Consumer<Throwable> errorCallback)
-    {
-        LOG.info(PROJECT_LOAD_CANCELLED_MESSAGE, e);
-        closeProject();
-        progressMonitor.cancelComplete(e);
-        notifyCallback(errorCallback, e);
-    }
-
-    private void handleLoadError(
-        @NotNull Throwable e, @NotNull ProgressMonitor progressMonitor, @NotNull Consumer<Throwable> errorCallback)
-    {
-        LOG.error(LOAD_PROJECT_ERROR_MESSAGE, e);
-        closeProject();
-        progressMonitor.fail(e);
-        notifyCallback(errorCallback, e);
     }
 
     @Override
