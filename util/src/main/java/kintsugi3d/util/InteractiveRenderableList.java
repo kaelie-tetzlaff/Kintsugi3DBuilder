@@ -26,6 +26,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * A container that can hold many InteractiveRenderable objects with one of them being selected/active. It
@@ -73,9 +74,17 @@ public class InteractiveRenderableList<ContextType extends Context<ContextType>,
     {
         removedRenderables.forEach(InteractiveRenderableResource::close);
 
-        for (RenderableType r : addedRenderables)
+        Collection<RenderableType> failed = addedRenderables.stream()
+            .filter(r -> !ThrowingRunnable.tryRun(r::initialize, e -> LOG.error("Error while initializing renderable", e)))
+            .collect(Collectors.toList());
+
+        // Remove renderables that failed to initialize.
+        renderables.remove(failed);
+
+        for (RenderableType r : failed)
         {
-            ThrowingRunnable.tryRun(r::initialize, e -> LOG.error("Error while initializing renderable", e));
+            // Clean up in the event a renderable failed to initialize.
+            r.close();
         }
 
         removedRenderables = new ArrayList<>(8);
