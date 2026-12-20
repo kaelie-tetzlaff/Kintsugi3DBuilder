@@ -27,8 +27,6 @@ import java.util.function.Consumer;
  */
 public interface GraphicsRequestQueue
 {
-    boolean hasBlockingRequest();
-
     boolean isEmpty();
 
     void addRequestAddedListener(Runnable listener);

@@ -75,22 +75,7 @@ public class InteractiveRenderableList<ContextType extends Context<ContextType>,
 
         for (RenderableType r : addedRenderables)
         {
-            try
-            {
-                r.initialize();
-            }
-            catch (RuntimeException|InitializationException e)
-            {
-                LOG.error("Error while initializing renderable", e);
-                renderables.remove(r);
-            }
-            catch (AssertionError e)
-            {
-                LOG.error("Error while initializing renderable", e);
-                renderables.remove(r);
-
-                throw e;
-            }
+            ThrowingRunnable.tryRun(r::initialize, e -> LOG.error("Error while initializing renderable", e));
         }
 
         removedRenderables = new ArrayList<>(8);

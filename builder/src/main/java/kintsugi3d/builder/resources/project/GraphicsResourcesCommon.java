@@ -38,6 +38,7 @@ import kintsugi3d.gl.core.Program;
 import kintsugi3d.gl.core.UniformBuffer;
 import kintsugi3d.gl.geometry.GeometryResources;
 import kintsugi3d.gl.geometry.VertexGeometry;
+import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.gl.material.ImportedMaterial;
 import kintsugi3d.gl.material.MaterialColorMap;
 import kintsugi3d.gl.material.MaterialScalarMap;
@@ -509,7 +510,9 @@ public final class GraphicsResourcesCommon<ContextType extends Context<ContextTy
      * Must be run on the rendering thread.
      * @param newTextureResources
      */
-    public void replaceTextureResources(@Nullable TextureResources<ContextType> newTextureResources) throws IOException
+    public void replaceTextureResources(
+        @Nullable TextureResources<ContextType> newTextureResources, @NotNull ProgressMonitor progressMonitor)
+        throws IOException
     {
         textureResources.close();
         textureResources = newTextureResources == null ? TextureResources.makeNull(context) : newTextureResources;
@@ -521,7 +524,7 @@ public final class GraphicsResourcesCommon<ContextType extends Context<ContextTy
         {
             // Save project to avoid inconsistencies.
             // Will complete synchronously since we're on the rendering thread.
-            Global.io().saveProjectSynchronous();
+            Global.io().saveProjectSynchronous(progressMonitor);
         }
         finally
         {

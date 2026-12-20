@@ -89,7 +89,6 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     private volatile @Nullable ViewSet loadedViewSet;
     private volatile @Nullable VertexGeometry loadedGeometry;
     private volatile @Nullable ImageBasedRenderingEngine<ContextType> renderableInstance;
-    private @NotNull ProgressMonitor progressMonitor = new DefaultProgressMonitor();
 
     private ReadonlyObjectPoseModel objectModel;
     private ReadonlyViewpointModel cameraModel;
@@ -164,7 +163,8 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
      * @param builder
      * @throws UserCancellationException
      */
-    private void loadInstance(@Nullable File newProjectFile, String internalName, @NotNull Builder<ContextType> builder)
+    private void loadInstance(
+        @Nullable File newProjectFile, String internalName, @NotNull Builder<ContextType> builder, @NotNull ProgressMonitor progressMonitor)
         throws UserCancellationException, InitializationException
     {
         ViewSet viewSet = Objects.requireNonNull(builder.getViewSet(), "Builder must have a view set assigned.");
@@ -199,7 +199,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
             // Errors will from saving the project will be logged but will not block continuing with load.
             try
             {
-                Global.io().saveProject(newProjectFile, () -> {}, e -> LOG.error("Error saving project", e));
+                Global.io().saveProject(newProjectFile, progressMonitor, () -> {}, e -> LOG.error("Error saving project", e));
             }
             catch (IOException e)
             {
@@ -224,15 +224,27 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
             LOG.error("One or more images failed to load", e);
         }
 
+        // Use the progress monitor that offsets the stage count if generating preview images
+        ProgressMonitor offsetProgressMonitor = new OffsetProgressMonitor(progressMonitor);
+        builder.setProgressMonitor(offsetProgressMonitor);
+
         // Create the instance (will be initialized on the graphics thread)
         ImageBasedRenderingEngine<ContextType> newInstance = new ImageBasedRenderingEngine<>(internalName, context, builder);
         newInstance.setOwningApp(getOwningApp());
 
+        // Use project loaded event to signal when the blocking load process is complete.
+        AtomicReference<ProjectLoadedListener> listenerRef = new AtomicReference<>();
+        listenerRef.set(event ->
+        {
+            offsetProgressMonitor.complete();
+            newInstance.projectLoadedListeners().unregister(listenerRef.get());
+        });
+        newInstance.projectLoadedListeners().register(listenerRef.get());
+
+
         SceneModel newInstanceSceneModel = newInstance.getSceneModel();
         newInstanceSceneModel.setCameraModel(cameraModel);
         initializeSceneModel(newInstanceSceneModel);
-
-        newInstance.setLoadingMonitor(new BackendProgressMonitor(newInstance, progressMonitor));
 
         AtomicBoolean startLock = new AtomicBoolean();
         CountDownLatch startLatch = new CountDownLatch(1);
@@ -397,10 +409,10 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
 
     @Override
     public final void loadFromVSETFile(
-        String internalName, @NotNull File vsetFile, File supportingFilesDirectory, ReadonlyLoadOptionsModel loadOptions)
+        String internalName, @NotNull File vsetFile, File supportingFilesDirectory,
+        @NotNull ReadonlyLoadOptionsModel loadOptions, @NotNull ProgressMonitor progressMonitor)
         throws InitializationException, UserCancellationException, MeshImportException, IOException
     {
-        progressMonitor.start();
         progressMonitor.setProcessName("Load from File");
 
         try
@@ -419,7 +431,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
                 throw e;
             }
 
-            loadInstance(null, internalName, builder);
+            loadInstance(null, internalName, builder, progressMonitor);
         }
         catch (UserCancellationException e)
         {
@@ -434,10 +446,11 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     }
 
     @Override
-    public final void loadFromMetashapeModel(File newProjectFile, @NotNull MetashapeModel model, ReadonlyLoadOptionsModel loadOptionsModel)
+    public final void loadFromMetashapeModel(
+        File newProjectFile, @NotNull MetashapeModel model, @NotNull ReadonlyLoadOptionsModel loadOptionsModel,
+        @NotNull ProgressMonitor progressMonitor)
         throws InitializationException, UserCancellationException, MissingImagesException, MeshImportException, IOException, XMLStreamException
     {
-        progressMonitor.start();
         progressMonitor.setProcessName("Load from Agisoft Project");
 
         MetashapeChunk parentChunk = model.getChunk();
@@ -467,7 +480,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
                 throw e;
             }
 
-            loadInstance(newProjectFile, parentChunk.getFramePath(), builder);
+            loadInstance(newProjectFile, parentChunk.getFramePath(), builder, progressMonitor);
         }
         catch (UserCancellationException e)
         {
@@ -477,11 +490,11 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     }
 
     @Override
-    public final void loadFromLooseFiles(File newProjectFile, String internalName, @NotNull File xmlFile,
-                                         @NotNull ViewSetLoadOptions viewSetLoadOptions, ReadonlyLoadOptionsModel imageLoadOptions)
+    public final void loadFromLooseFiles(
+        File newProjectFile, String internalName, @NotNull File xmlFile, @NotNull ViewSetLoadOptions viewSetLoadOptions,
+        @NotNull ReadonlyLoadOptionsModel imageLoadOptions, @NotNull ProgressMonitor progressMonitor)
         throws Exception
     {
-        progressMonitor.start();
         progressMonitor.setProcessName("Load from loose files");
 
         try
@@ -503,7 +516,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
             }
 
             // Invoke callbacks now that view set is loaded
-            loadInstance(newProjectFile, internalName, builder);
+            loadInstance(newProjectFile, internalName, builder, progressMonitor);
         }
         catch (UserCancellationException e)
         {
@@ -613,12 +626,6 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     public final @NotNull ImageBasedRenderable<ContextType> getMainRenderable()
     {
         return Objects.requireNonNull(renderableInstance, "No renderable instance is currently loaded.");
-    }
-
-    @Override
-    public final void setProgressMonitor(@NotNull ProgressMonitor progressMonitor)
-    {
-        this.progressMonitor = progressMonitor;
     }
 
     public final void setCameraViewListModel(SelectableViewListModel viewListModel)

@@ -15,7 +15,7 @@
 
 package kintsugi3d.builder.io;
 
-import kintsugi3d.gl.interactive.ProgressMonitor;
+import kintsugi3d.gl.interactive.StartableProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
 import org.jetbrains.annotations.NotNull;
 
@@ -25,7 +25,7 @@ import java.util.Collection;
 /**
  * Handles cancellation requests that come from the backend, such as when closing a project triggers cancellation.
  */
-final class CancellationMonitor implements ProgressMonitor
+final class CancellationMonitor implements StartableProgressMonitor
 {
     private boolean running = false;
     private boolean cancelRequested = false;

@@ -22,6 +22,7 @@ import kintsugi3d.builder.rendering.ReadonlyImageBasedRenderable;
 import kintsugi3d.builder.state.shader.ShaderInfo;
 import kintsugi3d.builder.util.events.EventListeners;
 import kintsugi3d.gl.geometry.ReadonlyVertexGeometry;
+import kintsugi3d.gl.interactive.DefaultProgressMonitor;
 import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.util.EncodableColorImage;
 import org.jetbrains.annotations.NotNull;
@@ -43,9 +44,6 @@ public interface IO
     boolean hasLoadedRenderable();
 
     ReadonlyLoadOptionsModel getLoadOptionsModel();
-
-    @NotNull ProgressMonitor getAggregateProgressMonitor();
-    void addProgressMonitor(@NotNull ProgressMonitor monitor);
 
     EventListeners<ProjectOpenedListener> projectOpenedListeners();
     EventListeners<ProjectSavedListener> projectSavedListeners();
@@ -148,7 +146,10 @@ public interface IO
      * If called from the rendering thread, all IO operations should be synchronous.
      * If called from a non-rendering thread, exceptions may be synchronous (throwing from this method) or asynchronous (invoking the error callback).
      */
-    void saveProject(@NotNull File projectFile, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback) throws IOException;
+    void saveProject(
+        @NotNull File projectFile, @NotNull ProgressMonitor progressMonitor, @NotNull Runnable finishedCallback,
+        @NotNull Consumer<Throwable> errorCallback)
+        throws IOException;
 
     /**
      * Saves the project, including textures and glTF model.
@@ -165,7 +166,7 @@ public interface IO
      */
     default void saveProjectQuiet(@NotNull File projectFile) throws IOException
     {
-        saveProject(projectFile, () -> {}, e -> {});
+        saveProject(projectFile, new DefaultProgressMonitor(), () -> {},e -> {});
     }
 
     /**
@@ -176,14 +177,14 @@ public interface IO
      * @param projectFile The file path for the project.
      * @throws IOException On all IO operations that fail, or if the save was not able to complete synchronously.
      */
-    default void saveProjectSynchronous(@NotNull File projectFile) throws IOException
+    default void saveProjectSynchronous(@NotNull File projectFile, @NotNull ProgressMonitor progressMonitor) throws IOException
     {
         AtomicBoolean finished = new AtomicBoolean(false);
         AtomicReference<Throwable> error = new AtomicReference<>();
 
         // Save project to avoid inconsistencies.
         // Will complete synchronously since we're on the rendering thread.
-        saveProject(projectFile,
+        saveProject(projectFile, progressMonitor,
             () -> finished.compareAndSet(false, true),
             e -> error.compareAndSet(null, e)
         );
@@ -219,6 +220,7 @@ public interface IO
      * On return, even if the textures and basis materials have been saved yet
      * (which can happen asynchronously if invoked on a non-rendering thread),
      * the project itself (including the view set) should be fully written out to disk.
+     * @param progressMonitor
      * @param finishedCallback Called after basis materials and textures have finished saving
      *                         which maybe asynchronous since this requires GPU access.
      *                         If called from the rendering thread, the callback will be synchronous.
@@ -230,9 +232,11 @@ public interface IO
      * If called from the rendering thread, all IO operations should be synchronous.
      * If called from a non-rendering thread, exceptions may be synchronous (throwing from this method) or asynchronous (invoking the error callback).
      */
-    default void saveProject(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback) throws IOException
+    default void saveProject(
+        @NotNull ProgressMonitor progressMonitor, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
+        throws IOException
     {
-        saveProject(validateProjectFile(), finishedCallback, errorCallback);
+        saveProject(validateProjectFile(), progressMonitor, finishedCallback, errorCallback);
     }
 
     /**
@@ -247,7 +251,20 @@ public interface IO
      */
     default void saveProjectQuiet() throws IOException
     {
-        saveProject(validateProjectFile(), () -> {}, e -> {});
+        saveProjectQuiet(validateProjectFile());
+    }
+
+    /**
+     * Saves the project, including textures and glTF model, using the current loaded project filename.
+     * If the project file is not a .vset, the .vset will be created in a supporting files directory.
+     * If this method is called from the rendering thread, it will complete synchronously.
+     * If called from a non-rendering thread and/or is unable to complete synchronously, it will throw an IOException.
+     * @param progressMonitor
+     * @throws IOException On all IO operations that fail, or if the save was not able to complete synchronously.
+     */
+    default void saveProjectSynchronous(@NotNull ProgressMonitor progressMonitor) throws IOException
+    {
+        saveProjectSynchronous(validateProjectFile(), progressMonitor);
     }
 
     /**
@@ -259,7 +276,7 @@ public interface IO
      */
     default void saveProjectSynchronous() throws IOException
     {
-        saveProjectSynchronous(validateProjectFile());
+        saveProjectSynchronous(validateProjectFile(), new DefaultProgressMonitor());
     }
 
     @Nullable EncodableColorImage loadEnvironmentMap(File environmentMapFile) throws FileNotFoundException;

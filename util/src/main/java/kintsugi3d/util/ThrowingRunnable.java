@@ -15,8 +15,34 @@
 
 package kintsugi3d.util;
 
+import java.util.function.Consumer;
+
 @FunctionalInterface
 public interface ThrowingRunnable
 {
     void run() throws Exception;
+
+    default boolean tryRun(Consumer<Throwable> errorCallback)
+    {
+        return tryRun(this, errorCallback);
+    }
+
+    static boolean tryRun(ThrowingRunnable runnable, Consumer<Throwable> errorCallback)
+    {
+        try
+        {
+            runnable.run();
+            return true;
+        }
+        catch (Exception e)
+        {
+            errorCallback.accept(e);
+            return false;
+        }
+        catch (AssertionError e)
+        {
+            errorCallback.accept(e);
+            throw e;
+        }
+    }
 }

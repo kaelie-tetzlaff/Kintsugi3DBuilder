@@ -13,9 +13,10 @@
  * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
-package kintsugi3d.builder.io;
+package kintsugi3d.builder.rendering;
 
 import kintsugi3d.gl.interactive.ProgressMonitor;
+import kintsugi3d.gl.interactive.StartableProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
@@ -24,13 +25,13 @@ import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.Collection;
 
-class AggregateProgressMonitor implements ProgressMonitor
+class ProgressMonitorCollection implements StartableProgressMonitor
 {
-    private static final Logger LOG = LoggerFactory.getLogger(AggregateProgressMonitor.class);
+    private static final Logger LOG = LoggerFactory.getLogger(ProgressMonitorCollection.class);
 
-    private final Collection<ProgressMonitor> subMonitors = new ArrayList<>(8);
+    private final Collection<StartableProgressMonitor> subMonitors = new ArrayList<>(8);
 
-    final void addSubMonitor(@NotNull ProgressMonitor monitor)
+    final void addSubMonitor(@NotNull StartableProgressMonitor monitor)
     {
         subMonitors.add(monitor);
     }
@@ -55,7 +56,7 @@ class AggregateProgressMonitor implements ProgressMonitor
     @Override
     public final void cancelComplete(UserCancellationException e)
     {
-        for (ProgressMonitor monitor : subMonitors)
+        for (StartableProgressMonitor monitor : subMonitors)
         {
             //noinspection ErrorNotRethrown
             try
@@ -72,7 +73,7 @@ class AggregateProgressMonitor implements ProgressMonitor
     @Override
     public final void start()
     {
-        for (ProgressMonitor monitor : subMonitors)
+        for (StartableProgressMonitor monitor : subMonitors)
         {
             //noinspection ErrorNotRethrown
             try
@@ -89,7 +90,7 @@ class AggregateProgressMonitor implements ProgressMonitor
     @Override
     public final void setProcessName(String processName)
     {
-        for (ProgressMonitor monitor : subMonitors)
+        for (StartableProgressMonitor monitor : subMonitors)
         {
             //noinspection ErrorNotRethrown
             try
@@ -191,7 +192,7 @@ class AggregateProgressMonitor implements ProgressMonitor
     @Override
     public final void complete()
     {
-        for (ProgressMonitor monitor : subMonitors)
+        for (StartableProgressMonitor monitor : subMonitors)
         {
             //noinspection ErrorNotRethrown
             try
@@ -208,7 +209,7 @@ class AggregateProgressMonitor implements ProgressMonitor
     @Override
     public final void fail(Throwable e)
     {
-        for (ProgressMonitor monitor : subMonitors)
+        for (StartableProgressMonitor monitor : subMonitors)
         {
             //noinspection ErrorNotRethrown
             try
@@ -242,7 +243,7 @@ class AggregateProgressMonitor implements ProgressMonitor
     @Override
     public final void blocked()
     {
-        for (ProgressMonitor monitor : subMonitors)
+        for (StartableProgressMonitor monitor : subMonitors)
         {
             //noinspection ErrorNotRethrown
             try
