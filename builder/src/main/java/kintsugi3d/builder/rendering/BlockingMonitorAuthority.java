@@ -187,6 +187,9 @@ public final class BlockingMonitorAuthority
     {
         synchronized (currentBlockingRequest)
         {
+            waitingRequest.set(null);
+            supercedeErrorCallback(null);
+
             cancellationMonitor.requestCancellation();
         }
     }
