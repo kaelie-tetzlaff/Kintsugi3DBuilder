@@ -624,7 +624,20 @@ public class IOModel implements IO
     {
         Rendering.clearQueue();
         BlockingMonitorAuthority.getInstance().startOrAwaitCancellation(
-            requestMonitor -> closeProject(() -> nextRequest.accept(requestMonitor), errorCallback));
+            requestMonitor -> closeProject(
+                () -> nextRequest.accept(requestMonitor),
+                e ->
+                {
+                    if (e instanceof UserCancellationException)
+                    {
+                        requestMonitor.cancelComplete((UserCancellationException)e);
+                    }
+                    else
+                    {
+                        requestMonitor.fail(e);
+                    }
+                    errorCallback.accept(e);
+                }));
     }
 
     private void closeProject(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
