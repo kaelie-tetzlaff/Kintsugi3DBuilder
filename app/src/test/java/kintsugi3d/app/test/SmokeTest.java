@@ -22,10 +22,7 @@ import kintsugi3d.builder.core.GlobalBootstrap;
 import kintsugi3d.builder.core.viewset.ViewSet;
 import kintsugi3d.builder.fit.SpecularFitRequest;
 import kintsugi3d.builder.fit.settings.ExportSettings;
-import kintsugi3d.builder.io.ExportTexturesRequest;
-import kintsugi3d.builder.io.LoadOptionsModel;
-import kintsugi3d.builder.io.SimpleLoadOptionsModel;
-import kintsugi3d.builder.io.ViewSetLoadOptions;
+import kintsugi3d.builder.io.*;
 import kintsugi3d.builder.io.gltf.MaterialExporterFactory;
 import kintsugi3d.builder.io.gltf.kintsugi3dviewer.Kintsugi3DViewerExporterFactory;
 import kintsugi3d.builder.io.metashape.MetashapeChunk;
@@ -213,6 +210,13 @@ public class SmokeTest
         closeAndWait();
 
         LOG.debug("Finished cleaning up after test.");
+    }
+
+    @AfterAll
+    static void cleanup()
+    {
+        // Cleanup references to intentional bad projects so that they don't create error spam when testing manually on the same machine.
+        RecentProjects.getInstance().removeInvalidReferences();
     }
 
     private static void setupListeners()

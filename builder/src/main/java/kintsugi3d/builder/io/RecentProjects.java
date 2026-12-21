@@ -15,6 +15,7 @@
 
 package kintsugi3d.builder.io;
 
+import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.util.ApplicationFolders;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
@@ -136,7 +137,23 @@ public final class RecentProjects
     {
         List<String> newRecentItems = getRecentProjectFilenames().stream()
             .map(File::new)
-            .filter(File::exists)
+            .filter(file ->
+            {
+               if (file.exists())
+               {
+                   try
+                   {
+                       File viewSetFile = Global.io().getViewSetFileForProject(file);
+                       return viewSetFile.exists();
+                   }
+                   catch (IOException e)
+                   {
+                       return false;
+                   }
+               }
+
+               return false;
+            })
             .map(File::getAbsolutePath)
             .collect(Collectors.toList());
 
