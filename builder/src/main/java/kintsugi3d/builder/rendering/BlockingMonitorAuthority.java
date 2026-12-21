@@ -120,10 +120,15 @@ public final class BlockingMonitorAuthority
 
     public void startOrAwaitCancellation(@NotNull Consumer<ProgressMonitor> request, @NotNull Consumer<Throwable> errorCallback)
     {
+        ProgressMonitor requestMonitor;
         synchronized (currentBlockingRequest)
         {
             // See if we can just start immediately.
-            if (!currentBlockingRequest.compareAndSet(null, request))
+            if (currentBlockingRequest.compareAndSet(null, request))
+            {
+                requestMonitor = startRequestMonitor(request);
+            }
+            else
             {
                 waitingRequest.set(request);
 
@@ -142,7 +147,7 @@ public final class BlockingMonitorAuthority
         }
 
         // Only if the request successfully started synchronously.
-        request.accept(startRequestMonitor(request));
+        request.accept(requestMonitor);
     }
 
     public void requestCancellation(@NotNull Runnable cancelCallback)
