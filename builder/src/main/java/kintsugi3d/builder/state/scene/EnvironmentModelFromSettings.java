@@ -110,6 +110,7 @@ public abstract class EnvironmentModelFromSettings implements EnvironmentModel
 
     public final void loadEnvironmentMap(@NotNull File newFile)
     {
+        boolean wasEnvironmentMapLoaded = environmentMapLoaded;
         environmentMapLoaded = false;
         long lastModified = newFile.lastModified();
 
@@ -124,11 +125,13 @@ public abstract class EnvironmentModelFromSettings implements EnvironmentModel
             catch (FileNotFoundException e)
             {
                 LOG.error("Failed to find environment map file '{}'", newFile.getName(), e);
+                environmentMapLoaded = wasEnvironmentMapLoaded; // rollback state
                 return;
             }
             catch (RuntimeException e)
             {
                 LOG.error("Failed to load environment map file '{}'", newFile.getName(), e);
+                environmentMapLoaded = wasEnvironmentMapLoaded; // rollback state
                 return;
             }
 
@@ -145,6 +148,8 @@ public abstract class EnvironmentModelFromSettings implements EnvironmentModel
 
     public final void loadBackplate(@NotNull File newFile)
     {
+        boolean wasBackplateLoaded = backplateLoaded;
+
         backplateLoaded = false;
         lastBackplateTime = newFile.lastModified();
         backplateLoaded = true;
@@ -159,11 +164,13 @@ public abstract class EnvironmentModelFromSettings implements EnvironmentModel
             catch (FileNotFoundException e)
             {
                 LOG.error("Failed to find backplate file '{}':", newFile.getName(), e);
+                backplateLoaded = wasBackplateLoaded; // rollback state
                 return;
             }
             catch (RuntimeException e)
             {
                 LOG.error("Failed to load backplate file '{}'", newFile.getName(), e);
+                backplateLoaded = wasBackplateLoaded; // rollback state
                 return;
             }
 
