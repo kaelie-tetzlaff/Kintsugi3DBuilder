@@ -222,35 +222,38 @@ public class AsyncLoadedResource<CPUResourceType, GPUResourceType>
 
         try
         {
-            GPUResourceType newResource = null;
-            synchronized (lock)
+            if (pendingLoadMonitor != null) // early check to avoid blocking during load.
             {
-                if (pendingLoadMonitor != null)
+                GPUResourceType newResource = null;
+                synchronized (lock)
                 {
-                    try
+                    if (pendingLoadMonitor != null) // double-check for race conditions
                     {
-                        if (newData != null)
+                        try
                         {
-                            newResource = loadable.loadGPU(newData);
+                            if (newData != null)
+                            {
+                                newResource = loadable.loadGPU(newData);
+                            }
+                        }
+                        finally
+                        {
+                            newData = null;
+
+
+                            // Not done with this yet, so capture a local reference for closing it.
+                            // We need to null the instance reference here in case the loading monitor isn't blocking
+                            // (and therefore we could be racing with another incoming load request).
+                            monitorToClose = pendingLoadMonitor;
+                            pendingLoadMonitor = null;
                         }
                     }
-                    finally
-                    {
-                        newData = null;
-
-
-                        // Not done with this yet, so capture a local reference for closing it.
-                        // We need to null the instance reference here in case the loading monitor isn't blocking
-                        // (and therefore we could be racing with another incoming load request).
-                        monitorToClose = pendingLoadMonitor;
-                        pendingLoadMonitor = null;
-                    }
                 }
-            }
 
-            if (newResource != null)
-            {
-                loadable.consume(newResource);
+                if (newResource != null)
+                {
+                    loadable.consume(newResource);
+                }
             }
         }
         catch (RuntimeException e)
