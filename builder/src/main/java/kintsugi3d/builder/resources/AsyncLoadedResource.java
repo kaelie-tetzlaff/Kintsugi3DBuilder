@@ -224,14 +224,23 @@ public class AsyncLoadedResource<CPUResourceType, GPUResourceType>
             try
             {
                 GPUResourceType newResource = null;
-
                 synchronized (lock)
                 {
-                    if (newData != null)
+                    try
                     {
-                        CPUResourceType data = newData;
+                        if (newData != null)
+                        {
+                            newResource = loadable.loadGPU(newData);
+                        }
+                    }
+                    finally
+                    {
                         newData = null;
-                        newResource = loadable.loadGPU(data);
+
+                        // Not done with this yet, but we still have the local reference for closing it.
+                        // We need to null the instance reference here in case the loading monitor isn't blocking
+                        // (and therefore we could be racing with another incoming load request).
+                        pendingLoadMonitor = null;
                     }
                 }
 
@@ -246,7 +255,6 @@ public class AsyncLoadedResource<CPUResourceType, GPUResourceType>
             }
             finally
             {
-                pendingLoadMonitor = null;
                 monitor.complete();
             }
         }
