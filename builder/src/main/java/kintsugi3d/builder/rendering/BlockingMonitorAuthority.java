@@ -120,6 +120,13 @@ public final class BlockingMonitorAuthority
         }
     }
 
+    /**
+     * Stages a request to run immediately when the current blocking request is canceled, fails, or completes successfully.
+     * The blocking lock will be handed off synchronously so that it cannot be intercepted by another request racing for it.
+     * If the current request is canceled by requestCancellation, the new request specified via this method will also be canceled.
+     * @param request
+     * @param errorCallback
+     */
     public void startOrAwaitCancellation(@NotNull Consumer<ProgressMonitor> request, @NotNull Consumer<Throwable> errorCallback)
     {
         ProgressMonitor requestMonitor;
@@ -133,12 +140,7 @@ public final class BlockingMonitorAuthority
             else
             {
                 waitingRequest.set(request);
-
-                Consumer<Throwable> prevWaitingErrorCallback = waitingErrorCallback.getAndSet(errorCallback);
-                if (prevWaitingErrorCallback != null) // Replacing another waiting request
-                {
-                    prevWaitingErrorCallback.accept(new UserCancellationException("Request cancelled by a later request."));
-                }
+                supercedeErrorCallback(errorCallback);
 
                 // Request cancellation.  We've already registered the request as waiting so it can run as soon as
                 // the request is canceled, fails, or completes successfully.
@@ -152,14 +154,35 @@ public final class BlockingMonitorAuthority
         request.accept(requestMonitor);
     }
 
+    private void supercedeErrorCallback(@Nullable Consumer<Throwable> errorCallback)
+    {
+        Consumer<Throwable> prevWaitingErrorCallback = waitingErrorCallback.getAndSet(errorCallback);
+        if (prevWaitingErrorCallback != null) // Replacing another waiting request
+        {
+            prevWaitingErrorCallback.accept(new UserCancellationException());
+        }
+    }
+
+    /**
+     * Also cancels any waiting request that was staged to have the blocking lock handed off synchronously.
+     * @param cancelCallback
+     */
     public void requestCancellation(@NotNull Runnable cancelCallback)
     {
         synchronized (currentBlockingRequest)
         {
+            waitingRequest.set(null);
+            supercedeErrorCallback(null);
+
+            // Request cancellation.  We've already registered the request as waiting so it can run as soon as
+            // the request is canceled, fails, or completes successfully.
             cancellationMonitor.requestCancellation(cancelCallback);
         }
     }
 
+    /**
+     * Also cancels any waiting request that was staged to have the blocking lock handed off synchronously.
+     */
     public void requestCancellation()
     {
         synchronized (currentBlockingRequest)
