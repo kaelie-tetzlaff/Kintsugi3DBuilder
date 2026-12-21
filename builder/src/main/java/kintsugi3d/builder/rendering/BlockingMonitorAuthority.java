@@ -258,7 +258,14 @@ public final class BlockingMonitorAuthority
             Rendering.runNowOrLater(() -> nextRequest.accept(requestMonitor), () -> {},
                 e ->
                 {
-                    requestMonitor.fail(e);
+                    if (e instanceof UserCancellationException)
+                    {
+                        requestMonitor.cancelComplete((UserCancellationException) e);
+                    }
+                    else
+                    {
+                        requestMonitor.fail(e);
+                    }
                     nextErrorCallback.accept(e);
                 });
         }
