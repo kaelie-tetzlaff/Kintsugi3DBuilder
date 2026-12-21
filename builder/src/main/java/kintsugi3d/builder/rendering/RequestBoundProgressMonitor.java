@@ -50,55 +50,55 @@ public class RequestBoundProgressMonitor implements ProgressMonitor
     @Override
     public final void allowUserCancellation() throws UserCancellationException
     {
-        blockingMonitor.allowUserCancellation();
+        blockingMonitor.allowUserCancellation(requestHandle);
     }
 
     @Override
     public final void setProcessName(String processName)
     {
-        blockingMonitor.setProcessName(processName);
+        blockingMonitor.setProcessName(processName, requestHandle);
     }
 
     @Override
     public final void setStageCount(int count)
     {
-        blockingMonitor.setStageCount(count);
+        blockingMonitor.setStageCount(count, requestHandle);
     }
 
     @Override
     public final void setStage(int stage, String message)
     {
-        blockingMonitor.setStage(stage, message);
+        blockingMonitor.setStage(stage, message, requestHandle);
     }
 
     @Override
     public final void advanceStage(String message)
     {
-        blockingMonitor.advanceStage(message);
+        blockingMonitor.advanceStage(message, requestHandle);
     }
 
     @Override
     public final void setFinishingUpText(String finishingUpText)
     {
-        blockingMonitor.setFinishingUpText(finishingUpText);
+        blockingMonitor.setFinishingUpText(finishingUpText, requestHandle);
     }
 
     @Override
     public final void setMaxProgress(double maxProgress)
     {
-        blockingMonitor.setMaxProgress(maxProgress);
+        blockingMonitor.setMaxProgress(maxProgress, requestHandle);
     }
 
     @Override
     public final void setProgress(double progress, String message)
     {
-        blockingMonitor.setProgress(progress, message);
+        blockingMonitor.setProgress(progress, message, requestHandle);
     }
 
     @Override
     public final void warn(Throwable e)
     {
-        blockingMonitor.warn(e);
+        blockingMonitor.warn(e, requestHandle);
     }
 
 }

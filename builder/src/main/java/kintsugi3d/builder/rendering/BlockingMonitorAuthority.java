@@ -191,13 +191,7 @@ public final class BlockingMonitorAuthority
     {
         synchronized (currentBlockingRequest)
         {
-            // If a request is staged, cancellation is already pending so we don't need to request cancellation again.
-            if (stagedRequest.get() != null)
-            {
-                // Request cancellation.  We've already registered the request as waiting so it can run as soon as
-                // the request is canceled, fails, or completes successfully.
-                cancellationMonitor.requestCancellation(cancelCallback);
-            }
+            cancellationMonitor.requestCancellation(cancelCallback);
         }
     }
 
@@ -209,11 +203,7 @@ public final class BlockingMonitorAuthority
     {
         synchronized (currentBlockingRequest)
         {
-            // If a request is staged, cancellation is already pending so we don't need to request cancellation again.
-            if (stagedRequest.get() != null)
-            {
-                cancellationMonitor.requestCancellation();
-            }
+            cancellationMonitor.requestCancellation();
         }
     }
 
@@ -351,48 +341,147 @@ public final class BlockingMonitorAuthority
         }
     }
 
-    void allowUserCancellation() throws UserCancellationException
+    void allowUserCancellation(Object requestHandle) throws UserCancellationException
     {
-        baseMonitors.allowUserCancellation();
+        synchronized (currentBlockingRequest)
+        {
+            //noinspection ObjectEquality
+            if (currentBlockingRequest.get() == requestHandle)
+            {
+                baseMonitors.allowUserCancellation();
+            }
+            else
+            {
+                LOG.warn("A blocking request attepted to allow user cancellation when it was no longer the current blocking request.");
+            }
+        }
     }
 
-    void setProcessName(String processName)
+    void setProcessName(String processName, Object requestHandle)
     {
-        baseMonitors.setProcessName(processName);
+        synchronized (currentBlockingRequest)
+        {
+            //noinspection ObjectEquality
+            if (currentBlockingRequest.get() == requestHandle)
+            {
+                baseMonitors.setProcessName(processName);
+            }
+            else
+            {
+                LOG.warn("A blocking request attepted to set the process name when it was no longer the current blocking request.");
+            }
+        }
     }
 
-    void setStageCount(int count)
+    void setStageCount(int count, Object requestHandle)
     {
-        baseMonitors.setStageCount(count);
+        synchronized (currentBlockingRequest)
+        {
+            //noinspection ObjectEquality
+            if (currentBlockingRequest.get() == requestHandle)
+            {
+                baseMonitors.setStageCount(count);
+            }
+            else
+            {
+                LOG.warn("A blocking request attepted to set the stage count when it was no longer the current blocking request.");
+            }
+        }
     }
 
-    void setStage(int stage, String message)
+    void setStage(int stage, String message, Object requestHandle)
     {
-        baseMonitors.setStage(stage, message);
+        synchronized (currentBlockingRequest)
+        {
+            //noinspection ObjectEquality
+            if (currentBlockingRequest.get() == requestHandle)
+            {
+                baseMonitors.setStage(stage, message);
+            }
+            else
+            {
+                LOG.warn("A blocking request attepted to set the stage index when it was no longer the current blocking request.");
+            }
+        }
     }
 
-    void advanceStage(String message)
+    void advanceStage(String message, Object requestHandle)
     {
-        baseMonitors.advanceStage(message);
+        synchronized (currentBlockingRequest)
+        {
+            //noinspection ObjectEquality
+            if (currentBlockingRequest.get() == requestHandle)
+            {
+                baseMonitors.advanceStage(message);
+            }
+            else
+            {
+                LOG.warn("A blocking request attepted to advance stage when it was no longer the current blocking request.");
+            }
+        }
     }
 
-    void setFinishingUpText(String finishingUpText)
+    void setFinishingUpText(String finishingUpText, Object requestHandle)
     {
-        baseMonitors.setFinishingUpText(finishingUpText);
+        synchronized (currentBlockingRequest)
+        {
+            //noinspection ObjectEquality
+            if (currentBlockingRequest.get() == requestHandle)
+            {
+                baseMonitors.setFinishingUpText(finishingUpText);
+            }
+            else
+            {
+                LOG.warn("A blocking request attepted to set finishing up text when it was no longer the current blocking request.");
+            }
+        }
     }
 
-    void setMaxProgress(double maxProgress)
+    void setMaxProgress(double maxProgress, Object requestHandle)
     {
-        baseMonitors.setMaxProgress(maxProgress);
+        synchronized (currentBlockingRequest)
+        {
+            //noinspection ObjectEquality
+            if (currentBlockingRequest.get() == requestHandle)
+            {
+                baseMonitors.setMaxProgress(maxProgress);
+            }
+            else
+            {
+                LOG.warn("A blocking request attepted to set max progress when it was no longer the current blocking request.");
+            }
+        }
     }
 
-    void setProgress(double progress, String message)
+    void setProgress(double progress, String message, Object requestHandle)
     {
-        baseMonitors.setProgress(progress, message);
+        synchronized (currentBlockingRequest)
+        {
+            //noinspection ObjectEquality
+            if (currentBlockingRequest.get() == requestHandle)
+            {
+                baseMonitors.setProgress(progress, message);
+            }
+            else
+            {
+                LOG.warn("A blocking request attepted to set progress when it was no longer the current blocking request.");
+            }
+        }
     }
 
-    void warn(Throwable e)
+    void warn(Throwable e, Object requestHandle)
     {
-        baseMonitors.warn(e);
+        synchronized (currentBlockingRequest)
+        {
+            //noinspection ObjectEquality
+            if (currentBlockingRequest.get() == requestHandle)
+            {
+                baseMonitors.warn(e);
+            }
+            else
+            {
+                LOG.warn("A blocking request attepted to emit a warning when it was no longer the current blocking request.");
+            }
+        }
     }
 }
