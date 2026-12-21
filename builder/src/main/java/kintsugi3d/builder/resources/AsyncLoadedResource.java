@@ -218,13 +218,14 @@ public class AsyncLoadedResource<CPUResourceType, GPUResourceType>
             unloadRequested = false;
         }
 
-        ProgressMonitor monitor = pendingLoadMonitor;
-        if (monitor != null)
+        ProgressMonitor monitorToClose = null;
+
+        try
         {
-            try
+            GPUResourceType newResource = null;
+            synchronized (lock)
             {
-                GPUResourceType newResource = null;
-                synchronized (lock)
+                if (pendingLoadMonitor != null)
                 {
                     try
                     {
@@ -237,25 +238,30 @@ public class AsyncLoadedResource<CPUResourceType, GPUResourceType>
                     {
                         newData = null;
 
-                        // Not done with this yet, but we still have the local reference for closing it.
+
+                        // Not done with this yet, so capture a local reference for closing it.
                         // We need to null the instance reference here in case the loading monitor isn't blocking
                         // (and therefore we could be racing with another incoming load request).
+                        monitorToClose = pendingLoadMonitor;
                         pendingLoadMonitor = null;
                     }
                 }
+            }
 
-                if (newResource != null)
-                {
-                    loadable.consume(newResource);
-                }
-            }
-            catch (RuntimeException e)
+            if (newResource != null)
             {
-                LOG.error("An error has occurred", e);
+                loadable.consume(newResource);
             }
-            finally
+        }
+        catch (RuntimeException e)
+        {
+            LOG.error("An error has occurred", e);
+        }
+        finally
+        {
+            if (monitorToClose != null)
             {
-                monitor.complete();
+                monitorToClose.complete();
             }
         }
     }
