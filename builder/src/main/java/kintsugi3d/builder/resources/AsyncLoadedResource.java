@@ -15,6 +15,7 @@
 
 package kintsugi3d.builder.resources;
 
+import kintsugi3d.gl.interactive.DefaultProgressMonitor;
 import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.util.EncodableColorImage;
 import org.jetbrains.annotations.NotNull;
@@ -26,6 +27,7 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 /**
  * Handles asynchronous loading of a resource with thread-safe hand-off to a consumer thread.
@@ -42,8 +44,8 @@ import java.util.Objects;
  * <p>Usage:
  * <ol>
  *   <li>Construct with a {@link LoadableResource} that performs resource-specific loading and resource building.</li>
- *   <li>Call {@link #load(File, ProgressMonitor)} from a worker thread to request a load.</li>
- *   <li>Call {@link #consume(ProgressMonitor)} from the consumer thread to build and apply the GPU resource.</li>
+ *   <li>Call {@link #load(File, Supplier<ProgressMonitor>)} from a worker thread to request a load.</li>
+ *   <li>Call {@link #consume()} from the consumer thread to build and apply the GPU resource.</li>
  * </ol>
  *
  * @param <CPUResourceType> The in-memory data type.
@@ -56,8 +58,8 @@ public class AsyncLoadedResource<CPUResourceType, GPUResourceType>
     /** The resource-specific loader and resource builder. */
     private final LoadableResource<CPUResourceType, GPUResourceType> loadable;
 
-    /** Flag checked by the consumer thread; set by a worker thread in {@link #load(File, ProgressMonitor)}. */
-    private volatile boolean newDataAvailable;
+    /** Flag checked by the consumer thread; set by a worker thread in {@link #load(File, Supplier<ProgressMonitor>)}. */
+    private volatile @Nullable ProgressMonitor pendingLoadMonitor;
 
     /** Only accessed within {@code synchronized(lock)} blocks. */
     private @Nullable CPUResourceType newData;
@@ -71,7 +73,7 @@ public class AsyncLoadedResource<CPUResourceType, GPUResourceType>
     /** Only accessed within {@code synchronized(lock)} blocks. */
     private long lastModified;
 
-    /** Written before acquiring lock in {@link #load(File, ProgressMonitor)}; read inside {@code synchronized(lock)}. */
+    /** Written before acquiring lock in {@link #load(File, Supplier<ProgressMonitor>)}; read inside {@code synchronized(lock)}. */
     private volatile File desiredFile;
 
     /** Optional preview image (e.g. panorama image); only accessed within {@code synchronized(lock)} blocks. */
@@ -97,12 +99,29 @@ public class AsyncLoadedResource<CPUResourceType, GPUResourceType>
      * When {@code file} does not exist, throws {@link FileNotFoundException}.
      *
      * @param file The file to load, or {@code null} to clear the current file reference.
-     * @param progressMonitor Optional progress monitor for reporting load progress; may be {@code null}.
      * @return An optional side-effect result produced during loading (e.g. a panorama image for environment maps);
      *         empty if no side-effect was produced or the load was skipped.
      * @throws FileNotFoundException If the file does not exist.
      */
-    public final @Nullable EncodableColorImage load(@Nullable File file, @NotNull ProgressMonitor progressMonitor) throws FileNotFoundException
+    public final @Nullable EncodableColorImage load(File file) throws FileNotFoundException
+    {
+        return load(file, DefaultProgressMonitor::new);
+    }
+
+    /**
+     * Loads a resource from the given file asynchronously.
+     *
+     * <p>When {@code file} is {@code null}, clears the current file reference.
+     * When {@code file} does not exist, throws {@link FileNotFoundException}.
+     *
+     * @param file The file to load, or {@code null} to clear the current file reference.
+     * @param progressMonitorSupplier Supplier of progress monitor for reporting load progress.
+     * @return An optional side-effect result produced during loading (e.g. a panorama image for environment maps);
+     *         empty if no side-effect was produced or the load was skipped.
+     * @throws FileNotFoundException If the file does not exist.
+     */
+    public final @Nullable EncodableColorImage load(@Nullable File file, @NotNull Supplier<@Nullable ProgressMonitor> progressMonitorSupplier)
+        throws FileNotFoundException
     {
         if (file == null)
         {
@@ -136,31 +155,40 @@ public class AsyncLoadedResource<CPUResourceType, GPUResourceType>
                 if (Objects.equals(file, desiredFile) &&
                     (!Objects.equals(file, currentFile) || lastModifiedNew != lastModified))
                 {
-                    progressMonitor.start();
-                    progressMonitor.setMaxProgress(0.0);
-                    progressMonitor.setProcessName(loadable.getProcessName());
+                    ProgressMonitor monitor = progressMonitorSupplier.get();
+                    if (monitor != null)
+                    {
+                        monitor.setMaxProgress(0.0);
+                        monitor.setProcessName(loadable.getProcessName());
 
-                    try
-                    {
-                        CPUResourceType data = loadable.loadCPU(file);
-                        if (data != null)
+                        try
                         {
-                            newData = data;
-                            currentFile = file;
-                            lastModified = lastModifiedNew;
-                            newDataAvailable = true;
-                            previewImage = loadable.getPreviewImage(data);
+                            CPUResourceType data = loadable.loadCPU(file);
+                            if (data != null)
+                            {
+                                newData = data;
+                                currentFile = file;
+                                lastModified = lastModifiedNew;
+                                previewImage = loadable.getPreviewImage(data);
+                                pendingLoadMonitor = monitor;
+                            }
+                            else
+                            {
+                                monitor.complete();
+                            }
+                            return previewImage;
                         }
-                        return previewImage;
-                    }
-                    catch (FileNotFoundException e)
-                    {
-                        throw e;
-                    }
-                    catch (IOException e)
-                    {
-                        LOG.error("Error loading resource:", e);
-                        return previewImage;
+                        catch (FileNotFoundException | RuntimeException | AssertionError e)
+                        {
+                            monitor.fail(e);
+                            throw e;
+                        }
+                        catch (IOException e)
+                        {
+                            monitor.fail(e);
+                            LOG.error("Error loading resource.", e);
+                            return previewImage;
+                        }
                     }
                 }
 
@@ -181,9 +209,8 @@ public class AsyncLoadedResource<CPUResourceType, GPUResourceType>
      * {@link LoadableResource#consume} method with the new resource. The
      * {@code progressMonitor.complete()} is called in the finally block when data was consumed.
      *
-     * @param progressMonitor Optional progress monitor; {@code complete()} is called if data was consumed.
      */
-    public final void consume(@NotNull ProgressMonitor progressMonitor)
+    public final void consume()
     {
         if (unloadRequested)
         {
@@ -191,19 +218,35 @@ public class AsyncLoadedResource<CPUResourceType, GPUResourceType>
             unloadRequested = false;
         }
 
-        if (newDataAvailable)
+        ProgressMonitor monitorToClose = null;
+
+        try
         {
-            try
+            if (pendingLoadMonitor != null) // early check to avoid blocking during load.
             {
                 GPUResourceType newResource = null;
-
                 synchronized (lock)
                 {
-                    if (newData != null)
+                    if (pendingLoadMonitor != null) // double-check for race conditions
                     {
-                        CPUResourceType data = newData;
-                        newData = null;
-                        newResource = loadable.loadGPU(data);
+                        try
+                        {
+                            if (newData != null)
+                            {
+                                newResource = loadable.loadGPU(newData);
+                            }
+                        }
+                        finally
+                        {
+                            newData = null;
+
+
+                            // Not done with this yet, so capture a local reference for closing it.
+                            // We need to null the instance reference here in case the loading monitor isn't blocking
+                            // (and therefore we could be racing with another incoming load request).
+                            monitorToClose = pendingLoadMonitor;
+                            pendingLoadMonitor = null;
+                        }
                     }
                 }
 
@@ -212,16 +255,30 @@ public class AsyncLoadedResource<CPUResourceType, GPUResourceType>
                     loadable.consume(newResource);
                 }
             }
-            catch (RuntimeException e)
+        }
+        catch (RuntimeException e)
+        {
+            LOG.error("An error has occurred", e);
+            if (monitorToClose != null)
             {
-                LOG.error("An error has occurred", e);
+                monitorToClose.fail(e);
             }
-            finally
-            {
-                newDataAvailable = false;
 
-                progressMonitor.complete();
+            return;
+        }
+        catch (AssertionError e)
+        {
+            if (monitorToClose != null)
+            {
+                monitorToClose.fail(e);
             }
+
+            throw e;
+        }
+
+        if (monitorToClose != null)
+        {
+            monitorToClose.complete();
         }
     }
 }

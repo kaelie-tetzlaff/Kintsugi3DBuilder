@@ -31,13 +31,13 @@ import kintsugi3d.builder.io.metashape.MetashapeModel;
 import kintsugi3d.builder.io.usdz.USDZMetallicExporterFactory;
 import kintsugi3d.builder.io.usdz.USDZSpecularExporterFactory;
 import kintsugi3d.builder.preferences.GlobalUserPreferencesManager;
+import kintsugi3d.builder.rendering.BlockingMonitorAuthority;
 import kintsugi3d.builder.rendering.Rendering;
 import kintsugi3d.builder.state.settings.GeneralSettingsModel;
 import kintsugi3d.builder.util.ApplicationFolders;
 import kintsugi3d.builder.util.logging.LogMessage;
 import kintsugi3d.builder.util.logging.LogMessageListener;
-import kintsugi3d.gl.interactive.ProgressMonitor;
-import kintsugi3d.gl.interactive.UserCancellationException;
+import kintsugi3d.gl.interactive.DefaultStartableProgressMonitor;
 import kintsugi3d.gl.vecmath.Vector3;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.*;
@@ -244,63 +244,8 @@ public class SmokeTest
             SAVE_COUNTER.incrementAndGet();
         });
 
-        Global.io().addProgressMonitor(new ProgressMonitor()
+        BlockingMonitorAuthority.getInstance().addSubMonitor(new DefaultStartableProgressMonitor()
         {
-            @Override
-            public void allowUserCancellation()
-            {
-            }
-
-            @Override
-            public void cancelComplete(UserCancellationException e)
-            {
-            }
-
-            @Override
-            public void start()
-            {
-            }
-
-            @Override
-            public void setProcessName(String processName)
-            {
-            }
-
-            @Override
-            public void setStageCount(int count)
-            {
-            }
-
-            @Override
-            public void setStage(int stage, String message)
-            {
-            }
-
-            @Override
-            public void advanceStage(String message)
-            {
-            }
-
-            @Override
-            public void setMaxProgress(double maxProgress)
-            {
-            }
-
-            @Override
-            public void setProgress(double progress, String message)
-            {
-            }
-
-            @Override
-            public void complete()
-            {
-            }
-
-            @Override
-            public void fail(Throwable e)
-            {
-            }
-
             @Override
             public void blocked()
             {
@@ -375,7 +320,7 @@ public class SmokeTest
 
         AtomicBoolean open = new AtomicBoolean(true);
         AtomicReference<Throwable> error = new AtomicReference<>();
-        Global.io().closeProject(() -> open.set(false), e -> error.compareAndSet(null, e));
+        Global.io().requestCloseProject(() -> open.set(false), e -> error.compareAndSet(null, e));
 
         LOG.debug("Waiting for project to close...");
 

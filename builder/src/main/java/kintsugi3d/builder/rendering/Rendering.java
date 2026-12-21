@@ -15,7 +15,6 @@
 
 package kintsugi3d.builder.rendering;
 
-import kintsugi3d.builder.core.Global;
 import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.interactive.EventPollable;
 import kintsugi3d.gl.interactive.SimpleRefreshable;
@@ -135,13 +134,7 @@ public final class Rendering
     {
         GraphicsRequestManager<ContextType> newRequestQueue = new GraphicsRequestManager<>(injectedContext);
         newRequestQueue.setRenderableManager(injectedRenderableManager);
-        newRequestQueue.setProgressMonitor(Global.io().getAggregateProgressMonitor());
         return newRequestQueue;
-    }
-
-    public static boolean hasBlockingRequest()
-    {
-        return requestQueue != null && getRequestQueue().hasBlockingRequest();
     }
 
     public static void runLater(GraphicsRequest request)
@@ -199,21 +192,10 @@ public final class Rendering
         if (Objects.equals(Thread.currentThread(), renderingThread))
         {
             // Runs immediately, bypasses queue.
-            try
+            if (ThrowingRunnable.tryRun(runnable::run, e -> notifyCallback(() -> errorCallback.accept(e))))
             {
-                runnable.run();
+                notifyCallback(finishedCallback);
             }
-            catch (RuntimeException e)
-            {
-                notifyCallback(() -> errorCallback.accept(e));
-                return;
-            }
-            catch (AssertionError e)
-            {
-                notifyCallback(() -> errorCallback.accept(e));
-                throw e;
-            }
-            notifyCallback(finishedCallback);
         }
         else
         {
@@ -237,22 +219,10 @@ public final class Rendering
         if (Objects.equals(Thread.currentThread(), renderingThread))
         {
             // Runs immediately, bypasses queue.
-            try
+            if (runnable.tryRun(e -> notifyCallback(() -> errorCallback.accept(e))))
             {
-                runnable.run();
+                notifyCallback(finishedCallback);
             }
-            catch (Exception e)
-            {
-                notifyCallback(() -> errorCallback.accept(e));
-                return;
-            }
-            catch (AssertionError e)
-            {
-                notifyCallback(() -> errorCallback.accept(e));
-                throw e;
-            }
-
-            notifyCallback(finishedCallback);
         }
         else
         {

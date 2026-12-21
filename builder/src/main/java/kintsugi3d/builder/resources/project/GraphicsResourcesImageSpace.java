@@ -908,9 +908,9 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
     }
 
     @Override
-    public void replaceTextureResources(TextureResources<ContextType> textureResources) throws IOException
+    public void replaceTextureResources(TextureResources<ContextType> textureResources, @NotNull ProgressMonitor progressMonitor) throws IOException
     {
-        getCommonResources().replaceTextureResources(textureResources);
+        getCommonResources().replaceTextureResources(textureResources, progressMonitor);
     }
 
     @Override

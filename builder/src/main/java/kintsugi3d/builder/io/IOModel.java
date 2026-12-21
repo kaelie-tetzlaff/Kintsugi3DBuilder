@@ -25,6 +25,7 @@ import kintsugi3d.builder.io.XMLHelper.ErrorsAsWarningsLogger;
 import kintsugi3d.builder.io.events.*;
 import kintsugi3d.builder.io.metashape.MetashapeModel;
 import kintsugi3d.builder.io.metashape.MetashapeTextures;
+import kintsugi3d.builder.rendering.BlockingMonitorAuthority;
 import kintsugi3d.builder.rendering.ReadonlyImageBasedRenderable;
 import kintsugi3d.builder.rendering.Rendering;
 import kintsugi3d.builder.resources.project.cache.ImageCache;
@@ -43,7 +44,7 @@ import kintsugi3d.gl.material.ReadonlyImportedMaterial;
 import kintsugi3d.gl.util.ImageHelper;
 import kintsugi3d.gl.vecmath.Vector3;
 import kintsugi3d.util.EncodableColorImage;
-import kintsugi3d.util.ThrowingRunnable;
+import kintsugi3d.util.ThrowingConsumer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -81,8 +82,6 @@ public class IOModel implements IO
     private static final String VIEW_SET_LOADING_THREAD_NAME = "View Set Loading Thread";
 
     private volatile IOHandler handler;
-    private final AggregateProgressMonitor progressMonitor = new AggregateProgressMonitor();
-    private final CancellationMonitor cancellationMonitor = new CancellationMonitor();
 
     // Set defaults just in case the load options model is never set (i.e. testing)
     private ReadonlyLoadOptionsModel loadOptionsModel = new SimpleLoadOptionsModel();
@@ -97,35 +96,17 @@ public class IOModel implements IO
     private final EventDispatcher<ProjectClosedListener, ProjectClosedEvent> projectClosed
         = new EventDispatcher<>(ProjectClosedListener::onProjectClosed);
 
-    public IOModel()
-    {
-        progressMonitor.addSubMonitor(cancellationMonitor);
-    }
-
     @Override
     public final void initialize(@SuppressWarnings("ParameterHidesMemberVariable") IOHandler handler)
     {
         if (this.handler == null)
         {
             this.handler = handler;
-            this.handler.setProgressMonitor(progressMonitor);
         }
         else
         {
             throw new IllegalStateException("I/O has already been initialized.");
         }
-    }
-
-    @Override
-    public final @NotNull ProgressMonitor getAggregateProgressMonitor()
-    {
-        return progressMonitor;
-    }
-
-    @Override
-    public final void addProgressMonitor(@NotNull ProgressMonitor monitor)
-    {
-        progressMonitor.addSubMonitor(monitor);
     }
 
     @Override
@@ -220,78 +201,66 @@ public class IOModel implements IO
         }
         catch (RuntimeException | AssertionError e)
         {
-            callbackFailed(e);
+            LOG.error("Project load callback failed.", e);
         }
     }
 
-    private static void notifyCallback(Consumer<Throwable> errorCallback, @NotNull Throwable failure)
+    private void handleException(@NotNull Throwable throwable, @NotNull ProgressMonitor progressMonitor, @NotNull Consumer<Throwable> errorCallback)
     {
-        //noinspection ErrorNotRethrown
-        try
+        if (throwable instanceof UserCancellationException)
         {
-            errorCallback.accept(failure);
+            handleCancellation((UserCancellationException)throwable, progressMonitor, errorCallback);
         }
-        catch (RuntimeException | AssertionError e)
+        else
         {
-            callbackFailed(e);
+            handleLoadError(throwable, progressMonitor, errorCallback);
         }
     }
 
-    private static void callbackFailed(Throwable e)
+    private void handleCancellation(
+        @NotNull UserCancellationException e, @NotNull ProgressMonitor progressMonitor, @NotNull Consumer<Throwable> errorCallback)
     {
-        LOG.error("Project load callback failed.", e);
+        LOG.info(PROJECT_LOAD_CANCELLED_MESSAGE, e);
+        requestCloseProjectAndRetainStagedRequest();
+        progressMonitor.cancelComplete(e);
+        notifyCallback(() -> errorCallback.accept(e));
     }
 
-    private void tryLoad(ThrowingRunnable loader, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    private void handleLoadError(
+        @NotNull Throwable e, @NotNull ProgressMonitor progressMonitor, @NotNull Consumer<Throwable> errorCallback)
     {
-        //noinspection ErrorNotRethrown
-        try
-        {
-            loader.run();
-        }
-        catch (UserCancellationException e)
-        {
-            handleCancellation(e, errorCallback);
-            return;
-        }
-        catch (Exception | AssertionError e)
-        {
-            handleLoadError(e, errorCallback);
-            return;
-        }
-
-        // Due to early returns on exception cases, finishedCallback should only run on success.
-        notifyCallback(finishedCallback);
+        LOG.error(LOAD_PROJECT_ERROR_MESSAGE, e);
+        requestCloseProjectAndRetainStagedRequest();
+        progressMonitor.fail(e);
+        notifyCallback(() -> errorCallback.accept(e));
     }
 
-    private void requestLoad(ThrowingRunnable loader, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    private void tryLoad(
+        @NotNull ThrowingConsumer<ProgressMonitor> loader, @NotNull ProgressMonitor progressMonitor, @NotNull Runnable finishedCallback,
+        @NotNull Consumer<Throwable> errorCallback)
+    {
+        if (loader.tryAccept(progressMonitor, e -> handleException(e, progressMonitor, errorCallback)))
+        {
+            notifyCallback(finishedCallback);
+        }
+    }
+
+    private void requestLoad(ThrowingConsumer<ProgressMonitor> loader, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
         requestLoad("(Untitled)", loader, finishedCallback, errorCallback);
     }
 
-    private void requestLoad(String projectName, @NotNull ThrowingRunnable loader, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    private void requestLoad(
+        String projectName, @NotNull ThrowingConsumer<ProgressMonitor> loader, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        // need to check for conflicting process early so crucial info isn't unloaded
-        if (Rendering.hasBlockingRequest())
-        {
-            progressMonitor.blocked();
-            notifyCallback(errorCallback, new IllegalStateException("Another graphics request is in progress."));
-            return;
-        }
-
-        closeProject(
-            () ->
-            {
-                // Start the progress monitor immediately to reduce the risk of race conditions.
-                progressMonitor.start();
-
-                new Thread(() ->
+        requestCloseProject(requestMonitor ->
+            new Thread(() ->
                 {
                     // Wait to notify that the project is opened until we're actually ready to start loading.
                     projectOpened.notify(new ProjectOpenedEvent(projectName));
-                    tryLoad(loader, finishedCallback, errorCallback);
-                }, "Project Loading Thread").start();
-            },
+                    tryLoad(loader, requestMonitor, finishedCallback, errorCallback);
+                },
+                "Project Loading Thread").start(),
             errorCallback);
     }
 
@@ -306,7 +275,9 @@ public class IOModel implements IO
         File newProjectFile, String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions,
         @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
-        requestLoad(() -> handler.loadFromLooseFiles(newProjectFile, internalName, xmlFile, viewSetLoadOptions, loadOptionsModel),
+        requestLoad(
+            progressMonitor ->
+                handler.loadFromLooseFiles(newProjectFile, internalName, xmlFile, viewSetLoadOptions, loadOptionsModel, progressMonitor),
             finishedCallback, errorCallback);
     }
 
@@ -320,10 +291,9 @@ public class IOModel implements IO
     public final void requestHotSwapLooseFiles(String internalName, File xmlFile, @NotNull ViewSetLoadOptions viewSetLoadOptions,
         Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        requestLoad(() ->
-        {
+        requestLoad(progressMonitor -> {
             viewSetLoadOptions.setUUID(getLoadedViewSetOrNull() != null ? getLoadedViewSetOrNull().getUUID() : null);
-            handler.loadFromLooseFiles(currentProjectFile, internalName, xmlFile, viewSetLoadOptions, loadOptionsModel);
+            handler.loadFromLooseFiles(currentProjectFile, internalName, xmlFile, viewSetLoadOptions, loadOptionsModel, progressMonitor);
         },
         finishedCallback, errorCallback);
     }
@@ -338,7 +308,8 @@ public class IOModel implements IO
     public final void requestLoadFromMetashapeModel(
         File newProjectFile, MetashapeModel model, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
-        requestLoad(() -> handler.loadFromMetashapeModel(newProjectFile, model, loadOptionsModel), finishedCallback, errorCallback);
+        requestLoad(progressMonitor -> handler.loadFromMetashapeModel(newProjectFile, model, loadOptionsModel, progressMonitor),
+            finishedCallback, errorCallback);
     }
 
     @Override
@@ -355,10 +326,14 @@ public class IOModel implements IO
         // "finished" is when it finishes loading the view set which is runs asynchronously from requestLoad.
         // errorCallback is used by both (it should only be invoked by one -- even for an AsssertionError that is rethrown,
         // if it is called before spawning the thread, then the thread will never be run.
-        requestLoad(projectFile.getName(), () -> loadExistingProject(projectFile, finishedCallback, errorCallback), () -> {}, errorCallback);
+        requestLoad(projectFile.getName(),
+            progressMonitor -> loadExistingProject(projectFile, progressMonitor, finishedCallback, errorCallback),
+            () -> {}, errorCallback);
     }
 
-    private void loadExistingProject(@NotNull File projectFile, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    private void loadExistingProject(
+        @NotNull File projectFile, @NotNull ProgressMonitor progressMonitor, @NotNull Runnable finishedCallback,
+        @NotNull Consumer<Throwable> errorCallback)
         throws IOException, ParserConfigurationException, SAXException
     {
         // open the project, update the recent files list & recentDirectory, disable shaders which aren't useful until processing textures
@@ -366,7 +341,7 @@ public class IOModel implements IO
 
         if (projectFile.getName().endsWith(".vset"))
         {
-            requestViewSetLoad(projectFile, projectFile, finishedCallback, errorCallback);
+            requestViewSetLoad(projectFile, projectFile, progressMonitor, finishedCallback, errorCallback);
         }
         else
         {
@@ -378,64 +353,57 @@ public class IOModel implements IO
                     try
                     {
                         File vsetFile = new File(projectFile.getParent(), getViewSetFilenameFromXMLDocument(document));
-                        requestViewSetLoad(projectFile, vsetFile, finishedCallback, errorCallback);
+                        requestViewSetLoad(projectFile, vsetFile, progressMonitor, finishedCallback, errorCallback);
                     }
                     catch (IOException e)
                     {
-                        handleLoadError(e, errorCallback);
+                        handleLoadError(e, progressMonitor, errorCallback);
                     }
                 },
-                e -> handleLoadError(e, errorCallback));
+                e -> handleLoadError(e, progressMonitor, errorCallback));
         }
     }
-    private void requestViewSetLoad(@NotNull File projectFile, @NotNull File vsetFile, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+
+    private void requestViewSetLoad(
+        @NotNull File projectFile, @NotNull File vsetFile, @NotNull ProgressMonitor progressMonitor,
+        @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
-        new Thread(() -> loadViewSetFile(projectFile, vsetFile, finishedCallback, errorCallback), VIEW_SET_LOADING_THREAD_NAME).start();
+        new Thread(() -> tryLoadViewSetFile(projectFile, vsetFile, progressMonitor, finishedCallback, errorCallback),
+            VIEW_SET_LOADING_THREAD_NAME).start();
     }
 
-    private void loadViewSetFile(@NotNull File projectFile, @NotNull File vsetFile,
-        Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    private void tryLoadViewSetFile(
+        @NotNull File projectFile, @NotNull File vsetFile, @NotNull ProgressMonitor progressMonitor,
+        @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
-        tryLoad(() ->
+        tryLoad(monitor -> loadViewSetFile(projectFile, vsetFile, monitor), progressMonitor, finishedCallback, errorCallback);
+    }
+
+    private void loadViewSetFile(@NotNull File projectFile, @NotNull File vsetFile, @NotNull ProgressMonitor progressMonitor) throws Exception
+    {
+        currentProjectFile = projectFile;
+        currentViewSetFile = vsetFile;
+
+        RecentProjects.getInstance().addToRecentFiles(projectFile.getAbsolutePath());
+
+        if (Objects.equals(projectFile.getParentFile(), vsetFile.getParentFile()))
         {
-            currentProjectFile = projectFile;
-            currentViewSetFile = vsetFile;
-
-            RecentProjects.getInstance().addToRecentFiles(projectFile.getAbsolutePath());
-
-            if (Objects.equals(projectFile.getParentFile(), vsetFile.getParentFile()))
-            {
-                // VSET file is the project file or they're in the same directory.
-                // Use a supporting files directory underneath by default
-                File supportingFilesDirectory = getDefaultSupportingFilesDirectory(projectFile);
-                handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, supportingFilesDirectory, loadOptionsModel);
-            }
-            else
-            {
-                // VSET file is presumably already in a supporting files directory, so just use that directory by default
-                handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, vsetFile.getParentFile(), loadOptionsModel);
-            }
-        }, finishedCallback, errorCallback);
-    }
-
-    private void handleCancellation(UserCancellationException e, Consumer<Throwable> errorCallback)
-    {
-        LOG.info(PROJECT_LOAD_CANCELLED_MESSAGE, e);
-        closeProject();
-        progressMonitor.cancelComplete(e);
-        notifyCallback(errorCallback, e);
-    }
-
-    private void handleLoadError(Throwable e, Consumer<Throwable> errorCallback)
-    {
-        LOG.error(LOAD_PROJECT_ERROR_MESSAGE, e);
-        closeProject();
-        progressMonitor.fail(e);
-        notifyCallback(errorCallback, e);
+            // VSET file is the project file or they're in the same directory.
+            // Use a supporting files directory underneath by default
+            File supportingFilesDirectory = getDefaultSupportingFilesDirectory(projectFile);
+            handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, supportingFilesDirectory, loadOptionsModel, progressMonitor);
+        }
+        else
+        {
+            // VSET file is presumably already in a supporting files directory, so just use that directory by default
+            handler.loadFromVSETFile(vsetFile.getPath(), vsetFile, vsetFile.getParentFile(), loadOptionsModel, progressMonitor);
+        }
     }
 
     @Override
-    public final void saveProject(@NotNull File projectFile, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
+    public final void saveProject(
+        @NotNull File projectFile, @NotNull ProgressMonitor progressMonitor, @NotNull Runnable finishedCallback,
+        @NotNull Consumer<Throwable> errorCallback)
         throws IOException
     {
         ViewSet viewSet = getLoadedViewSet();
@@ -629,35 +597,70 @@ public class IOModel implements IO
         return new File(projectFile.getParentFile(), projectFile.getName() + ".files");
     }
 
-    @Override
-    public final void closeProject()
+    /**
+     * Needed to allow cancellation / error to close the project without cancelling a staged load request.
+     */
+    private void requestCloseProjectAndRetainStagedRequest()
     {
-        closeProject(() -> {}, e -> {});
+        Rendering.clearQueue();
+        BlockingMonitorAuthority.getInstance().requestBlockingCancellation(() -> closeProject(() -> {}, e -> {}));
+    }
+
+    @Override
+    public final void requestCloseProject()
+    {
+        requestCloseProject(() -> {}, e -> {});
     }
 
     /**
      *
-     * @param finishedCallback May block the UI thread.2
+     * @param finishedCallback May block the UI thread.
      * @param errorCallback
      */
     @Override
-    public final void closeProject(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
+    public final void requestCloseProject(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         Rendering.clearQueue();
-        cancellationMonitor.requestCancellation(() ->
-        {
-            currentViewSetFile = null;
-            currentProjectFile = null;
+        BlockingMonitorAuthority.getInstance().requestBlockingAndStagedCancellation(() -> closeProject(finishedCallback, errorCallback));
+    }
 
-            // A "project opened" event might have fired even if no view set or project file have been set yet.
-            // Because of this, project closed needs to fire even if no project is open.
-            projectClosed.notify(new ProjectClosedEvent());
+    /**
+     * Closes the project, cancelling any currently running requests, and immediately hands off the blocking request lock to a new specified request.
+     * @param nextRequest
+     * @param errorCallback
+     */
+    private void requestCloseProject(@NotNull Consumer<ProgressMonitor> nextRequest, @NotNull Consumer<Throwable> errorCallback)
+    {
+        Rendering.clearQueue();
+        BlockingMonitorAuthority.getInstance().startOrStage(requestMonitor -> closeProject(
+            () -> nextRequest.accept(requestMonitor),
+            e ->
+            {
+                if (e instanceof UserCancellationException)
+                {
+                    requestMonitor.cancelComplete((UserCancellationException)e);
+                }
+                else
+                {
+                    requestMonitor.fail(e);
+                }
+                errorCallback.accept(e);
+            }), errorCallback, true);
+    }
 
-            handler.unload(
-                // clear and set up defaults for the next load.
-                () -> Global.state().getProjectModel().reset(finishedCallback, errorCallback),
-                errorCallback);
-        });
+    private void closeProject(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
+    {
+        currentViewSetFile = null;
+        currentProjectFile = null;
+
+        // A "project opened" event might have fired even if no view set or project file have been set yet.
+        // Because of this, project closed needs to fire even if no project is open.
+        projectClosed.notify(new ProjectClosedEvent());
+
+        handler.unload(
+            // clear and set up defaults for the next load.
+            () -> Global.state().getProjectModel().reset(finishedCallback, errorCallback),
+            errorCallback);
     }
 
     @Override

@@ -17,44 +17,34 @@ package kintsugi3d.builder.rendering;
 
 import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.interactive.CancellableRunnable;
-import kintsugi3d.gl.interactive.DefaultProgressMonitor;
 import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
 import kintsugi3d.util.ThrowingRunnable;
+import kintsugi3d.util.ThrowingSupplier;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 public class GraphicsRequestManager<ContextType extends Context<ContextType>> implements GraphicsRequestQueue
 {
     private static final Logger LOG = LoggerFactory.getLogger(GraphicsRequestManager.class);
 
-    public static final String CANCELLED_MESSAGE = "The operation was cancelled.";
-    public static final String ERROR_MESSAGE = "An error occurred during the operation.";
-
     private final ContextType context;
     private final @NotNull Queue<CancellableRunnable> requestList;
     private final Collection<Runnable> requestAddedListeners = new CopyOnWriteArrayList<>();
     private volatile RenderableManager<ContextType, ImageBasedRenderable<ContextType>> renderableManager;
-    private volatile @NotNull ProgressMonitor progressMonitor = new DefaultProgressMonitor();
 
-    private final AtomicReference<Object> currentBlockingRequest = new AtomicReference<>();
+    private final @NotNull ProgressMonitor backgroundMonitor = new ErrorLoggingProgressMonitor();
 
     GraphicsRequestManager(ContextType context)
     {
         this.context = context;
         requestList = new LinkedList<>();
-    }
-
-    @Override
-    public final boolean hasBlockingRequest()
-    {
-        return currentBlockingRequest.get() != null;
     }
 
     /**
@@ -66,15 +56,6 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         this.renderableManager = renderableManager;
     }
 
-    /**
-     * Should be called once by Rendering.
-     * @param progressMonitor
-     */
-    final void setProgressMonitor(@NotNull ProgressMonitor progressMonitor)
-    {
-        this.progressMonitor = progressMonitor;
-    }
-
     @Override
     public final boolean isEmpty()
     {
@@ -84,116 +65,9 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         return requestList.isEmpty();
     }
 
-    private static void logCancellation(Throwable e)
+    private static void tryNotify(Runnable callback)
     {
-        LOG.info(CANCELLED_MESSAGE, e);
-    }
-
-    private void handleCancellation(UserCancellationException e, Object requestHandle)
-    {
-        logCancellation(e);
-
-        synchronized (currentBlockingRequest)
-        {
-            // Reference equality is the most robust identity in case a request object has overridden equals()
-            //noinspection ObjectEquality
-            if (currentBlockingRequest.get() == requestHandle)
-            {
-                notifyCallback(() -> progressMonitor.cancelComplete(e));
-                clearBlockingRequest(requestHandle);
-            }
-            else
-            {
-                LOG.warn("A blocking request was cancelled when it was no longer the current blocking request.");
-            }
-        }
-    }
-
-    private static void logException(@NotNull Throwable e)
-    {
-        Throwable cause = e.getCause();
-        if (cause instanceof UserCancellationException)
-        {
-            logCancellation(cause);
-        }
-        else
-        {
-            LOG.error(ERROR_MESSAGE, e);
-        }
-    }
-
-    private void handleException(@NotNull Throwable e, Object requestHandle)
-    {
-        Throwable cause = e.getCause();
-        if (cause instanceof UserCancellationException)
-        {
-            handleCancellation((UserCancellationException) cause, requestHandle);
-        }
-        else
-        {
-            logException(e);
-
-            synchronized (currentBlockingRequest)
-            {
-                // Reference equality is the most robust identity in case a request object has overridden equals()
-                //noinspection ObjectEquality
-                if (currentBlockingRequest.get() == requestHandle)
-                {
-                    notifyCallback(() -> progressMonitor.fail(e));
-                    clearBlockingRequest(requestHandle);
-                }
-                else
-                {
-                    LOG.warn("A blocking request failed when it was no longer the current blocking request.");
-                }
-            }
-        }
-    }
-
-    private void handleSuccess(Object requestHandle)
-    {
-        synchronized (currentBlockingRequest)
-        {
-            // Reference equality is the most robust identity in case a request object has overridden equals()
-            //noinspection ObjectEquality
-            if (currentBlockingRequest.get() == requestHandle)
-            {
-                // Wrap progressMonitor::complete so that an exception doesn't prevent finishedCallback from running.
-                notifyCallback(progressMonitor::complete);
-                clearBlockingRequest(requestHandle);
-            }
-            else
-            {
-                LOG.warn("A blocking request completed when it was no longer the current blocking request.");
-            }
-        }
-    }
-
-    private static void notifyCallback(Consumer<Throwable> errorCallback, @NotNull Throwable failure)
-    {
-        notifyCallback(() -> errorCallback.accept(failure));
-    }
-
-    private static void notifyCallback(Runnable finishedCallback)
-    {
-        try
-        {
-            finishedCallback.run();
-        }
-        catch (RuntimeException e)
-        {
-            callbackFailed(e);
-        }
-        catch (AssertionError e)
-        {
-            callbackFailed(e);
-            throw e;
-        }
-    }
-
-    private static void callbackFailed(Throwable e)
-    {
-        LOG.error("Graphics request callback failed.", e);
+        ThrowingRunnable.tryRun(callback::run, e -> LOG.error("Graphics request callback failed.", e));
     }
 
     private void notifyRequestAdded()
@@ -213,95 +87,41 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         }
     }
 
-    private static void tryRunBackground(ThrowingRunnable runnable, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    private static void tryRun(
+        ThrowingRunnable runnable, ProgressMonitor requestMonitor, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        // Suppress warning about catching and not rethrowing AssertionError.
-        // The request should effectively be regarded a "sandbox" where a critical logic error
-        // should not result in the application terminating.
-        try
+        if (runnable.tryRun(e -> handleException(e, requestMonitor, errorCallback)))
         {
-            runnable.run();
+            // finishedCallback should only run on success.
+            requestMonitor.complete();
+            tryNotify(finishedCallback);
         }
-        catch (UserCancellationException e)
-        {
-            logCancellation(e);
-            notifyCallback(errorCallback, e);
-            return;
-        }
-        catch (Exception e)
-        {
-            logException(e);
-            notifyCallback(errorCallback, e);
-            return;
-        }
-        catch (AssertionError e)
-        {
-            logException(e);
-            notifyCallback(errorCallback, e);
-            throw e;
-        }
-
-        // Due to early returns on exception cases, finishedCallback should only run on success.
-        notifyCallback(finishedCallback);
     }
 
-    private void tryRun(Object requestHandle, ThrowingRunnable runnable, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    private static void handleException(Throwable throwable, @NotNull ProgressMonitor monitor, Consumer<Throwable> errorCallback)
     {
-        // Suppress warning about catching and not rethrowing AssertionError.
-        // The request should effectively be regarded a "sandbox" where a critical logic error
-        // should not result in the application terminating.
-        try
+        if (throwable instanceof UserCancellationException)
         {
-            progressMonitor.start();
-            runnable.run();
-        }
-        catch (UserCancellationException e)
-        {
-            handleCancellation(e, requestHandle);
-            notifyCallback(errorCallback, e);
-            return;
-        }
-        catch (Exception e)
-        {
-            handleException(e, requestHandle);
-            notifyCallback(errorCallback, e);
-            return;
-        }
-        catch (AssertionError e)
-        {
-            handleException(e, requestHandle);
-            notifyCallback(errorCallback, e);
-            throw e;
-        }
-
-        // Due to early returns on exception cases, handleSuccess and finishedCallback should only run on success.
-        handleSuccess(requestHandle);
-        notifyCallback(finishedCallback);
-    }
-
-    /**
-     * Returns true if another blocking request is already queued.
-     * Otherwise, return false and register this request as a blocking request.
-     * @param request
-     * @return
-     */
-    private boolean checkBlocked(@NotNull Object request, Consumer<Throwable> errorCallback)
-    {
-        if (currentBlockingRequest.compareAndSet(null, request))
-        {
-            return false;
+            monitor.cancelComplete((UserCancellationException) throwable);
         }
         else
         {
-            notifyCallback(progressMonitor::blocked);
-            notifyCallback(errorCallback, new IllegalStateException("Another graphics request is in progress."));
-            return true;
+            monitor.fail(throwable);
         }
+
+        tryNotify(() -> errorCallback.accept(throwable));
     }
 
-    private void clearBlockingRequest(Object blockingRequest)
+    /**
+     * Returns null if another blocking request is already queued.
+     * Otherwise, register this request as a blocking request and return a progress monitor bound to the request.
+     * @param request
+     * @return
+     */
+    public static @Nullable ProgressMonitor tryStartBlockingRequest(@NotNull Object request, Consumer<Throwable> errorCallback)
     {
-        currentBlockingRequest.compareAndSet(blockingRequest, null);
+        return ThrowingSupplier.tryGet(() -> BlockingMonitorAuthority.getInstance().start(request),
+            e -> tryNotify(() -> errorCallback.accept(e)));
     }
 
     @Override
@@ -316,19 +136,6 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         addBackgroundImageBasedGraphicsRequest(request, () -> {}, e -> {});
     }
 
-    private void handleErrorCallback(Object requestHandle, Consumer<Throwable> errorCallback, Throwable throwable)
-    {
-        if (throwable instanceof UserCancellationException)
-        {
-            handleCancellation((UserCancellationException) throwable, requestHandle);
-        }
-        else
-        {
-            handleException(throwable, requestHandle);
-        }
-        errorCallback.accept(throwable);
-    }
-
     @Override
     public final void addBackgroundImageBasedGraphicsRequest(@NotNull ImageBasedGraphicsRequest request,
         Runnable finishedCallback, Consumer<Throwable> errorCallback)
@@ -336,9 +143,8 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         synchronized (requestList)
         {
             requestList.add(new CancellableRunnable(
-                () -> tryRunBackground(
-                    () -> request.executeRequest(renderableManager.getMainRenderable(), new DefaultProgressMonitor()),
-                    finishedCallback, errorCallback),
+                () -> tryRun(() -> request.executeRequest(renderableManager.getMainRenderable(), backgroundMonitor),
+                    backgroundMonitor, finishedCallback, errorCallback),
                 errorCallback));
         }
 
@@ -353,22 +159,26 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     }
 
     @Override
-    public final boolean addImageBasedGraphicsRequest(@NotNull ImageBasedGraphicsRequest request,
-        Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    public final boolean addImageBasedGraphicsRequest(
+        @NotNull ImageBasedGraphicsRequest request, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        if (checkBlocked(request, errorCallback))
+        // Return early if another blocking request is already queued.
+        // Otherwise, register this request as a blocking request.
+        ProgressMonitor requestMonitor = tryStartBlockingRequest(request, errorCallback);
+        if (requestMonitor == null)
         {
             return false;
         }
         else
         {
-            Consumer<Throwable> wrappedErrorCallback = throwable -> handleErrorCallback(request, errorCallback, throwable);
+            // Return early if another blocking request is already queued.
+            // Otherwise, register this request as a blocking request.
+            Consumer<Throwable> wrappedErrorCallback = throwable -> handleException(throwable, requestMonitor, errorCallback);
             synchronized (requestList)
             {
                 requestList.add(new CancellableRunnable(
-                    () -> tryRun(request,
-                        () -> request.executeRequest(renderableManager.getMainRenderable(), progressMonitor),
-                        finishedCallback, errorCallback),
+                    () -> tryRun(() -> request.executeRequest(renderableManager.getMainRenderable(), requestMonitor),
+                        requestMonitor, finishedCallback, errorCallback),
                     wrappedErrorCallback));
             }
 
@@ -391,14 +201,12 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         synchronized (requestList)
         {
             requestList.add(new CancellableRunnable(
-                () -> tryRunBackground(
-                    () ->
+                () -> tryRun(() ->
                     {
                         @NotNull ImageBasedRenderable<ContextType> mainRenderable = renderableManager.getMainRenderable();
                         mainRenderable.getResources().replaceTextureResources(
-                            request.executeRequest(mainRenderable, new DefaultProgressMonitor()));
-                    },
-                    finishedCallback, errorCallback),
+                            request.executeRequest(mainRenderable, backgroundMonitor), backgroundMonitor);
+                    }, backgroundMonitor, finishedCallback, errorCallback),
                 errorCallback));
         }
 
@@ -418,7 +226,8 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     {
         // Return early if another blocking request is already queued.
         // Otherwise, register this request as a blocking request.
-        if (checkBlocked(request, errorCallback))
+        ProgressMonitor requestMonitor = tryStartBlockingRequest(request, errorCallback);
+        if (requestMonitor == null)
         {
             return false;
         }
@@ -428,14 +237,14 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
             synchronized (requestList)
             {
                 requestList.add(new CancellableRunnable(
-                    () -> tryRun(request,
-                        () ->
+                    () -> tryRun(() ->
                         {
                             @NotNull ImageBasedRenderable<ContextType> mainRenderable = renderableManager.getMainRenderable();
-                            mainRenderable.getResources().replaceTextureResources(request.executeRequest(mainRenderable, progressMonitor));
+                            mainRenderable.getResources().replaceTextureResources(
+                                request.executeRequest(mainRenderable, requestMonitor), requestMonitor);
                         },
-                        finishedCallback, errorCallback),
-                    throwable -> handleErrorCallback(request, errorCallback, throwable)));
+                        requestMonitor, finishedCallback, errorCallback),
+                    throwable -> handleException(throwable, requestMonitor, errorCallback)));
             }
 
             notifyRequestAdded();
@@ -461,7 +270,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         synchronized (requestList)
         {
             requestList.add(new CancellableRunnable(
-                () -> tryRunBackground(() -> request.executeRequest(context), finishedCallback, errorCallback),
+                () -> tryRun(() -> request.executeRequest(context), backgroundMonitor, finishedCallback, errorCallback),
                 errorCallback));
         }
 
@@ -480,7 +289,8 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     {
         // Return early if another blocking request is already queued.
         // Otherwise, register this request as a blocking request.
-        if (checkBlocked(request, errorCallback))
+        ProgressMonitor requestMonitor = tryStartBlockingRequest(request, errorCallback);
+        if (requestMonitor == null)
         {
             return false;
         }
@@ -489,8 +299,8 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
             synchronized (requestList)
             {
                 requestList.add(new CancellableRunnable(
-                    () -> tryRun(request, () -> request.executeRequest(context, progressMonitor), finishedCallback, errorCallback),
-                    throwable -> handleErrorCallback(request, errorCallback, throwable)));
+                    () -> tryRun(() -> request.executeRequest(context, requestMonitor), requestMonitor, finishedCallback, errorCallback),
+                    throwable -> handleException(throwable, requestMonitor, errorCallback)));
             }
 
             // Notify listeners

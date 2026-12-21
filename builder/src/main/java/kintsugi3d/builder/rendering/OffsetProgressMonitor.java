@@ -16,18 +16,15 @@
 package kintsugi3d.builder.rendering;
 
 import kintsugi3d.gl.interactive.ProgressMonitor;
-import kintsugi3d.gl.interactive.ShaderBasedRenderable;
 import kintsugi3d.gl.interactive.UserCancellationException;
 import org.jetbrains.annotations.NotNull;
 
-class BackendProgressMonitor implements ProgressMonitor
+class OffsetProgressMonitor implements ProgressMonitor
 {
-    private final ShaderBasedRenderable<?> instance;
     private final @NotNull ProgressMonitor base;
 
-    BackendProgressMonitor(ShaderBasedRenderable<?> instance, @NotNull ProgressMonitor base)
+    OffsetProgressMonitor(@NotNull ProgressMonitor base)
     {
-        this.instance = instance;
         this.base = base;
     }
 
@@ -41,12 +38,6 @@ class BackendProgressMonitor implements ProgressMonitor
     public final void cancelComplete(UserCancellationException e)
     {
         base.cancelComplete(e);
-    }
-
-    @Override
-    public final void start()
-    {
-        base.start();
     }
 
     @Override
@@ -91,8 +82,6 @@ class BackendProgressMonitor implements ProgressMonitor
     @Override
     public final void complete()
     {
-        instance.reloadShaders();
-
         base.complete();
     }
 
@@ -106,11 +95,5 @@ class BackendProgressMonitor implements ProgressMonitor
     public final void warn(Throwable e)
     {
         base.warn(e);
-    }
-
-    @Override
-    public final void blocked()
-    {
-        base.blocked();
     }
 }

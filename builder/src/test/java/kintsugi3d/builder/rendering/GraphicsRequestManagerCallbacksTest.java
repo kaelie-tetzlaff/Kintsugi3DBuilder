@@ -76,7 +76,7 @@ class GraphicsRequestManagerCallbacksTest
         queue.executeQueue();
         assertEquals(1, completed.get());
         assertSame(failure, error.get());
-        assertFalse(queue.hasBlockingRequest());
+        assertFalse(BlockingMonitorAuthority.getInstance().hasBlockingRequest());
     }
 
     @Test

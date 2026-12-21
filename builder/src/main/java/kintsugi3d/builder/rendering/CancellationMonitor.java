@@ -13,9 +13,9 @@
  * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
  */
 
-package kintsugi3d.builder.io;
+package kintsugi3d.builder.rendering;
 
-import kintsugi3d.gl.interactive.ProgressMonitor;
+import kintsugi3d.gl.interactive.StartableProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
 import org.jetbrains.annotations.NotNull;
 
@@ -25,12 +25,17 @@ import java.util.Collection;
 /**
  * Handles cancellation requests that come from the backend, such as when closing a project triggers cancellation.
  */
-final class CancellationMonitor implements ProgressMonitor
+final class CancellationMonitor implements StartableProgressMonitor
 {
     private boolean running = false;
     private boolean cancelRequested = false;
     private final Collection<Runnable> cancelCallbacks = new ArrayList<>(1);
     private final Object lock = new Object();
+
+    public void requestCancellation()
+    {
+        requestCancellation(() -> {});
+    }
 
     /**
      *

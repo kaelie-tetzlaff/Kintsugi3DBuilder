@@ -307,7 +307,7 @@ public class ObservableProjectModel extends ProjectModelBase<
     {
         if (FrontendIO.confirmClose(text))
         {
-            Global.io().closeProject(finishedCallback, errorCallback);
+            Global.io().requestCloseProject(finishedCallback, errorCallback);
         }
     }
 

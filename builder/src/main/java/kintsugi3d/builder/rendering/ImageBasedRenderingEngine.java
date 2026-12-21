@@ -48,7 +48,10 @@ import kintsugi3d.gl.builders.framebuffer.ColorAttachmentSpec;
 import kintsugi3d.gl.builders.framebuffer.DepthAttachmentSpec;
 import kintsugi3d.gl.core.*;
 import kintsugi3d.gl.geometry.ReadonlyVertexGeometry;
-import kintsugi3d.gl.interactive.*;
+import kintsugi3d.gl.interactive.InitializationException;
+import kintsugi3d.gl.interactive.InteractiveRenderableBase;
+import kintsugi3d.gl.interactive.ProgressMonitor;
+import kintsugi3d.gl.interactive.UserCancellationException;
 import kintsugi3d.gl.vecmath.Matrix3;
 import kintsugi3d.gl.vecmath.Matrix4;
 import kintsugi3d.gl.vecmath.Vector3;
@@ -75,7 +78,6 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
 
     private final ContextType context;
 
-    private volatile @NotNull ProgressMonitor loadingMonitor = new DefaultProgressMonitor();
     private boolean logErrors = true;
 
     private final @Nullable Builder<ContextType> resourceBuilder;
@@ -226,7 +228,6 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
             if (resourceBuilder != null)
             {
                 resources = resourceBuilder
-                    .setProgressMonitor(loadingMonitor) // Use the progress monitor that offsets the stage count if generating preview images
 //                .generateUndistortedPreviewImages()
                     .create();
 
@@ -261,8 +262,7 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
             lightCalibrationSplitScreen = new SplitScreenComponent<>(lightCalibration, lightCalibration3DRoot);
 
             subject = scene.getSubject();
-            dynamicResourceLoader = new DynamicResourceLoader<>(loadingMonitor,
-                context, subject, litRoot.getLightingResources());
+            dynamicResourceLoader = new DynamicResourceLoader<>(context, subject, litRoot.getLightingResources());
 
             updateWorldSpaceDefinition();
 
@@ -534,8 +534,6 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
                     // First frame drawn successfully.
                     loaded = true;
 
-                    projectLoaded.notify(new ProjectLoadedEvent(getGeometry().getBoundingBoxSize()));
-
                     // Zero vector signals that the light requires calibration.
                     // TODO support multiple light sources.
                     if (Vector3.ZERO.equals(getViewSet().getLightIntensity(0)))
@@ -544,7 +542,9 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
                         validatedResources.getViewSet().setAllLightIntensities(validatedResources.determineGlobalLightIntensity());
                     }
 
-                    loadingMonitor.complete();
+                    reloadShaders();
+
+                    projectLoaded.notify(new ProjectLoadedEvent(getGeometry().getBoundingBoxSize()));
                 }
             }
         }
@@ -624,11 +624,6 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
         {
             LOG.error("Error closing ProjectRenderingEngine:", e);
         }
-    }
-
-    final void setLoadingMonitor(@NotNull ProgressMonitor loadingMonitor)
-    {
-        this.loadingMonitor = loadingMonitor;
     }
 
     @Override
