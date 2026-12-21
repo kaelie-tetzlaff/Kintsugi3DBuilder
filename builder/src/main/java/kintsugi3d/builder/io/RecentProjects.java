@@ -23,10 +23,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashSet;
-import java.util.List;
+import java.util.*;
 import java.util.stream.Collectors;
 
 public final class RecentProjects
@@ -139,16 +136,23 @@ public final class RecentProjects
             .map(File::new)
             .filter(file ->
             {
-               if (file.exists())
+               if (file.isFile())
                {
-                   try
+                   if (file.getName().toLowerCase(Locale.ROOT).endsWith(".vset"))
                    {
-                       File viewSetFile = Global.io().getViewSetFileForProject(file);
-                       return viewSetFile.exists();
+                       return true;
                    }
-                   catch (IOException e)
+                   else
                    {
-                       return false;
+                       try
+                       {
+                           File viewSetFile = Global.io().getViewSetFileForProject(file);
+                           return viewSetFile.isFile();
+                       }
+                       catch (IOException e)
+                       {
+                           return false;
+                       }
                    }
                }
 
