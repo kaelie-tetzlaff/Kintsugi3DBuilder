@@ -75,42 +75,37 @@ public class InteractiveRenderableList<ContextType extends Context<ContextType>,
         removedRenderables = new ArrayList<>(8);
 
         Collection<RenderableType> failed = new ArrayList<>(1);
-        try
+
+        // Don't want to use Stream.collect() here in order to be more robust to AssertionErrors that are rethrown by tryRun
+        // (cleaning up after them so that renderables that failed to initialize aren't in the list).
+        for (RenderableType r : addedRenderables)
         {
-            // Don't want to use Stream.collect() here in order to be more robust to AssertionErrors that are rethrown by tryRun
-            // (cleaning up after them so that renderables that failed to initialize aren't in the list).
-            for (RenderableType r : addedRenderables)
+            //noinspection ErrorNotRethrown
+            try
             {
-                boolean success = false;
-                try
+                if (!ThrowingRunnable.tryRun(r::initialize, e -> LOG.error("Error while initializing renderable", e)))
                 {
-                    success = ThrowingRunnable.tryRun(r::initialize, e -> LOG.error("Error while initializing renderable", e));
-                }
-                finally
-                {
-                    if (!success)
-                    {
-                        // If initialization fails, we'll remove the renderable later.
-                        failed.add(r);
-                    }
+                    failed.add(r);
                 }
             }
-        }
-        finally
-        {
-            // Remove renderables that failed to initialize.
-            renderables.removeAll(failed);
-
-            for (RenderableType r : failed)
+            catch (AssertionError ignored)
             {
-                // Clean up in the event a renderable failed to initialize.
-                r.close();
+                // Suppress AssertionErrors (which have already been logged via tryRun but are rethrown by default).
             }
-
-            // Clear the list.
-            // In the event of an AssertionError this means that some renderables that were pending may be discarded.
-            addedRenderables = new ArrayList<>(8);
         }
+
+        // Remove renderables that failed to initialize.
+        renderables.removeAll(failed);
+
+        for (RenderableType r : failed)
+        {
+            // Clean up in the event a renderable failed to initialize.
+            r.close();
+        }
+
+        // Clear the list.
+        // In the event of an AssertionError this means that some renderables that were pending may be discarded.
+        addedRenderables = new ArrayList<>(8);
 
         renderables.forEach(InteractiveRenderableResource::update);
     }
