@@ -70,14 +70,19 @@ public final class BlockingMonitorAuthority
     {
         if (currentBlockingRequest.compareAndSet(null, requestHandle))
         {
-            tryNotify(baseMonitors::start);
-            return new RequestBoundProgressMonitor(this, requestHandle);
+            return startRequestMonitor(requestHandle);
         }
         else
         {
             tryNotify(baseMonitors::blocked);
             return null;
         }
+    }
+
+    private @NotNull RequestBoundProgressMonitor startRequestMonitor(@NotNull Object requestHandle)
+    {
+        tryNotify(baseMonitors::start);
+        return new RequestBoundProgressMonitor(this, requestHandle);
     }
 
     /**&
@@ -138,8 +143,7 @@ public final class BlockingMonitorAuthority
         }
 
         // Only if the request successfully started synchronously.
-        tryNotify(baseMonitors::start);
-        request.accept(new RequestBoundProgressMonitor(this, request));
+        startRequestMonitor(request);
     }
 
     public void requestCancellation(@NotNull Runnable cancelCallback)
@@ -230,18 +234,15 @@ public final class BlockingMonitorAuthority
             waitingRequest.set(null);
         }
 
-        ProgressMonitor requestMonitor = new RequestBoundProgressMonitor(this, nextRequest);
+        if (nextRequest != null)
+        {
+            ProgressMonitor requestMonitor = startRequestMonitor(nextRequest);
 
-        // Use runNowOrLater to standardize that the request runs on the rendering thread.
-        // (It can of course spawn its own thread if it is desired for the work to not block the rendering thread.)
-        Rendering.runNowOrLater(() ->
-            {
-                if (nextRequest != null)
-                {
-                    nextRequest.accept(requestMonitor);
-                }
-            },
-            () -> {}, requestMonitor::fail);
+            // Use runNowOrLater to standardize that the request runs on the rendering thread.
+            // (It can of course spawn its own thread if it is desired for the work to not block the rendering thread.)
+            Rendering.runNowOrLater(() -> nextRequest.accept(requestMonitor),
+                () -> {}, requestMonitor::fail);
+        }
     }
 
     void allowUserCancellation() throws UserCancellationException
