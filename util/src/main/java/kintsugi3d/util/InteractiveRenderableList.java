@@ -26,7 +26,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * A container that can hold many InteractiveRenderable objects with one of them being selected/active. It
@@ -74,17 +73,38 @@ public class InteractiveRenderableList<ContextType extends Context<ContextType>,
     {
         removedRenderables.forEach(InteractiveRenderableResource::close);
 
-        Collection<RenderableType> failed = addedRenderables.stream()
-            .filter(r -> !ThrowingRunnable.tryRun(r::initialize, e -> LOG.error("Error while initializing renderable", e)))
-            .collect(Collectors.toList());
-
-        // Remove renderables that failed to initialize.
-        renderables.remove(failed);
-
-        for (RenderableType r : failed)
+        Collection<RenderableType> failed = new ArrayList<>(1);
+        try
         {
-            // Clean up in the event a renderable failed to initialize.
-            r.close();
+            // Don't want to use Stream.collect() here in order to be more robust to AssertionErrors that are rethrown by tryRun
+            // (cleaning up after them so that renderables that failed to initialize aren't in the list).
+            for (RenderableType r : addedRenderables)
+            {
+                boolean success = false;
+                try
+                {
+                    success = ThrowingRunnable.tryRun(r::initialize, e -> LOG.error("Error while initializing renderable", e));
+                }
+                finally
+                {
+                    if (!success)
+                    {
+                        // If initialization fails, we'll remove the renderable later.
+                        failed.add(r);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            // Remove renderables that failed to initialize.
+            renderables.removeAll(failed);
+
+            for (RenderableType r : failed)
+            {
+                // Clean up in the event a renderable failed to initialize.
+                r.close();
+            }
         }
 
         removedRenderables = new ArrayList<>(8);
