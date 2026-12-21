@@ -221,7 +221,7 @@ public class IOModel implements IO
         @NotNull UserCancellationException e, @NotNull ProgressMonitor progressMonitor, @NotNull Consumer<Throwable> errorCallback)
     {
         LOG.info(PROJECT_LOAD_CANCELLED_MESSAGE, e);
-        requestCloseProject();
+        requestCloseProjectAndRetainStagedRequest();
         progressMonitor.cancelComplete(e);
         notifyCallback(() -> errorCallback.accept(e));
     }
@@ -230,7 +230,7 @@ public class IOModel implements IO
         @NotNull Throwable e, @NotNull ProgressMonitor progressMonitor, @NotNull Consumer<Throwable> errorCallback)
     {
         LOG.error(LOAD_PROJECT_ERROR_MESSAGE, e);
-        requestCloseProject();
+        requestCloseProjectAndRetainStagedRequest();
         progressMonitor.fail(e);
         notifyCallback(() -> errorCallback.accept(e));
     }
@@ -597,6 +597,15 @@ public class IOModel implements IO
         return new File(projectFile.getParentFile(), projectFile.getName() + ".files");
     }
 
+    /**
+     * Needed to allow cancellation / error to close the project without cancelling a staged load request.
+     */
+    private void requestCloseProjectAndRetainStagedRequest()
+    {
+        Rendering.clearQueue();
+        BlockingMonitorAuthority.getInstance().requestBlockingCancellation(() -> closeProject(() -> {}, e -> {}));
+    }
+
     @Override
     public final void requestCloseProject()
     {
@@ -612,7 +621,7 @@ public class IOModel implements IO
     public final void requestCloseProject(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         Rendering.clearQueue();
-        BlockingMonitorAuthority.getInstance().requestCancellation(() -> closeProject(finishedCallback, errorCallback));
+        BlockingMonitorAuthority.getInstance().requestBlockingAndStagedCancellation(() -> closeProject(finishedCallback, errorCallback));
     }
 
     /**
@@ -623,22 +632,20 @@ public class IOModel implements IO
     private void requestCloseProject(@NotNull Consumer<ProgressMonitor> nextRequest, @NotNull Consumer<Throwable> errorCallback)
     {
         Rendering.clearQueue();
-        BlockingMonitorAuthority.getInstance().startOrAwaitCancellation(
-            requestMonitor -> closeProject(
-                () -> nextRequest.accept(requestMonitor),
-                e ->
+        BlockingMonitorAuthority.getInstance().startOrStage(requestMonitor -> closeProject(
+            () -> nextRequest.accept(requestMonitor),
+            e ->
+            {
+                if (e instanceof UserCancellationException)
                 {
-                    if (e instanceof UserCancellationException)
-                    {
-                        requestMonitor.cancelComplete((UserCancellationException)e);
-                    }
-                    else
-                    {
-                        requestMonitor.fail(e);
-                    }
-                    errorCallback.accept(e);
-                }),
-            errorCallback);
+                    requestMonitor.cancelComplete((UserCancellationException)e);
+                }
+                else
+                {
+                    requestMonitor.fail(e);
+                }
+                errorCallback.accept(e);
+            }), errorCallback, true);
     }
 
     private void closeProject(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)

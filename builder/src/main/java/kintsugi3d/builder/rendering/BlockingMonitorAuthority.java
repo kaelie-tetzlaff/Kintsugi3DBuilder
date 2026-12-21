@@ -28,6 +28,12 @@ import org.slf4j.LoggerFactory;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
+/**
+ * Manages blocking requests that should not run simultaneously and provides progress monitors to those requests
+ * that are bound to a specific request reference.
+ * At any given time there may be a single blocking request, and a single staged request.
+ * When a blocking request terminates, it immediately hands of to a staged request if it exists.
+ */
 public final class BlockingMonitorAuthority
 {
     private static final Logger LOG = LoggerFactory.getLogger(BlockingMonitorAuthority.class);
@@ -38,8 +44,8 @@ public final class BlockingMonitorAuthority
     private final CancellationMonitor cancellationMonitor = new CancellationMonitor();
     private final AtomicReference<Object> currentBlockingRequest = new AtomicReference<>();
 
-    private final AtomicReference<Consumer<ProgressMonitor>> waitingRequest = new AtomicReference<>();
-    private final AtomicReference<Consumer<Throwable>> waitingErrorCallback = new AtomicReference<>();
+    private final AtomicReference<Consumer<ProgressMonitor>> stagedRequest = new AtomicReference<>();
+    private final AtomicReference<Consumer<Throwable>> stagedErrorCallback = new AtomicReference<>();
 
     private BlockingMonitorAuthority()
     {
@@ -121,13 +127,23 @@ public final class BlockingMonitorAuthority
     }
 
     /**
-     * Stages a request to run immediately when the current blocking request is canceled, fails, or completes successfully.
+     * Tries to immediately reserve the blocking lock and start a process.
+     * If another blocking request is currently in progress, stages a request to run immediately
+     * when the current blocking request is canceled, fails, or completes successfully.
      * The blocking lock will be handed off synchronously so that it cannot be intercepted by another request racing for it.
-     * If the current request is canceled by requestCancellation, the new request specified via this method will also be canceled.
+     * If the current request is later canceled by requestCancellation, the staged request specified via this method
+     * will also be canceled and errorCallback will be invoked with a UserCancellationException (the request body never runs).
+     * Only one request can be staged at a time.  If another request is staged before this request is run, this request will be canceled.
+     * No assumptions should be made that the state of the app will be retained from when this is invoked to when the request is run.
+     * In particular, if the blocking request is a project being loaded, a project that appeared as open at staging time
+     * may be closed due to load cancellation when the staged request actually runs.
      * @param request
      * @param errorCallback
+     * @param cancelCurrentRequest If true, the current blocking request will be canceled.
+     *                      If false, the current blocking request will continue to run until it completes or fails
+     *                      (or is canceled external to this method call).
      */
-    public void startOrAwaitCancellation(@NotNull Consumer<ProgressMonitor> request, @NotNull Consumer<Throwable> errorCallback)
+    public void startOrStage(@NotNull Consumer<ProgressMonitor> request, @NotNull Consumer<Throwable> errorCallback, boolean cancelCurrentRequest)
     {
         ProgressMonitor requestMonitor;
         synchronized (currentBlockingRequest)
@@ -139,12 +155,15 @@ public final class BlockingMonitorAuthority
             }
             else
             {
-                waitingRequest.set(request);
+                stagedRequest.set(request);
                 supercedeErrorCallback(errorCallback);
 
-                // Request cancellation.  We've already registered the request as waiting so it can run as soon as
-                // the request is canceled, fails, or completes successfully.
-                cancellationMonitor.requestCancellation();
+                if (cancelCurrentRequest)
+                {
+                    // Request cancellation.  We've already registered the request as waiting so it can run as soon as
+                    // the request is canceled, fails, or completes successfully.
+                    cancellationMonitor.requestCancellation();
+                }
 
                 return;
             }
@@ -156,7 +175,7 @@ public final class BlockingMonitorAuthority
 
     private void supercedeErrorCallback(@Nullable Consumer<Throwable> errorCallback)
     {
-        Consumer<Throwable> prevWaitingErrorCallback = waitingErrorCallback.getAndSet(errorCallback);
+        Consumer<Throwable> prevWaitingErrorCallback = stagedErrorCallback.getAndSet(errorCallback);
         if (prevWaitingErrorCallback != null) // Replacing another waiting request
         {
             prevWaitingErrorCallback.accept(new UserCancellationException());
@@ -164,14 +183,49 @@ public final class BlockingMonitorAuthority
     }
 
     /**
-     * Also cancels any waiting request that was staged to have the blocking lock handed off synchronously.
+     * Does not cancel any staged request that was staged to have the blocking lock handed off synchronously.
+     * If a staged request already exists (and thus cancellation is already pending), this method is effectively a no-op.
      * @param cancelCallback
      */
-    public void requestCancellation(@NotNull Runnable cancelCallback)
+    public void requestBlockingCancellation(@NotNull Runnable cancelCallback)
     {
         synchronized (currentBlockingRequest)
         {
-            waitingRequest.set(null);
+            // If a request is staged, cancellation is already pending so we don't need to request cancellation again.
+            if (stagedRequest.get() != null)
+            {
+                // Request cancellation.  We've already registered the request as waiting so it can run as soon as
+                // the request is canceled, fails, or completes successfully.
+                cancellationMonitor.requestCancellation(cancelCallback);
+            }
+        }
+    }
+
+    /**
+     * Does not cancel any staged request that was staged to have the blocking lock handed off synchronously.
+     * If a staged request already exists (and thus cancellation is already pending), this method is effectively a no-op.
+     */
+    public void requestBlockingCancellation()
+    {
+        synchronized (currentBlockingRequest)
+        {
+            // If a request is staged, cancellation is already pending so we don't need to request cancellation again.
+            if (stagedRequest.get() != null)
+            {
+                cancellationMonitor.requestCancellation();
+            }
+        }
+    }
+
+    /**
+     * Also cancels any staged request that was staged to have the blocking lock handed off synchronously.
+     * @param cancelCallback
+     */
+    public void requestBlockingAndStagedCancellation(@NotNull Runnable cancelCallback)
+    {
+        synchronized (currentBlockingRequest)
+        {
+            stagedRequest.set(null);
             supercedeErrorCallback(null);
 
             // Request cancellation.  We've already registered the request as waiting so it can run as soon as
@@ -183,11 +237,11 @@ public final class BlockingMonitorAuthority
     /**
      * Also cancels any waiting request that was staged to have the blocking lock handed off synchronously.
      */
-    public void requestCancellation()
+    public void requestBlockingAndStagedCancellation()
     {
         synchronized (currentBlockingRequest)
         {
-            waitingRequest.set(null);
+            stagedRequest.set(null);
             supercedeErrorCallback(null);
 
             cancellationMonitor.requestCancellation();
@@ -268,11 +322,11 @@ public final class BlockingMonitorAuthority
         Consumer<Throwable> nextErrorCallback;
         synchronized (currentBlockingRequest)
         {
-            nextRequest = waitingRequest.get();
-            nextErrorCallback = waitingErrorCallback.get();
+            nextRequest = stagedRequest.get();
+            nextErrorCallback = stagedErrorCallback.get();
             currentBlockingRequest.compareAndSet(blockingRequest, nextRequest);
-            waitingRequest.set(null);
-            waitingErrorCallback.set(null);
+            stagedRequest.set(null);
+            stagedErrorCallback.set(null);
         }
 
         if (nextRequest != null)
