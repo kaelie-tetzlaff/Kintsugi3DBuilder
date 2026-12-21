@@ -69,15 +69,17 @@ public final class BlockingMonitorAuthority
      */
     public @Nullable ProgressMonitor tryStart(@NotNull Object requestHandle)
     {
-        if (currentBlockingRequest.compareAndSet(null, requestHandle))
+        synchronized (currentBlockingRequest)
         {
-            return startRequestMonitor(requestHandle);
+            if (currentBlockingRequest.compareAndSet(null, requestHandle))
+            {
+                return startRequestMonitor(requestHandle);
+            }
         }
-        else
-        {
-            tryNotify(baseMonitors::blocked);
-            return null;
-        }
+
+        // else
+        tryNotify(baseMonitors::blocked);
+        return null;
     }
 
     private @NotNull RequestBoundProgressMonitor startRequestMonitor(@NotNull Object requestHandle)
