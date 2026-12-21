@@ -16,6 +16,7 @@
 package kintsugi3d.builder.resources.project.cache;
 
 import kintsugi3d.gl.vecmath.IntVector2;
+import org.jetbrains.annotations.NotNull;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -49,7 +50,7 @@ final class ImageBlock
      * @param relativeFlippedCoords Relative to block start; will be flipped on the y-axis.
      * @return
      */
-    int getRGB(IntVector2 relativeFlippedCoords)
+    int getRGB(@NotNull IntVector2 relativeFlippedCoords)
     {
         // Make sure to account for the start of the block to avoid out-of-bounds indices after the first block
         // Need to flip both the source and destination y-components (since the block image is already flipped,
@@ -65,7 +66,7 @@ final class ImageBlock
      * @param outFile
      * @throws IOException
      */
-    void writeBlockImage(String formatName, File outFile) throws IOException
+    void writeBlockImage(@NotNull String formatName, @NotNull File outFile) throws IOException
     {
         ImageIO.write(image, formatName, outFile);
     }

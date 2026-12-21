@@ -17,13 +17,14 @@ package kintsugi3d.app.test;
 
 import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.texture.ImageReplacer;
+import kintsugi3d.builder.rendering.BlockingMonitorAuthority;
 import kintsugi3d.builder.state.project.*;
 import kintsugi3d.fx.controllers.scene.camera.ObservableCameraSettings;
 import kintsugi3d.fx.controllers.scene.environment.ObservableEnvironmentSettings;
 import kintsugi3d.fx.controllers.scene.lights.ObservableLightGroupSettings;
 import kintsugi3d.fx.controllers.scene.lights.ObservableLightSettings;
 import kintsugi3d.fx.controllers.scene.object.ObservableObjectPoseSettings;
-import kintsugi3d.gl.interactive.DefaultProgressMonitor;
+import kintsugi3d.gl.interactive.DefaultStartableProgressMonitor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -33,6 +34,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class TestingProjectModel extends ProjectModelBase<SerializableCameraSettings, SerializableEnvironmentSettings,
     SerializableLightGroupSettings<ObservableLightSettings>, ObservableLightSettings, SerializableObjectPoseSettings>
@@ -72,7 +74,7 @@ public class TestingProjectModel extends ProjectModelBase<SerializableCameraSett
     public TestingProjectModel()
     {
         // Register progress monitor.
-        Global.io().addProgressMonitor(new DefaultProgressMonitor()
+        BlockingMonitorAuthority.getInstance().addSubMonitor(new DefaultStartableProgressMonitor()
         {
             @Override
             public void fail(Throwable e)
@@ -117,7 +119,7 @@ public class TestingProjectModel extends ProjectModelBase<SerializableCameraSett
     }
 
     @Override
-    protected final SerializableCameraSettings constructCameraSetting()
+    protected final @NotNull SerializableCameraSettings constructCameraSetting()
     {
         return new ObservableCameraSettings();
     }
@@ -129,13 +131,13 @@ public class TestingProjectModel extends ProjectModelBase<SerializableCameraSett
     }
 
     @Override
-    protected final SerializableLightGroupSettings<ObservableLightSettings> constructLightGroupSetting()
+    protected final @NotNull SerializableLightGroupSettings<ObservableLightSettings> constructLightGroupSetting()
     {
         return new ObservableLightGroupSettings("test");
     }
 
     @Override
-    protected final SerializableObjectPoseSettings constructObjectPoseSetting()
+    protected final @NotNull SerializableObjectPoseSettings constructObjectPoseSetting()
     {
         return new ObservableObjectPoseSettings();
     }
@@ -178,9 +180,9 @@ public class TestingProjectModel extends ProjectModelBase<SerializableCameraSett
     }
 
     @Override
-    public final void confirmClose(String text, Runnable onClose)
+    public final void confirmClose(String text, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        new Thread(onClose).start();
+        Global.io().requestCloseProject(finishedCallback, errorCallback);
     }
 
     @Override

@@ -60,7 +60,7 @@ public class Potato
         return r;
     }
 
-    public Potato(int bumpCount, float bumpSize, float bumpHeight, int minTriangles, SplittableRandom random)
+    public Potato(int bumpCount, float bumpSize, float bumpHeight, int minTriangles, @NotNull SplittableRandom random)
     {
         bumps = new Bump[bumpCount];
 

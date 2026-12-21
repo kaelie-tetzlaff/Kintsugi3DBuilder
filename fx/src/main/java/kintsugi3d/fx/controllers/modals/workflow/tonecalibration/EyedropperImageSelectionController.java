@@ -106,7 +106,7 @@ public class EyedropperImageSelectionController extends NonDataSelectionPageCont
         // We don't want this to change to a new selection if the user goes back to this page after advancing.
         private @Nullable File previousFile;
 
-        private File getPreviousFile()
+        private @Nullable File getPreviousFile()
         {
             // Lazy initialization.
             // If the previous file was ACTUALLY null, then we shouldn't be using this selection object at all

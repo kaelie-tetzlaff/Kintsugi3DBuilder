@@ -141,10 +141,9 @@ public final class FramebufferView extends Region
                 {
                     LOG.error("An error has occurred:", e);
                 }
-                catch(Error e)
+                catch(AssertionError e)
                 {
                     LOG.error("An error has occurred:", e);
-                    //noinspection ProhibitedExceptionThrown
                     throw e;
                 }
             }));

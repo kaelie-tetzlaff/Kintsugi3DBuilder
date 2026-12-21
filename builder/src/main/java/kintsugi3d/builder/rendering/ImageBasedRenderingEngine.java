@@ -48,7 +48,10 @@ import kintsugi3d.gl.builders.framebuffer.ColorAttachmentSpec;
 import kintsugi3d.gl.builders.framebuffer.DepthAttachmentSpec;
 import kintsugi3d.gl.core.*;
 import kintsugi3d.gl.geometry.ReadonlyVertexGeometry;
-import kintsugi3d.gl.interactive.*;
+import kintsugi3d.gl.interactive.InitializationException;
+import kintsugi3d.gl.interactive.InteractiveRenderableBase;
+import kintsugi3d.gl.interactive.ProgressMonitor;
+import kintsugi3d.gl.interactive.UserCancellationException;
 import kintsugi3d.gl.vecmath.Matrix3;
 import kintsugi3d.gl.vecmath.Matrix4;
 import kintsugi3d.gl.vecmath.Vector3;
@@ -63,6 +66,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
@@ -74,7 +78,6 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
 
     private final ContextType context;
 
-    private volatile @NotNull ProgressMonitor loadingMonitor = new DefaultProgressMonitor();
     private boolean logErrors = true;
 
     private final @Nullable Builder<ContextType> resourceBuilder;
@@ -225,7 +228,6 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
             if (resourceBuilder != null)
             {
                 resources = resourceBuilder
-                    .setProgressMonitor(loadingMonitor) // Use the progress monitor that offsets the stage count if generating preview images
 //                .generateUndistortedPreviewImages()
                     .create();
 
@@ -260,8 +262,7 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
             lightCalibrationSplitScreen = new SplitScreenComponent<>(lightCalibration, lightCalibration3DRoot);
 
             subject = scene.getSubject();
-            dynamicResourceLoader = new DynamicResourceLoader<>(loadingMonitor,
-                context, subject, litRoot.getLightingResources());
+            dynamicResourceLoader = new DynamicResourceLoader<>(context, subject, litRoot.getLightingResources());
 
             updateWorldSpaceDefinition();
 
@@ -533,8 +534,6 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
                     // First frame drawn successfully.
                     loaded = true;
 
-                    projectLoaded.notify(new ProjectLoadedEvent(getGeometry().getBoundingBoxSize()));
-
                     // Zero vector signals that the light requires calibration.
                     // TODO support multiple light sources.
                     if (Vector3.ZERO.equals(getViewSet().getLightIntensity(0)))
@@ -543,7 +542,9 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
                         validatedResources.getViewSet().setAllLightIntensities(validatedResources.determineGlobalLightIntensity());
                     }
 
-                    loadingMonitor.complete();
+                    reloadShaders();
+
+                    projectLoaded.notify(new ProjectLoadedEvent(getGeometry().getBoundingBoxSize()));
                 }
             }
         }
@@ -555,10 +556,9 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
                 logErrors = false; // Suppress recurring errors
             }
         }
-        catch (Error e)
+        catch (AssertionError e)
         {
             LOG.error("Error during draw call", e);
-            //noinspection ProhibitedExceptionThrown
             throw e;
         }
     }
@@ -626,11 +626,6 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
         }
     }
 
-    final void setLoadingMonitor(@NotNull ProgressMonitor loadingMonitor)
-    {
-        this.loadingMonitor = loadingMonitor;
-    }
-
     @Override
     public final @NotNull ReadonlyVertexGeometry getGeometry()
     {
@@ -683,51 +678,43 @@ public class ImageBasedRenderingEngine<ContextType extends Context<ContextType>>
 
     @Override
     public final void saveGLTF(
-        @NotNull File outputDirectory, @NotNull String filename, @NotNull ExportSettings settings, @Nullable Runnable finishedCallback,
-        @NotNull ProgressMonitor progressMonitor)
+        @NotNull File outputDirectory, @NotNull String filename, @NotNull ExportSettings settings,
+        @NotNull ProgressMonitor progressMonitor, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
+        throws IOException
     {
         LOG.info("Starting glTF export...");
 
         progressMonitor.setProcessName("Model Export");
         progressMonitor.setStageCount(1);
 
-        try
+        updateWorldSpaceDefinition();
+
+        Matrix4 transform = sceneModel.getFullModelMatrix();
+
+        // Scale to imported scale from the photogrammetry project if that exists, otherwise at the original, raw scale
+        // ViewSet should default to scale of 1.0 if nothing was imported.
+        transform = Matrix4.scale(getViewSet().getObjectScale()).times(transform);
+
+        ReadonlyTextureResources<ContextType> textureResources = getResources().getTextureResources();
+
+        ModelExporter exporter = ModelExporter.fromVertexGeometry(getGeometry(), transform);
+        settings.applyToExporter(exporter, textureResources, filename);
+
+        outputDirectory.mkdirs();
+        File modelFile = new File(outputDirectory, filename);
+
+        if (settings.shouldSaveTextures())
         {
-            updateWorldSpaceDefinition();
-
-            Matrix4 transform = sceneModel.getFullModelMatrix();
-
-            // Scale to imported scale from the photogrammetry project if that exists, otherwise at the original, raw scale
-            // ViewSet should default to scale of 1.0 if nothing was imported.
-            transform = Matrix4.scale(getViewSet().getObjectScale()).times(transform);
-
-            ReadonlyTextureResources<ContextType> textureResources = getResources().getTextureResources();
-
-            ModelExporter exporter = ModelExporter.fromVertexGeometry(getGeometry(), transform);
-            settings.applyToExporter(exporter, textureResources, filename);
-
-            outputDirectory.mkdirs();
-            File modelFile = new File(outputDirectory, filename);
-
-            if (settings.shouldSaveTextures())
-            {
-                exporter.exportWithTextures(modelFile, finishedCallback);
-            }
-            else  // not saving textures
-            {
-                exporter.exportModelOnly(modelFile);
-
-                if (finishedCallback != null)
-                {
-                    finishedCallback.run();
-                }
-            }
-
-            LOG.info("DONE!");
+            exporter.exportWithTextures(modelFile, finishedCallback, errorCallback);
         }
-        catch (IOException e)
+        else  // not saving textures
         {
-            LOG.error("Error occurred during glTF export:", e);
+            exporter.exportModelOnly(modelFile);
+
+            // Don't try to catch exceptions from finishedCallback -- just let them propagate to the caller.
+            finishedCallback.run();
         }
+
+        LOG.info("DONE!");
     }
 }

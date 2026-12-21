@@ -19,7 +19,10 @@ import kintsugi3d.builder.core.viewset.ViewSet;
 import kintsugi3d.builder.resources.project.texture.TextureResources;
 import kintsugi3d.gl.core.Context;
 import kintsugi3d.gl.core.ManagedResource;
+import kintsugi3d.gl.interactive.ProgressMonitor;
 import org.jetbrains.annotations.NotNull;
+
+import java.io.IOException;
 
 public interface ImageBasedGraphicsResources<ContextType extends Context<ContextType>>
     extends ManagedResource, ReadonlyImageBasedGraphicsResources<ContextType>
@@ -34,6 +37,7 @@ public interface ImageBasedGraphicsResources<ContextType extends Context<Context
     /**
      * Replace the specular material resources (textures); releasing the old resources if they were present
      * @param textureResources The new resources / textures
+     * @param progressMonitor
      */
-    void replaceTextureResources(TextureResources<ContextType> textureResources);
+    void replaceTextureResources(TextureResources<ContextType> textureResources, @NotNull ProgressMonitor progressMonitor) throws IOException;
 }

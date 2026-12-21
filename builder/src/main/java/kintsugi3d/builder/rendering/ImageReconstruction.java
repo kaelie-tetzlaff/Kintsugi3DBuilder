@@ -19,10 +19,10 @@ import kintsugi3d.builder.core.metrics.ColorAppearanceRMSE;
 import kintsugi3d.builder.core.metrics.ReadonlyColorAppearanceRMSE;
 import kintsugi3d.builder.core.viewset.ReadonlyViewSet;
 import kintsugi3d.builder.core.viewset.View;
-import kintsugi3d.gl.interactive.ShaderResources;
 import kintsugi3d.gl.builders.ProgramBuilder;
 import kintsugi3d.gl.builders.framebuffer.FramebufferObjectBuilder;
 import kintsugi3d.gl.core.*;
+import kintsugi3d.gl.interactive.ShaderResources;
 import kintsugi3d.gl.util.BufferedImageColorList;
 import kintsugi3d.gl.util.ColorImage;
 import kintsugi3d.gl.util.ImageHelper;
@@ -75,8 +75,7 @@ public class ImageReconstruction<ContextType extends Context<ContextType>> imple
                 }
                 catch (IOException e)
                 {
-                    //noinspection ThrowInsideCatchBlockWhichIgnoresCaughtException,ProhibitedExceptionThrown
-                    throw new RuntimeException(e.toString());
+                    throw new IllegalStateException(e);
                 }
             }
         );

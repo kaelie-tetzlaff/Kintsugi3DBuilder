@@ -18,6 +18,7 @@ package kintsugi3d.builder.fit.decomposition;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.Collection;
 import java.util.List;
 
@@ -50,9 +51,9 @@ public interface MaterialBasis
 
     int getSpecularResolution();
 
-    void save(File outputDirectory, @Nullable String filenameOverride);
+    void save(File outputDirectory, @Nullable String filenameOverride) throws IOException;
 
-    default void save(File outputDirectory)
+    default void save(File outputDirectory) throws IOException
     {
         save(outputDirectory, null);
     }

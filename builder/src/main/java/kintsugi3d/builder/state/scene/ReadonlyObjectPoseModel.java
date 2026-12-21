@@ -17,13 +17,14 @@ package kintsugi3d.builder.state.scene;
 
 import kintsugi3d.gl.vecmath.Matrix4;
 import kintsugi3d.gl.vecmath.Vector3;
+import org.jetbrains.annotations.NotNull;
 
 @FunctionalInterface
 public interface ReadonlyObjectPoseModel
 {
     Matrix4 getTransformationMatrix();
 
-    default Vector3 getCenter()
+    default @NotNull Vector3 getCenter()
     {
         return Vector3.ZERO;
     }

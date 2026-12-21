@@ -24,9 +24,9 @@ import javafx.scene.control.*;
 import javafx.scene.control.Alert.AlertType;
 import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.stage.Stage;
-import kintsugi3d.builder.core.Global;
+import kintsugi3d.builder.rendering.BlockingMonitorAuthority;
 import kintsugi3d.fx.util.Stopwatch;
-import kintsugi3d.gl.interactive.ProgressMonitor;
+import kintsugi3d.gl.interactive.StartableProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -179,7 +179,7 @@ public class ProgressBarsController
         cancelButton.disableProperty().bind(getProcessingProperty().not());
         doneButton.disableProperty().bind(getProcessingProperty());
 
-        Global.io().addProgressMonitor(new Monitor());
+        BlockingMonitorAuthority.getInstance().addSubMonitor(new Monitor());
 
         //noinspection AssignmentToStaticFieldFromInstanceMethod
         instance = this;
@@ -390,7 +390,7 @@ public class ProgressBarsController
         MainWindowController.getInstance().dismissMiniProgressBarAsync();
     }
 
-    private class Monitor implements ProgressMonitor
+    private class Monitor implements StartableProgressMonitor
     {
         private final AtomicBoolean started = new AtomicBoolean();
 

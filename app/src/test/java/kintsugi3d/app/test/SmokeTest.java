@@ -34,13 +34,13 @@ import kintsugi3d.builder.io.metashape.MetashapeModel;
 import kintsugi3d.builder.io.usdz.USDZMetallicExporterFactory;
 import kintsugi3d.builder.io.usdz.USDZSpecularExporterFactory;
 import kintsugi3d.builder.preferences.GlobalUserPreferencesManager;
+import kintsugi3d.builder.rendering.BlockingMonitorAuthority;
 import kintsugi3d.builder.rendering.Rendering;
 import kintsugi3d.builder.state.settings.GeneralSettingsModel;
 import kintsugi3d.builder.util.ApplicationFolders;
 import kintsugi3d.builder.util.logging.LogMessage;
 import kintsugi3d.builder.util.logging.LogMessageListener;
-import kintsugi3d.gl.interactive.ProgressMonitor;
-import kintsugi3d.gl.interactive.UserCancellationException;
+import kintsugi3d.gl.interactive.DefaultStartableProgressMonitor;
 import kintsugi3d.gl.vecmath.Vector3;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.*;
@@ -240,63 +240,8 @@ public class SmokeTest
             SAVE_COUNTER.incrementAndGet();
         });
 
-        Global.io().addProgressMonitor(new ProgressMonitor()
+        BlockingMonitorAuthority.getInstance().addSubMonitor(new DefaultStartableProgressMonitor()
         {
-            @Override
-            public void allowUserCancellation()
-            {
-            }
-
-            @Override
-            public void cancelComplete(UserCancellationException e)
-            {
-            }
-
-            @Override
-            public void start()
-            {
-            }
-
-            @Override
-            public void setProcessName(String processName)
-            {
-            }
-
-            @Override
-            public void setStageCount(int count)
-            {
-            }
-
-            @Override
-            public void setStage(int stage, String message)
-            {
-            }
-
-            @Override
-            public void advanceStage(String message)
-            {
-            }
-
-            @Override
-            public void setMaxProgress(double maxProgress)
-            {
-            }
-
-            @Override
-            public void setProgress(double progress, String message)
-            {
-            }
-
-            @Override
-            public void complete()
-            {
-            }
-
-            @Override
-            public void fail(Throwable e)
-            {
-            }
-
             @Override
             public void blocked()
             {
@@ -370,16 +315,24 @@ public class SmokeTest
         LOG.debug("Closing project...");
 
         AtomicBoolean open = new AtomicBoolean(true);
-        Global.io().closeProject(() -> open.set(false));
+        AtomicReference<Throwable> error = new AtomicReference<>();
+        Global.io().requestCloseProject(() -> open.set(false), e -> error.compareAndSet(null, e));
 
         LOG.debug("Waiting for project to close...");
 
-        while (open.get())
+        while (open.get() && error.get() == null)
         {
             Thread.onSpinWait();
         }
 
-        LOG.debug("Project is now closed.");
+        if (error.get() != null)
+        {
+            fail("Unexpected error closing project.", error.get());
+        }
+        else
+        {
+            LOG.debug("Project is now closed.");
+        }
     }
 
     private static void runSpecularFit()
@@ -421,7 +374,7 @@ public class SmokeTest
     private static void saveProject() throws IOException
     {
         int originalSaveCount = SAVE_COUNTER.get();
-        Global.io().saveProject();
+        Global.io().saveProjectQuiet();
         waitFor(() -> SAVE_COUNTER.get() > originalSaveCount, "save");
     }
 
@@ -885,13 +838,27 @@ public class SmokeTest
 
         EXPORT_FINISHED.set(false);
         File newFile = new File("test-output/export-output",String.format("%s.k3d",testName));
-        Rendering.getRequestQueue().addImageBasedGraphicsRequest(new ExportTexturesRequest(newFile, settings, () ->
-        {
-            LOG.info("Project Exported");
-            EXPORT_FINISHED.set(true);
-        }));
+
+        AtomicReference<Throwable> error = new AtomicReference<>();
+
+        Rendering.getRequestQueue().addImageBasedGraphicsRequest(new ExportTexturesRequest(newFile, settings),
+            () ->
+            {
+                LOG.info("Project Exported");
+                EXPORT_FINISHED.set(true);
+            },
+            e ->
+            {
+                error.compareAndSet(null, e);
+                EXPORT_FINISHED.set(true);
+            });
 
         waitForExport();
+
+        if (error.get() != null)
+        {
+            fail("Unexpected error exporting project.", error.get());
+        }
     }
 
     private static void testFitLightCalibration(File projectFile, String imageDirectory)

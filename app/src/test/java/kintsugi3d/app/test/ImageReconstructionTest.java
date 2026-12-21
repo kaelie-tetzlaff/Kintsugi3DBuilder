@@ -40,6 +40,7 @@ import kintsugi3d.gl.core.*;
 import kintsugi3d.gl.geometry.VertexGeometry;
 import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.gl.interactive.ShaderProgramFactory;
+import kintsugi3d.gl.interactive.StartableProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
 import kintsugi3d.gl.opengl.OpenGLContext;
 import kintsugi3d.gl.opengl.OpenGLContextFactory;
@@ -91,7 +92,7 @@ class ImageReconstructionTest
 
     private @NotNull ProgressMonitor progressMonitor;
 
-    private static class ProgressMonitorImpl implements ProgressMonitor
+    private static class ProgressMonitorImpl implements StartableProgressMonitor
     {
         private double maxProgress;
         private int stageCount;

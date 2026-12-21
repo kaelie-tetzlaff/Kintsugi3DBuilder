@@ -327,7 +327,6 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
             if (geometry == null && geometryFile != null)
             {
                 // Load geometry if it wasn't specified but a view set was.
-                geometry = VertexGeometry.createFromGeometryFile(geometryFile);
                 validatedGeometry = loadAndValidateGeometry();
             }
             else
@@ -909,9 +908,9 @@ public final class GraphicsResourcesImageSpace<ContextType extends Context<Conte
     }
 
     @Override
-    public void replaceTextureResources(TextureResources<ContextType> textureResources)
+    public void replaceTextureResources(TextureResources<ContextType> textureResources, @NotNull ProgressMonitor progressMonitor) throws IOException
     {
-        getCommonResources().replaceTextureResources(textureResources);
+        getCommonResources().replaceTextureResources(textureResources, progressMonitor);
     }
 
     @Override

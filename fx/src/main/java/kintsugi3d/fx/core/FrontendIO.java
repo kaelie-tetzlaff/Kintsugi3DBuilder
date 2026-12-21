@@ -26,9 +26,11 @@ import javafx.stage.Window;
 import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.io.IO;
 import kintsugi3d.builder.io.RecentProjects;
+import kintsugi3d.builder.rendering.BlockingMonitorAuthority;
 import kintsugi3d.fx.experience.CreateProject;
 import kintsugi3d.fx.util.StaticUtilities;
 import kintsugi3d.gl.interactive.DefaultProgressMonitor;
+import kintsugi3d.gl.interactive.DefaultStartableProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -58,7 +60,7 @@ public final class FrontendIO
         Platform.runLater(INSTANCE::getProjectFileChooserSafe);
 
         // Register progress monitor.
-        Global.io().addProgressMonitor(new DefaultProgressMonitor()
+        BlockingMonitorAuthority.getInstance().addSubMonitor(new DefaultStartableProgressMonitor()
         {
             @Override
             public void cancelComplete(UserCancellationException e)
@@ -201,26 +203,33 @@ public final class FrontendIO
         {
             try
             {
-                Global.io().saveProject(projectFile, () ->
-                {
-                    // Display message when all textures have been saved on graphics thread.
-                    // TODO: MAKE PRETTIER, LOOK INTO NULL SAFETY
-                    // TODO should this be changed to an observer pattern?
-                    Platform.runLater(() ->
+                Global.io().saveProject(projectFile, new DefaultProgressMonitor(),
+                    () ->
                     {
-                        Dialog<ButtonType> saveInfo = new Alert(AlertType.INFORMATION,
-                            "Save Complete!");
-                        saveInfo.setTitle("Save successful");
-                        saveInfo.setHeaderText(projectFile.getName());
-                        saveInfo.show();
-                    });
-                });
+                        // Display message when all textures have been saved on graphics thread.
+                        // TODO: MAKE PRETTIER, LOOK INTO NULL SAFETY
+                        // TODO should this be changed to an observer pattern?
+                        Platform.runLater(() ->
+                        {
+                            Dialog<ButtonType> saveInfo = new Alert(AlertType.INFORMATION,
+                                "Save Complete!");
+                            saveInfo.setTitle("Save successful");
+                            saveInfo.setHeaderText(projectFile.getName());
+                            saveInfo.show();
+                        });
+                    },
+                FrontendIO::saveError);
             }
             catch (RuntimeException | IOException e)
             {
-                ExceptionHandling.error("An error occurred saving project", e);
+                saveError(e);
             }
         }
+    }
+
+    private static void saveError(Throwable e)
+    {
+        ExceptionHandling.error("An error occurred saving project", e);
     }
 
     /**
@@ -304,7 +313,7 @@ public final class FrontendIO
     {
         if (confirmClose("Are you sure you want to close the current project?"))
         {
-            Global.io().closeProject();
+            Global.io().requestCloseProject();
         }
     }
 }

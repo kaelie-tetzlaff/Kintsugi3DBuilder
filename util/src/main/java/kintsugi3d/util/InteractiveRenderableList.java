@@ -72,29 +72,40 @@ public class InteractiveRenderableList<ContextType extends Context<ContextType>,
     public final void update()
     {
         removedRenderables.forEach(InteractiveRenderableResource::close);
+        removedRenderables = new ArrayList<>(8);
 
+        Collection<RenderableType> failed = new ArrayList<>(1);
+
+        // Don't want to use Stream.collect() here in order to be more robust to AssertionErrors that are rethrown by tryRun
+        // (cleaning up after them so that renderables that failed to initialize aren't in the list).
         for (RenderableType r : addedRenderables)
         {
+            //noinspection ErrorNotRethrown
             try
             {
-                r.initialize();
+                if (!ThrowingRunnable.tryRun(r::initialize, e -> LOG.error("Error while initializing renderable", e)))
+                {
+                    failed.add(r);
+                }
             }
-            catch (RuntimeException|InitializationException e)
+            catch (AssertionError ignored)
             {
-                LOG.error("Error while initializing renderable", e);
-                renderables.remove(r);
-            }
-            catch (Error e)
-            {
-                LOG.error("Error while initializing renderable", e);
-                renderables.remove(r);
-
-                //noinspection ProhibitedExceptionThrown
-                throw e;
+                // Suppress AssertionErrors (which have already been logged via tryRun but are rethrown by default).
+                failed.add(r);
             }
         }
 
-        removedRenderables = new ArrayList<>(8);
+        // Remove renderables that failed to initialize.
+        renderables.removeAll(failed);
+
+        for (RenderableType r : failed)
+        {
+            // Clean up in the event a renderable failed to initialize.
+            r.close();
+        }
+
+        // Clear the list.
+        // In the event of an AssertionError this means that some renderables that were pending may be discarded.
         addedRenderables = new ArrayList<>(8);
 
         renderables.forEach(InteractiveRenderableResource::update);

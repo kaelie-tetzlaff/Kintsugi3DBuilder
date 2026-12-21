@@ -21,7 +21,7 @@
 
     <groupId>Kintsugi3D</groupId>
     <artifactId>Kintsugi3DBuilder</artifactId>
-    <version>1.7.0</version>
+    <version>1.8.0</version>
 
     <!-- This POM coordinates the project; it does not produce a JAR. -->
     <packaging>pom</packaging>

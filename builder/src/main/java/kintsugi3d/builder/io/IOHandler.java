@@ -33,6 +33,7 @@ import org.jetbrains.annotations.Nullable;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.util.function.Consumer;
 
 public interface IOHandler
 {
@@ -41,7 +42,7 @@ public interface IOHandler
 
 
     boolean isRenderableLoaded();
-    @Nullable ReadonlyImageBasedRenderable<?> getMainRenderable();
+    @Nullable ReadonlyImageBasedRenderable<?> tryGetMainRenderable();
     ReadonlyImageBasedRenderable<? extends Context<?>> getRenderableForShader(ShaderInfo shader);
 
     EventListeners<ProjectLoadedListener> projectLoadedListeners();
@@ -53,8 +54,11 @@ public interface IOHandler
      * @param vsetFile
      * @param supportingFilesDirectory
      * @param loadOptions
+     * @param progressMonitor
      */
-    void loadFromVSETFile(String internalName, File vsetFile, File supportingFilesDirectory, ReadonlyLoadOptionsModel loadOptions)
+    void loadFromVSETFile(
+        String internalName, @NotNull File vsetFile, File supportingFilesDirectory,
+        @NotNull ReadonlyLoadOptionsModel loadOptions, @NotNull ProgressMonitor progressMonitor)
         throws Exception;
 
     /**
@@ -63,17 +67,23 @@ public interface IOHandler
      * @param xmlFile
      * @param viewSetLoadOptions
      * @param imageLoadOptions
+     * @param progressMonitor
      */
-    void loadFromLooseFiles(@Nullable File newProjectFile, String internalName, File xmlFile,
-                            ViewSetLoadOptions viewSetLoadOptions, ReadonlyLoadOptionsModel imageLoadOptions)
+    void loadFromLooseFiles(
+        @Nullable File newProjectFile, String internalName, @NotNull File xmlFile, @NotNull ViewSetLoadOptions viewSetLoadOptions,
+        @NotNull ReadonlyLoadOptionsModel imageLoadOptions, @NotNull ProgressMonitor progressMonitor)
         throws Exception;
 
     /**
      * Must NOT be called on the rendering thread or deadlock will result while generating preview images.
+     * @param newProjectFile
      * @param model
      * @param loadOptionsModel
+     * @param progressMonitor
      */
-    void loadFromMetashapeModel(File newProjectFile, MetashapeModel model, ReadonlyLoadOptionsModel loadOptionsModel)
+    void loadFromMetashapeModel(
+        File newProjectFile, @NotNull MetashapeModel model, @NotNull ReadonlyLoadOptionsModel loadOptionsModel,
+        @NotNull ProgressMonitor progressMonitor)
         throws Exception;
 
     @Nullable EncodableColorImage loadEnvironmentMap(File environmentMapFile) throws FileNotFoundException;
@@ -86,18 +96,30 @@ public interface IOHandler
      * @param materialDirectory
      * @param finishedCallback No guarantees are made about which thread the callback will run on.
      */
-    void saveAllMaterialFiles(@NotNull File materialDirectory, @Nullable Runnable finishedCallback);
-
-    void saveGLTF(@NotNull File outputDirectory, @NotNull ExportSettings settings, @NotNull ProgressMonitor progressMonitor);
+    void saveAllMaterialFiles(@NotNull File materialDirectory, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback);
 
     /**
      *
-     * @param onUnloadComplete Whether or not a project needs to be unloaded, will run once the unload process has finished.
+     * @param outputDirectory
+     * @param settings
+     * @param progressMonitor
+     * @param finishedCallback If called from the rendering thread, the callback will be synchronous.
+     *                         If called from a non-rendering thread, the callback will be asynchronous.
+     * @param errorCallback    If called from a non-rendering thread, this callback will be invoked if an exception is thrown.
+     *                         It will typically not be invoked if called from the rendering thread since exceptions will be thrown directly.
+     * @throws IOException
+     */
+    void saveGLTF(@NotNull File outputDirectory, @NotNull ExportSettings settings,
+                  @NotNull ProgressMonitor progressMonitor, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
+        throws IOException;
+
+    /**
+     *
+     * @param finishedCallback Whether or not a project needs to be unloaded, will run once the unload process has finished.
      *                         This callback is the point at which it is safe to start loading another project again without a race condition.
      *                         The one exception to this rule is that UI elements may still update after the callable has run,
      *                         but the request to update them will have been submitted so it should usually be fine with FIFO sequencing.
+     * @param errorCallback Invoked if an exception is thrown.
      */
-    void unload(Runnable onUnloadComplete);
-
-    void setProgressMonitor(@NotNull ProgressMonitor progressMonitor);
+    void unload(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback);
 }

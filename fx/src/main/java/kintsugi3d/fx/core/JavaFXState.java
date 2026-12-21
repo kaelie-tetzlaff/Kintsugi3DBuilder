@@ -45,7 +45,7 @@ public final class JavaFXState
         settingsModel = new ObservableGeneralSettingsModel();
 
         projectModel = new ObservableProjectModel();
-        projectModel.reset(); // populate with defaults for the first project.
+        projectModel.resetSynchronous(); // populate with defaults for the first project.
 
         carouselModel = new ObservableCarouselModel();
         tabModels = new ObservableTabsModel(carouselModel);

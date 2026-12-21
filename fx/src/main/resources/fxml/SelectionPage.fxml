@@ -17,11 +17,14 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
-<VBox fx:id="rootNode" alignment="CENTER" fillWidth="false" spacing="32.0" styleClass="content-root" stylesheets="@kintsugi.css" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="kintsugi3d.fx.controllers.paged.PageSelectionPageController">
+<VBox fx:id="rootNode" alignment="CENTER" spacing="32.0" styleClass="content-root" stylesheets="@kintsugi.css" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="kintsugi3d.fx.controllers.paged.PageSelectionPageController">
     <Label fx:id="promptLabel" alignment="CENTER" styleClass="wireframeTitle" textAlignment="CENTER" />
-    <VBox fx:id="optionsRoot" spacing="32.0" />
-    <Label fx:id="selectionDetailsLabel" styleClass="wireframeBody" />
+    <VBox fx:id="optionsRoot" alignment="CENTER" fillWidth="false" spacing="32.0" />
+    <StackPane minWidth="0.0" prefWidth="0.0">
+        <Label fx:id="selectionDetailsLabel" textAlignment="CENTER" styleClass="wireframeBody" style="-fx-min-height: 2.4em;" />
+    </StackPane>
     <padding>
         <Insets left="16.0" right="16.0" top="16.0" />
     </padding>

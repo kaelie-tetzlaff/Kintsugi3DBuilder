@@ -17,6 +17,7 @@ package kintsugi3d.builder.util;
 
 import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.viewset.ReadonlyViewSet;
+import kintsugi3d.util.FileHelper;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -139,7 +140,7 @@ public final class Kintsugi3DViewerLauncher
     private static @Nullable File getExecFromDirectory(@NotNull File dir)
     {
         // Match "Kintsugi3DViewer", "Kintsugi3DViewer.exe" and "Kintsugi3DViewer.app"
-        File[] foundFiles = dir.listFiles((dir1, name) -> KINTSUGI_3D_VIEWER.matcher(name).matches());
+        File[] foundFiles = FileHelper.tryListNonJunkFiles(dir, file -> KINTSUGI_3D_VIEWER.matcher(file.getName()).matches());
         if (foundFiles != null && foundFiles.length > 0)
         {
             return foundFiles[0];

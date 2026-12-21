@@ -24,6 +24,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -219,7 +220,7 @@ public class SpecularDecompositionFromScratch extends SpecularDecompositionBase
         }
 
         @Override
-        public final void save(File outputDirectory, String filenameOverride)
+        public final void save(File outputDirectory, String filenameOverride) throws IOException
         {
             SpecularFitSerializer.serializeBasisFunctions(specularDecomposition.basisResolution, this, outputDirectory, filenameOverride);
         }

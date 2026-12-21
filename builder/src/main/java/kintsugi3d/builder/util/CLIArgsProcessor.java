@@ -394,7 +394,7 @@ public final class CLIArgsProcessor
 
     private static void requestCloseProject()
     {
-        Global.io().closeProject();
+        Global.io().requestCloseProject();
     }
 
     private static void requestCloseApp() throws IllegalAccessException, InvocationTargetException

@@ -27,6 +27,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
+import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -213,7 +214,7 @@ public class MaterialExporter
         }
     }
 
-    public final void export(File outputDirectory)
+    public final void export(File outputDirectory) throws IOException
     {
         File outputDirectoryOrRedirect = redirectOutputDirectory(outputDirectory);
         saveTextures(outputDirectoryOrRedirect);
@@ -257,11 +258,11 @@ public class MaterialExporter
      * To be overridden by subclass.
      * Called after all other saving textures and LODs.
      */
-    protected void saveAdditionalTextures(File outputDirectory)
+    protected void saveAdditionalTextures(File outputDirectory) throws IOException
     {
     }
 
-    public final void saveTextures(File outputDirectory)
+    public final void saveTextures(File outputDirectory) throws IOException
     {
         textureResources.saveNamedTextures(getSupportedTextures(), textureFileFormat, outputDirectory, textureFilePrefix);
         saveAdditionalTextures(outputDirectory);

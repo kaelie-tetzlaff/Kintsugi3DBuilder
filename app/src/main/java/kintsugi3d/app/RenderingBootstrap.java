@@ -271,7 +271,7 @@ public final class RenderingBootstrap
                 try
                 {
                     // reload shader programs
-                    ImageBasedRenderable<OpenGLContext> mainRenderable = renderableManager.getMainRenderable();
+                    ImageBasedRenderable<OpenGLContext> mainRenderable = renderableManager.tryGetMainRenderable();
                     if (mainRenderable != null)
                     {
                         LOG.info("Reloading shaders...");
@@ -286,10 +286,9 @@ public final class RenderingBootstrap
                 {
                     LOG.error("Error occurred while reloading application:", e);
                 }
-                catch(Error e)
+                catch(AssertionError e)
                 {
                     LOG.error("Error occurred while reloading application:", e);
-                    //noinspection ProhibitedExceptionThrown
                     throw e;
                 }
             }
@@ -309,7 +308,7 @@ public final class RenderingBootstrap
         }
         catch(RuntimeException|InitializationException|Error e)
         {
-            io.getAggregateProgressMonitor().fail(e);
+            LOG.error("Critical failure!", e);
             throw e;
         }
     }

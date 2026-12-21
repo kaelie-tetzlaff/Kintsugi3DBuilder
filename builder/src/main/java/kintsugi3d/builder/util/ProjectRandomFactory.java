@@ -26,7 +26,7 @@ public final class ProjectRandomFactory
     {
     }
 
-    public static SplittableRandom createRandom(@NotNull ReadonlyViewSet viewSet, String usageName)
+    public static @NotNull SplittableRandom createRandom(@NotNull ReadonlyViewSet viewSet, @NotNull String usageName)
     {
         return new SplittableRandom(getProjectSeed(viewSet) ^ usageName.hashCode());
     }

@@ -19,6 +19,7 @@ import kintsugi3d.builder.core.texture.TextureResolution;
 import org.ejml.simple.SimpleMatrix;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.List;
 
 public interface SpecularDecomposition
@@ -38,7 +39,7 @@ public interface SpecularDecomposition
     void setWeights(int texelIndex, SimpleMatrix weights);
     void fillHoles();
 
-    void saveBasisFunctions(File outputDirectory);
+    void saveBasisFunctions(File outputDirectory) throws IOException;
     void saveWeightMaps(File outputDirectory);
     void saveDiffuseMap(File outputDirectory);
 }

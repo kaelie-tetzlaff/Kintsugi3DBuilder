@@ -36,6 +36,7 @@ import javafx.scene.shape.Rectangle;
 import kintsugi3d.builder.state.cards.ProjectDataCard;
 import kintsugi3d.builder.util.AppIcon;
 import kintsugi3d.fx.internal.ObservableCardsModel;
+import kintsugi3d.fx.util.StaticUtilities;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -163,8 +164,7 @@ public class CardController
             textContent.getChildren().add(caption);
 
             Tooltip tooltip = new Tooltip(caption.getText());
-            tooltip.setWrapText(true);
-            tooltip.setMaxWidth(500);
+            StaticUtilities.makeTooltipWrappable(tooltip);
             Tooltip.install(caption, tooltip);
 
             VBox.setMargin(caption, new Insets(0, 0, 8, 4));

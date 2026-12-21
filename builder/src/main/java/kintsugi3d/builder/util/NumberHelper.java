@@ -15,6 +15,7 @@
 
 package kintsugi3d.builder.util;
 
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Scanner;
@@ -25,7 +26,7 @@ public final class NumberHelper
     {
     }
 
-    public static @Nullable Number tryNextNumber(Scanner scanner)
+    public static @Nullable Number tryNextNumber(@NotNull Scanner scanner)
     {
         if (scanner.hasNextInt())
         {
@@ -50,7 +51,7 @@ public final class NumberHelper
         }
     }
 
-    public static @Nullable Number convertNumber(@Nullable Number number, Class<? extends Number> type)
+    public static @Nullable Number convertNumber(@Nullable Number number, @NotNull Class<? extends Number> type)
     {
         if (number == null || type.isAssignableFrom(number.getClass()))
         {
@@ -114,7 +115,7 @@ public final class NumberHelper
         }
     }
 
-    public static @Nullable Enum<?> parseEnum(String value, @SuppressWarnings("rawtypes") Class<? extends Enum> type)
+    public static @Nullable Enum<?> parseEnum(String value, @SuppressWarnings("rawtypes") @NotNull Class<? extends Enum> type)
     {
         try
         {

@@ -26,6 +26,8 @@ import kintsugi3d.gl.interactive.ShaderBasedRenderable;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
+import java.io.IOException;
+import java.util.function.Consumer;
 
 /**
  * Interface for the implementation of the actual image-based rendering / relighting technique.
@@ -50,16 +52,23 @@ public interface ImageBasedRenderable<ContextType extends Context<ContextType>>
      */
     DynamicResourceManager getDynamicResourceManager();
 
-    @Override
-    default void saveGLTF(@NotNull File outputDirectory, @NotNull ExportSettings settings, @NotNull ProgressMonitor progressMonitor)
-    {
-        saveGLTF(outputDirectory, "model.glb", settings, progressMonitor);
-    }
-
+    /**
+     *
+     * @param outputDirectory
+     * @param settings
+     * @param progressMonitor
+     * @param finishedCallback If called from the rendering thread, the callback will be synchronous.
+     *                         If called from a non-rendering thread, the callback will be asynchronous.
+     * @param errorCallback    If called from a non-rendering thread, this callback will be invoked if an exception is throw.
+     *                         It will typically not be invoked if called from the rendering thread since exceptions will be thrown directly.
+     * @throws IOException
+     */
     @Override
     default void saveGLTF(
-        @NotNull File outputDirectory, @NotNull String filename, @NotNull ExportSettings settings, @NotNull ProgressMonitor progressMonitor)
+        @NotNull File outputDirectory, @NotNull ExportSettings settings,
+        @NotNull ProgressMonitor progressMonitor, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
+        throws IOException
     {
-        saveGLTF(outputDirectory, filename, settings, null, progressMonitor);
+        saveGLTF(outputDirectory, "model.glb", settings, progressMonitor, finishedCallback, errorCallback);
     }
 }

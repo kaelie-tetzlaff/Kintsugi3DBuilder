@@ -61,7 +61,9 @@ import javax.xml.stream.XMLStreamException;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
-import java.util.*;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -87,17 +89,12 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     private volatile @Nullable ViewSet loadedViewSet;
     private volatile @Nullable VertexGeometry loadedGeometry;
     private volatile @Nullable ImageBasedRenderingEngine<ContextType> renderableInstance;
-    private @NotNull ProgressMonitor progressMonitor = new DefaultProgressMonitor();
 
     private ReadonlyObjectPoseModel objectModel;
     private ReadonlyViewpointModel cameraModel;
     private ReadonlyLightingEnvironmentModel lightingModel;
     private ReadonlyGeneralSettingsModel settingsModel;
     private SelectableViewListModel viewListModel;
-
-    // These are one-shot callbacks for queuing up graphics requests before a project is loaded
-    private final List<Consumer<InteractiveRenderable<? extends Context<?>>>> instanceLoadCallbacks
-        = Collections.synchronizedList(new ArrayList<>(4));
 
     // These are the ongoing listeners for UI synchronization
     private final EventDispatcher<ProjectLoadedListener, ProjectLoadedEvent> projectLoaded
@@ -161,27 +158,13 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     }
 
     /**
-     * Adds callbacks that will be invoked when the instance has finished loading.
-     * The callbacks will be cleared after being invoked.
-     *
-     * @param callback to add
-     */
-    @Override
-    public final void addMainRenderableLoadCallback(Consumer<InteractiveRenderable<? extends Context<?>>> callback)
-    {
-        synchronized (instanceLoadCallbacks)
-        {
-            instanceLoadCallbacks.add(callback);
-        }
-    }
-
-    /**
      * Must NOT be called on the rendering thread or deadlock will result while generating preview images.
      * @param internalName
      * @param builder
      * @throws UserCancellationException
      */
-    private void loadInstance(@Nullable File newProjectFile, String internalName, @NotNull Builder<ContextType> builder)
+    private void loadInstance(
+        @Nullable File newProjectFile, String internalName, @NotNull Builder<ContextType> builder, @NotNull ProgressMonitor progressMonitor)
         throws UserCancellationException, InitializationException
     {
         ViewSet viewSet = Objects.requireNonNull(builder.getViewSet(), "Builder must have a view set assigned.");
@@ -213,9 +196,10 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
             // Save the project before proceeding.
             // Hypothetically if any textures existed already they would be saved out asynchronously
             // but that shouldn't matter regardless since we just need to have a valid project file path right now.
+            // Errors will from saving the project will be logged but will not block continuing with load.
             try
             {
-                Global.io().saveProject(newProjectFile);
+                Global.io().saveProject(newProjectFile, progressMonitor, () -> {}, e -> LOG.error("Error saving project", e));
             }
             catch (IOException e)
             {
@@ -240,15 +224,27 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
             LOG.error("One or more images failed to load", e);
         }
 
+        // Use the progress monitor that offsets the stage count if generating preview images
+        ProgressMonitor offsetProgressMonitor = new OffsetProgressMonitor(progressMonitor);
+        builder.setProgressMonitor(offsetProgressMonitor);
+
         // Create the instance (will be initialized on the graphics thread)
         ImageBasedRenderingEngine<ContextType> newInstance = new ImageBasedRenderingEngine<>(internalName, context, builder);
         newInstance.setOwningApp(getOwningApp());
 
+        // Use project loaded event to signal when the blocking load process is complete.
+        AtomicReference<ProjectLoadedListener> listenerRef = new AtomicReference<>();
+        listenerRef.set(event ->
+        {
+            offsetProgressMonitor.complete();
+            newInstance.projectLoadedListeners().unregister(listenerRef.get());
+        });
+        newInstance.projectLoadedListeners().register(listenerRef.get());
+
+
         SceneModel newInstanceSceneModel = newInstance.getSceneModel();
         newInstanceSceneModel.setCameraModel(cameraModel);
         initializeSceneModel(newInstanceSceneModel);
-
-        newInstance.setLoadingMonitor(new BackendProgressMonitor(newInstance, progressMonitor));
 
         AtomicBoolean startLock = new AtomicBoolean();
         CountDownLatch startLatch = new CountDownLatch(1);
@@ -271,11 +267,12 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
                     return;
                 }
             }
+            //noinspection ErrorNotRethrown
             try
             {
                 initializeInstance(newInstance);
             }
-            catch (InitializationException|RuntimeException e)
+            catch (InitializationException|RuntimeException|AssertionError e)
             {
                 if (e.getCause() instanceof UserCancellationException)
                 {
@@ -329,22 +326,27 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
             LOG.warn("Loading thread interrupted while waiting for loading to complete.", e);
         }
 
-        Throwable exception = exceptionRef.get();
-        if (exception != null)
+        Throwable throwable = exceptionRef.get();
+        if (throwable != null)
         {
             //noinspection ChainOfInstanceofChecks
-            if (exception instanceof UserCancellationException)
+            if (throwable instanceof UserCancellationException)
             {
-                throw (UserCancellationException) exception;
+                throw (UserCancellationException) throwable;
             }
-            else if (exception instanceof InitializationException)
+            else if (throwable instanceof InitializationException)
             {
-                throw (InitializationException) exception;
+                throw (InitializationException) throwable;
             }
-            else // Must be RuntimeException
+            else if (throwable instanceof RuntimeException)
             {
                 //noinspection ProhibitedExceptionThrown
-                throw (RuntimeException) exception;
+                throw (RuntimeException) throwable;
+            }
+            else if (throwable instanceof Error)
+            {
+                //noinspection ProhibitedExceptionThrown
+                throw (Error)throwable;
             }
         }
     }
@@ -362,20 +364,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
             oldInstance.close();
         }
 
-        // Use the new instance as the active instance if initialization was successful
         renderableInstance = newInstance;
-
-        synchronized (instanceLoadCallbacks)
-        {
-            // Invoke callbacks
-            for (Consumer<InteractiveRenderable<? extends Context<?>>> callback : instanceLoadCallbacks)
-            {
-                callback.accept(newInstance);
-            }
-
-            // Clear the list of callbacks for the next load.
-            instanceLoadCallbacks.clear();
-        }
 
         // Notify listeners that project has loaded
         projectLoaded.notify(new ProjectLoadedEvent(newInstance.getGeometry().getBoundingBoxSize()));
@@ -420,10 +409,10 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
 
     @Override
     public final void loadFromVSETFile(
-        String internalName, @NotNull File vsetFile, File supportingFilesDirectory, ReadonlyLoadOptionsModel loadOptions)
+        String internalName, @NotNull File vsetFile, File supportingFilesDirectory,
+        @NotNull ReadonlyLoadOptionsModel loadOptions, @NotNull ProgressMonitor progressMonitor)
         throws InitializationException, UserCancellationException, MeshImportException, IOException
     {
-        progressMonitor.start();
         progressMonitor.setProcessName("Load from File");
 
         try
@@ -442,7 +431,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
                 throw e;
             }
 
-            loadInstance(null, internalName, builder);
+            loadInstance(null, internalName, builder, progressMonitor);
         }
         catch (UserCancellationException e)
         {
@@ -457,10 +446,11 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     }
 
     @Override
-    public final void loadFromMetashapeModel(File newProjectFile, @NotNull MetashapeModel model, ReadonlyLoadOptionsModel loadOptionsModel)
+    public final void loadFromMetashapeModel(
+        File newProjectFile, @NotNull MetashapeModel model, @NotNull ReadonlyLoadOptionsModel loadOptionsModel,
+        @NotNull ProgressMonitor progressMonitor)
         throws InitializationException, UserCancellationException, MissingImagesException, MeshImportException, IOException, XMLStreamException
     {
-        progressMonitor.start();
         progressMonitor.setProcessName("Load from Agisoft Project");
 
         MetashapeChunk parentChunk = model.getChunk();
@@ -490,7 +480,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
                 throw e;
             }
 
-            loadInstance(newProjectFile, parentChunk.getFramePath(), builder);
+            loadInstance(newProjectFile, parentChunk.getFramePath(), builder, progressMonitor);
         }
         catch (UserCancellationException e)
         {
@@ -500,11 +490,11 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     }
 
     @Override
-    public final void loadFromLooseFiles(File newProjectFile, String internalName, @NotNull File xmlFile,
-                                         @NotNull ViewSetLoadOptions viewSetLoadOptions, ReadonlyLoadOptionsModel imageLoadOptions)
+    public final void loadFromLooseFiles(
+        File newProjectFile, String internalName, @NotNull File xmlFile, @NotNull ViewSetLoadOptions viewSetLoadOptions,
+        @NotNull ReadonlyLoadOptionsModel imageLoadOptions, @NotNull ProgressMonitor progressMonitor)
         throws Exception
     {
-        progressMonitor.start();
         progressMonitor.setProcessName("Load from loose files");
 
         try
@@ -526,7 +516,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
             }
 
             // Invoke callbacks now that view set is loaded
-            loadInstance(newProjectFile, internalName, builder);
+            loadInstance(newProjectFile, internalName, builder, progressMonitor);
         }
         catch (UserCancellationException e)
         {
@@ -627,15 +617,15 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     }
 
     @Override
-    public final @Nullable ImageBasedRenderable<ContextType> getMainRenderable()
+    public final @Nullable ImageBasedRenderable<ContextType> tryGetMainRenderable()
     {
         return renderableInstance;
     }
 
     @Override
-    public final void setProgressMonitor(@NotNull ProgressMonitor progressMonitor)
+    public final @NotNull ImageBasedRenderable<ContextType> getMainRenderable()
     {
-        this.progressMonitor = progressMonitor;
+        return Objects.requireNonNull(renderableInstance, "No renderable instance is currently loaded.");
     }
 
     public final void setCameraViewListModel(SelectableViewListModel viewListModel)
@@ -724,37 +714,24 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     }
 
     @Override
-    public final void saveAllMaterialFiles(@NotNull File materialDirectory, @Nullable Runnable finishedCallback)
+    public final void saveAllMaterialFiles(@NotNull File materialDirectory, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
         if (currentInstance == null || currentInstance.getResourcesOrNull() == null)
         {
-            if (finishedCallback != null)
-            {
-                finishedCallback.run();
-            }
+            finishedCallback.run();
         }
         else
         {
             TextureResources<ContextType> textureResources = currentInstance.getResources().getTextureResources();
-            if (textureResources == null)
+            if (textureResources != null)
             {
-                if (finishedCallback != null)
-                {
-                    finishedCallback.run();
-                }
+                // Use runNowOrLater rather than runLater so that when this is part of a larger rendering thread operation it runs immediately.
+                Rendering.runNowOrLaterThrowing(() -> textureResources.saveAll(materialDirectory), finishedCallback, errorCallback);
             }
             else
             {
-                Rendering.runLater(() ->
-                {
-                    textureResources.saveAll(materialDirectory);
-
-                    if (finishedCallback != null)
-                    {
-                        finishedCallback.run();
-                    }
-                });
+                finishedCallback.run();
             }
         }
     }
@@ -762,40 +739,49 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
     @Override
     public final void saveGLTF(
         @NotNull File outputDirectory, @NotNull ExportSettings settings,
-        @SuppressWarnings("ParameterNameDiffersFromOverriddenParameter") @NotNull ProgressMonitor saveMonitor)
+        @SuppressWarnings("ParameterNameDiffersFromOverriddenParameter") @NotNull ProgressMonitor saveMonitor,
+        @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
+        throws IOException
     {
         ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
         if (currentInstance != null)
         {
-            currentInstance.saveGLTF(outputDirectory, settings, saveMonitor);
+            currentInstance.saveGLTF(outputDirectory, settings, saveMonitor, finishedCallback, errorCallback);
+        }
+        else
+        {
+            // Don't try to catch exceptions; let them propagate to the caller.
+            finishedCallback.run();
         }
     }
 
     @Override
-    public final void unload(@NotNull Runnable onUnloadComplete)
+    public final void unload(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         // Use the runLater system so that the rendering loop knows that an operation that might take longer is queued.
-        Rendering.runLater(() ->
-        {
-            ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
-            if (currentInstance != null)
+        Rendering.runLater(
+            () ->
             {
-                // Empty sidebar; will be repopulated when another project is opened.
-                // TODO rework this; might be a race condition and also isn't the best dependency
-                Global.state().getTabModels().clearTabs();
+                ImageBasedRenderingEngine<ContextType> currentInstance = renderableInstance;
+                if (currentInstance != null)
+                {
+                    // Empty sidebar; will be repopulated when another project is opened.
+                    // TODO rework this; might be a race condition and also isn't the best dependency
+                    Global.state().getTabModels().clearTabs();
 
-                // Also remove render views which will be tied to the loaded project.
-                renderViewMap.clear();
-                renderViews.clear();
+                    // Also remove render views which will be tied to the loaded project.
+                    renderViewMap.clear();
+                    renderViews.clear();
 
-                currentInstance.close();
+                    currentInstance.close();
+                }
+
                 renderableInstance = null;
                 loadedViewSet = null;
                 loadedGeometry = null;
-            }
-
-            onUnloadComplete.run();
-        });
+            },
+            finishedCallback,
+            errorCallback);
     }
 
     @Override

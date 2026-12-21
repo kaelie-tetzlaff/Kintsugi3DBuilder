@@ -21,6 +21,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.function.Supplier;
 
 /**
  * Encapsulates the resource-specific operations that differ between environment maps and backplates.
@@ -45,7 +46,7 @@ public interface LoadableResource<CPUResourceType, GPUResourceType>
     /**
      * Returns whether a GPU resource is currently loaded and active.
      *
-     * <p>Called from {@link AsyncLoadedResource#load(File, ProgressMonitor)} when the file argument is {@code null},
+     * <p>Called from {@link AsyncLoadedResource#load(File, Supplier<ProgressMonitor>)} when the file argument is {@code null},
      * to determine whether an unload signal should be sent before clearing.
      *
      * @return {@code true} if a resource is currently loaded.

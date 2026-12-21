@@ -86,7 +86,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
     private boolean initialized = false;
 
     public static @NotNull <ContextType extends Context<ContextType>> ImageCache<ContextType> create(
-        ImageBasedGraphicsResourcesBase<ContextType> resources, @NotNull ReadonlyImageCacheSettings settings, @NotNull ProgressMonitor monitor)
+        @NotNull ImageBasedGraphicsResourcesBase<ContextType> resources, @NotNull ReadonlyImageCacheSettings settings, @NotNull ProgressMonitor monitor)
         throws IOException, UserCancellationException
     {
         ImageCache<ContextType> cache = new ImageCache<>(resources, settings);
@@ -435,7 +435,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
     }
 
     private void buildCache(@NotNull ReadableFramebuffer<ContextType> fbo, @NotNull ProgressMonitor monitor,
-                            Collection<Function<CacheableImage, CacheGenerator>> cacheGeneratorFactories)
+                            @NotNull Collection<Function<CacheableImage, CacheGenerator>> cacheGeneratorFactories)
         throws IOException, UserCancellationException
     {
         LoadOptionsModel loadOptions = new SimpleLoadOptionsModel();
@@ -622,11 +622,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
                 FileHelper.safeDeleteFile(debugImg, directory);
             }
 
-            File[] subdirectories = project.listFiles();
-            if (subdirectories == null)
-            {
-                throw new NotDirectoryException(String.format("Failed to list subdirectories of directory: %s", project.getAbsolutePath()));
-            }
+            File[] subdirectories = FileHelper.listNonJunkFilesOrThrow(project);
 
             for (File subdirectory : subdirectories)
             {
@@ -670,11 +666,7 @@ public class ImageCache<ContextType extends Context<ContextType>>
         else
         {
             // Sampled folder should only contain images.
-            File[] images = targetDirectory.listFiles();
-            if (images == null)
-            {
-                throw new NotDirectoryException(String.format("Invalid directory: %s", targetDirectory.getAbsolutePath()));
-            }
+            File[] images = FileHelper.listNonJunkFilesOrThrow(targetDirectory);
 
             for (File image : images)
             {
@@ -718,21 +710,13 @@ public class ImageCache<ContextType extends Context<ContextType>>
             }
 
             // Everything left should be chunks folders (including the sampled folder for legacy caches)
-            File[] chunks = targetDirectory.listFiles();
-            if (chunks == null)
-            {
-                throw new NotDirectoryException(String.format("Invalid directory: %s", targetDirectory.getAbsolutePath()));
-            }
+            File[] chunks = FileHelper.listNonJunkFilesOrThrow(targetDirectory);
 
             for (File chunk : chunks)
             {
                 if (FileHelper.isRealDirectory(chunk))
                 {
-                    File[] images = chunk.listFiles();
-                    if (images == null)
-                    {
-                        throw new NotDirectoryException(String.format("Invalid chunk: %s", chunk.getAbsolutePath()));
-                    }
+                    File[] images = FileHelper.listNonJunkFilesOrThrow(chunk);
 
                     for (File image : images)
                     {

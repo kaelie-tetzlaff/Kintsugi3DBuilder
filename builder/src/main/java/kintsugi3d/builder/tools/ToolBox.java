@@ -30,6 +30,7 @@ import kintsugi3d.gl.window.ModifierKeys;
 import kintsugi3d.gl.window.listeners.ScrollListener;
 import kintsugi3d.util.KeyPress;
 import kintsugi3d.util.MouseMode;
+import kintsugi3d.util.ThrowingRunnable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -72,70 +73,40 @@ public final class ToolBox implements CanvasListener
     @Override
     public void scroll(Canvas3D<? extends Context<?>> canvas, double xOffset, double yOffset)
     {
-        try
-        {
-            scrollTool.scroll(canvas, xOffset, yOffset);
-        }
-        catch(RuntimeException e)
-        {
-            LOG.error("An error occurred handling scroll event", e);
-        }
-        catch (Error e)
-        {
-            LOG.error("An error occurred handling scroll event", e);
-            //noinspection ProhibitedExceptionThrown
-            throw e;
-        }
+        ThrowingRunnable.tryRun(() -> scrollTool.scroll(canvas, xOffset, yOffset),
+            e -> LOG.error("An error occurred handling scroll event", e));
     }
 
     @Override
     public void cursorMoved(@NotNull Canvas3D<? extends Context<?>> canvas, double xPos, double yPos)
     {
-        try
-        {
-            lightTool.cursorMoved(canvas, xPos, yPos);
-            if (!lightTool.isDragging())
+        ThrowingRunnable.tryRun(() ->
             {
-                DragTool selectedTool = getSelectedDragTool();
-                if (selectedTool != null)
+                lightTool.cursorMoved(canvas, xPos, yPos);
+                if (!lightTool.isDragging())
                 {
-                    selectedTool.cursorDragged(new CursorPosition(xPos, yPos), canvas.getSize());
+                    DragTool selectedTool = getSelectedDragTool();
+                    if (selectedTool != null)
+                    {
+                        selectedTool.cursorDragged(new CursorPosition(xPos, yPos), canvas.getSize());
+                    }
                 }
-            }
-        }
-        catch(RuntimeException e)
-        {
-            LOG.error("Error handling event", e);
-        }
-        catch (Error e)
-        {
-            LOG.error("Error handling event", e);
-            //noinspection ProhibitedExceptionThrown
-            throw e;
-        }
+            },
+            e -> LOG.error("An error occurred handling cursor moved event", e));
     }
 
     @Override
     public void keyPressed(Canvas3D<? extends Context<?>> canvas, Key key, ModifierKeys mods)
     {
-        try
-        {
-            KeyPressTool tool = keyPressTools.get(toolBindingModel.getKeyPressTool(new KeyPress(key, mods)));
-            if (tool != null)
+        ThrowingRunnable.tryRun(() ->
             {
-                tool.keyPressed();
-            }
-        }
-        catch(RuntimeException e)
-        {
-            LOG.error("Error handling event", e);
-        }
-        catch (Error e)
-        {
-            LOG.error("Error handling event", e);
-            //noinspection ProhibitedExceptionThrown
-            throw e;
-        }
+                KeyPressTool tool = keyPressTools.get(toolBindingModel.getKeyPressTool(new KeyPress(key, mods)));
+                if (tool != null)
+                {
+                    tool.keyPressed();
+                }
+            },
+            e -> LOG.error("An error occurred handling key pressed event", e));
     }
 
     @Override
@@ -143,7 +114,7 @@ public final class ToolBox implements CanvasListener
     {
         if (getSelectedDragTool() == null) // Only do something if another drag isn't already in progress.
         {
-            try
+            ThrowingRunnable.tryRun(() ->
             {
                 lightTool.mouseButtonPressed(canvas, buttonIndex, mods);
                 if (!lightTool.isDragging())
@@ -155,50 +126,32 @@ public final class ToolBox implements CanvasListener
                         selectedTool.mouseButtonPressed(canvas.getCursorPosition(), canvas.getSize());
                     }
                 }
-            }
-            catch (RuntimeException e)
-            {
-                LOG.error("Error handling event", e);
-            }
-            catch (Error e)
-            {
-                LOG.error("Error handling event", e);
-                //noinspection ProhibitedExceptionThrown
-                throw e;
-            }
+            },
+            e -> LOG.error("An error occurred handling mouse button pressed event", e));
         }
     }
 
     @Override
     public void mouseButtonReleased(@NotNull Canvas3D<? extends Context<?>> canvas, int buttonIndex, ModifierKeys mods)
     {
-        try
-        {
-            if (Objects.equals(currentMode, new MouseMode(buttonIndex, mods)))
+        ThrowingRunnable.tryRun(() ->
             {
-                lightTool.mouseButtonReleased(canvas, buttonIndex, mods);
-                DragTool selectedTool = getSelectedDragTool();
-                if (selectedTool != null)
+                if (Objects.equals(currentMode, new MouseMode(buttonIndex, mods)))
                 {
-                    selectedTool.mouseButtonReleased(canvas.getCursorPosition(), canvas.getSize());
+                    lightTool.mouseButtonReleased(canvas, buttonIndex, mods);
+                    DragTool selectedTool = getSelectedDragTool();
+                    if (selectedTool != null)
+                    {
+                        selectedTool.mouseButtonReleased(canvas.getCursorPosition(), canvas.getSize());
+                    }
+                    currentMode = null;
                 }
-                currentMode = null;
-            }
-            else
-            {
-                lightTool.mouseButtonReleased(canvas, buttonIndex, mods);
-            }
-        }
-        catch (RuntimeException e)
-        {
-            LOG.error("Error handling event", e);
-        }
-        catch (Error e)
-        {
-            LOG.error("Error handling event", e);
-            //noinspection ProhibitedExceptionThrown
-            throw e;
-        }
+                else
+                {
+                    lightTool.mouseButtonReleased(canvas, buttonIndex, mods);
+                }
+            },
+        e -> LOG.error("An error occurred handling mouse button released event", e));
     }
 
     //builder

@@ -94,7 +94,29 @@ public abstract class ProjectModelBase<
     }
 
     @Override
-    public final void reset(Runnable callback)
+    public final void reset(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
+    {
+        //noinspection ErrorNotRethrown
+        try
+        {
+            resetSynchronous();
+        }
+        catch (RuntimeException|AssertionError e)
+        {
+            errorCallback.accept(e);
+            return;
+        }
+
+        finishedCallback.run();
+    }
+
+    @Override
+    public final void resetQuiet()
+    {
+        reset(() -> {}, e -> {});
+    }
+
+    public final void resetSynchronous()
     {
         synchronized (getCameraList())
         {
@@ -120,18 +142,10 @@ public abstract class ProjectModelBase<
 
         // Reinitialize to defaults.
         populateWithDefaults();
-
-        callback.run();
     }
 
     @Override
-    public final void reset()
-    {
-        reset(() -> {});
-    }
-
-    @Override
-    public final void parseXMLDocument(@NotNull Document document, Runnable callback, Consumer<RuntimeException> errorCallback)
+    public final void parseXMLDocument(@NotNull Document document, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         try
         {
@@ -256,13 +270,13 @@ public abstract class ProjectModelBase<
                 setColorCheckerFile(null);
             }
 
-            callback.run();
+            finishedCallback.run();
         }
         catch (@SuppressWarnings("OverlyBroadCatchBlock") RuntimeException e)
         {
             error("An error occurred while parsing the project file.", e);
 
-            reset(); // Make sure that the project model is in a valid state as a postcondition of this method.
+            resetSynchronous(); // Make sure that the project model is in a valid state as a postcondition of this method.
 
             errorCallback.accept(e);
         }

@@ -258,60 +258,69 @@ public class MetashapeImportController extends DataSourcePageControllerBase<NonV
         //load chunks into chunk selection module
         metashapeDocument = new MetashapeDocument(psxFile.getPath());
 
-        List<MetashapeChunk> chunks = metashapeDocument.getChunks();
-        chunkSelectionChoiceBox.getItems().clear();
+        List<MetashapeChunk> chunks = metashapeDocument.tryGetChunks();
 
-        boolean missingChunks = false;
-        for (MetashapeChunk chunk : chunks)
+        if (chunks != null)
         {
-            if (chunk.hasModels())
+            chunkSelectionChoiceBox.getItems().clear();
+
+            boolean missingChunks = false;
+            for (MetashapeChunk chunk : chunks)
             {
-                chunkSelectionChoiceBox.getItems().add(chunk.getLabel());
+                if (chunk.hasModels())
+                {
+                    chunkSelectionChoiceBox.getItems().add(chunk.getLabel());
+                }
+                else
+                {
+                    missingChunks = true;
+                }
+            }
+
+            boolean allMissingChunks = chunkSelectionChoiceBox.getItems().isEmpty();
+            setCanAdvance(!allMissingChunks);
+
+            if (allMissingChunks)
+            {
+                if (chunks.isEmpty())
+                {
+                    error("Metashape document has no chunks.",
+                        "Metashape document has no chunks. Please select another project or import manually.");
+                }
+                else
+                {
+                    error("All chunks are missing models.",
+                        "None of your chunks have valid model data. Please select another project or import manually.");
+                }
+
+                modelSelectionChoiceBox.getItems().clear();
             }
             else
             {
-                missingChunks = true;
-            }
-        }
+                setCanAdvance(true);
+                if (missingChunks)
+                {
+                    warning("Some chunks are missing models.",
+                        "Some of your chunks do not have models. They will not appear in the dropdown.");
+                }
 
-        boolean allMissingChunks = chunkSelectionChoiceBox.getItems().isEmpty();
-        setCanAdvance(!allMissingChunks);
+                //initialize choice box to first option instead of null option
+                chunkSelectionChoiceBox.setValue(chunkSelectionChoiceBox.getItems().get(0));
+                chunkSelectionChoiceBox.setDisable(false);
 
-        if (allMissingChunks)
-        {
-            if (chunks.isEmpty())
-            {
-                error("Metashape document has no chunks.",
-                    "Please select another document or import manually.");
+                //set chunk to default chunk if it has one
+                int activeChunkID = metashapeDocument.getActiveChunkID();
+                String chunkName = metashapeDocument.getChunkNameFromID(activeChunkID);
+                if (chunkSelectionChoiceBox.getItems().contains(chunkName))
+                {
+                    chunkSelectionChoiceBox.setValue(chunkName);
+                }
             }
-            else
-            {
-                error("All chunks are missing models.",
-                    "None of your chunks have valid model data. Please select another document or import manually.");
-            }
-
-            modelSelectionChoiceBox.getItems().clear();
         }
         else
         {
-            setCanAdvance(true);
-            if (missingChunks)
-            {
-                warning("Some chunks are missing models.",
-                    "Some of your chunks do not have models. They will not appear in the dropdown.");
-            }
-
-            //initialize choice box to first option instead of null option
-            chunkSelectionChoiceBox.setValue(chunkSelectionChoiceBox.getItems().get(0));
-            chunkSelectionChoiceBox.setDisable(false);
-
-            //set chunk to default chunk if it has one
-            int activeChunkID = metashapeDocument.getActiveChunkID();
-            String chunkName = metashapeDocument.getChunkNameFromID(activeChunkID);
-            if (chunkSelectionChoiceBox.getItems().contains(chunkName))
-            {
-                chunkSelectionChoiceBox.setValue(chunkName);
-            }
+            error("Metashape chunks failed to load.",
+                "Metashape chunks failed to load. Please select another project or import manually.");
         }
     }
 

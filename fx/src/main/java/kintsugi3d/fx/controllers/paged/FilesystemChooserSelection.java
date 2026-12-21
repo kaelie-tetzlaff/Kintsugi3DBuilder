@@ -21,24 +21,21 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
-import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 abstract class FilesystemChooserSelection implements Selection
 {
     private final @Nullable Supplier<File> initialDirectorySupplier;
-    private final Function<File, String> filenameFormatter;
     private final Predicate<File> advanceMethod;
     private final SelectionPageController<?, ?> selectionPageController;
     private File chosenFile; // represents the file chosen through file chooser, which may or may not be the final selection
 
     FilesystemChooserSelection(
         SelectionPageController<?, ?> selectionPageController, Predicate<File> advanceMethod,
-        @Nullable Supplier<File> initialDirectorySupplier, Function<File, String> filenameFormatter)
+        @Nullable Supplier<File> initialDirectorySupplier)
     {
         this.initialDirectorySupplier = initialDirectorySupplier;
-        this.filenameFormatter = filenameFormatter;
         this.advanceMethod = advanceMethod;
         this.selectionPageController = selectionPageController;
     }
@@ -92,7 +89,7 @@ abstract class FilesystemChooserSelection implements Selection
     @Override
     public final @NotNull String getDetails()
     {
-        return String.format("Selected: %s", filenameFormatter.apply(chosenFile));
+        return String.format("Selected: %s\nPath: %s", chosenFile.getName(), chosenFile.getPath());
     }
 
     @Override
