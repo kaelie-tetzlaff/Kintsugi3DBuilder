@@ -54,8 +54,11 @@ public interface IOHandler
      * @param vsetFile
      * @param supportingFilesDirectory
      * @param loadOptions
+     * @param progressMonitor
      */
-    void loadFromVSETFile(String internalName, File vsetFile, File supportingFilesDirectory, ReadonlyLoadOptionsModel loadOptions)
+    void loadFromVSETFile(
+        String internalName, @NotNull File vsetFile, File supportingFilesDirectory,
+        @NotNull ReadonlyLoadOptionsModel loadOptions, @NotNull ProgressMonitor progressMonitor)
         throws Exception;
 
     /**
@@ -64,17 +67,23 @@ public interface IOHandler
      * @param xmlFile
      * @param viewSetLoadOptions
      * @param imageLoadOptions
+     * @param progressMonitor
      */
-    void loadFromLooseFiles(@Nullable File newProjectFile, String internalName, File xmlFile,
-                            ViewSetLoadOptions viewSetLoadOptions, ReadonlyLoadOptionsModel imageLoadOptions)
+    void loadFromLooseFiles(
+        @Nullable File newProjectFile, String internalName, @NotNull File xmlFile, @NotNull ViewSetLoadOptions viewSetLoadOptions,
+        @NotNull ReadonlyLoadOptionsModel imageLoadOptions, @NotNull ProgressMonitor progressMonitor)
         throws Exception;
 
     /**
      * Must NOT be called on the rendering thread or deadlock will result while generating preview images.
+     * @param newProjectFile
      * @param model
      * @param loadOptionsModel
+     * @param progressMonitor
      */
-    void loadFromMetashapeModel(File newProjectFile, MetashapeModel model, ReadonlyLoadOptionsModel loadOptionsModel)
+    void loadFromMetashapeModel(
+        File newProjectFile, @NotNull MetashapeModel model, @NotNull ReadonlyLoadOptionsModel loadOptionsModel,
+        @NotNull ProgressMonitor progressMonitor)
         throws Exception;
 
     @Nullable EncodableColorImage loadEnvironmentMap(File environmentMapFile) throws FileNotFoundException;
@@ -113,6 +122,4 @@ public interface IOHandler
      * @param errorCallback Invoked if an exception is thrown.
      */
     void unload(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback);
-
-    void setProgressMonitor(@NotNull ProgressMonitor progressMonitor);
 }

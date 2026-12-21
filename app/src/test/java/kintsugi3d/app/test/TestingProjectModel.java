@@ -17,13 +17,14 @@ package kintsugi3d.app.test;
 
 import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.texture.ImageReplacer;
+import kintsugi3d.builder.rendering.BlockingMonitorAuthority;
 import kintsugi3d.builder.state.project.*;
 import kintsugi3d.fx.controllers.scene.camera.ObservableCameraSettings;
 import kintsugi3d.fx.controllers.scene.environment.ObservableEnvironmentSettings;
 import kintsugi3d.fx.controllers.scene.lights.ObservableLightGroupSettings;
 import kintsugi3d.fx.controllers.scene.lights.ObservableLightSettings;
 import kintsugi3d.fx.controllers.scene.object.ObservableObjectPoseSettings;
-import kintsugi3d.gl.interactive.DefaultProgressMonitor;
+import kintsugi3d.gl.interactive.DefaultStartableProgressMonitor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -73,7 +74,7 @@ public class TestingProjectModel extends ProjectModelBase<SerializableCameraSett
     public TestingProjectModel()
     {
         // Register progress monitor.
-        Global.io().addProgressMonitor(new DefaultProgressMonitor()
+        BlockingMonitorAuthority.getInstance().addSubMonitor(new DefaultStartableProgressMonitor()
         {
             @Override
             public void fail(Throwable e)
@@ -181,7 +182,7 @@ public class TestingProjectModel extends ProjectModelBase<SerializableCameraSett
     @Override
     public final void confirmClose(String text, Runnable finishedCallback, Consumer<Throwable> errorCallback)
     {
-        Global.io().closeProject(finishedCallback, errorCallback);
+        Global.io().requestCloseProject(finishedCallback, errorCallback);
     }
 
     @Override

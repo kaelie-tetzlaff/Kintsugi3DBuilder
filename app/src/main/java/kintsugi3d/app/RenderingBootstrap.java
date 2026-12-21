@@ -313,7 +313,7 @@ public final class RenderingBootstrap
         }
         catch(RuntimeException|InitializationException|Error e)
         {
-            io.getAggregateProgressMonitor().fail(e);
+            LOG.error("Critical failure!", e);
             throw e;
         }
     }

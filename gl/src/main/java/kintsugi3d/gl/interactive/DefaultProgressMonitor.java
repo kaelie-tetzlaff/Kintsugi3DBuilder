@@ -31,11 +31,6 @@ public class DefaultProgressMonitor implements ProgressMonitor
     }
 
     @Override
-    public void start()
-    {
-    }
-
-    @Override
     public void setProcessName(String processName)
     {
     }
@@ -72,11 +67,6 @@ public class DefaultProgressMonitor implements ProgressMonitor
 
     @Override
     public void fail(Throwable e)
-    {
-    }
-
-    @Override
-    public final void blocked()
     {
     }
 }
