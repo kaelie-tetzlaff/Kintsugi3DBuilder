@@ -143,7 +143,7 @@ public final class BlockingMonitorAuthority
         }
 
         // Only if the request successfully started synchronously.
-        startRequestMonitor(request);
+        request.accept(startRequestMonitor(request));
     }
 
     public void requestCancellation(@NotNull Runnable cancelCallback)
