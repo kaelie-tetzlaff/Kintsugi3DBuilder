@@ -154,12 +154,18 @@ public final class BlockingMonitorAuthority
 
     public void requestCancellation(@NotNull Runnable cancelCallback)
     {
-        cancellationMonitor.requestCancellation(cancelCallback);
+        synchronized (currentBlockingRequest)
+        {
+            cancellationMonitor.requestCancellation(cancelCallback);
+        }
     }
 
     public void requestCancellation()
     {
-        cancellationMonitor.requestCancellation();
+        synchronized (currentBlockingRequest)
+        {
+            cancellationMonitor.requestCancellation();
+        }
     }
 
     void cancelComplete(UserCancellationException e, Object requestHandle)
