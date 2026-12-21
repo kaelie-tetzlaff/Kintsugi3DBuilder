@@ -222,11 +222,26 @@ public final class BlockingMonitorAuthority
 
     private void clearBlockingRequest(Object blockingRequest)
     {
+        Consumer<ProgressMonitor> nextRequest;
         synchronized (waitingRequest)
         {
-            currentBlockingRequest.compareAndSet(blockingRequest, waitingRequest.get());
+            nextRequest = waitingRequest.get();
+            currentBlockingRequest.compareAndSet(blockingRequest, nextRequest);
             waitingRequest.set(null);
         }
+
+        ProgressMonitor requestMonitor = new RequestBoundProgressMonitor(this, nextRequest);
+
+        // Use runNowOrLater to standardize that the request runs on the rendering thread.
+        // (It can of course spawn its own thread if it is desired for the work to not block the rendering thread.)
+        Rendering.runNowOrLater(() ->
+            {
+                if (nextRequest != null)
+                {
+                    nextRequest.accept(requestMonitor);
+                }
+            },
+            () -> {}, requestMonitor::fail);
     }
 
     void allowUserCancellation() throws UserCancellationException
