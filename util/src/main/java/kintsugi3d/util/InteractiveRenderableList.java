@@ -91,6 +91,7 @@ public class InteractiveRenderableList<ContextType extends Context<ContextType>,
             catch (AssertionError ignored)
             {
                 // Suppress AssertionErrors (which have already been logged via tryRun but are rethrown by default).
+                failed.add(r);
             }
         }
 
