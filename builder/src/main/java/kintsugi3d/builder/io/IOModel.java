@@ -637,7 +637,8 @@ public class IOModel implements IO
                         requestMonitor.fail(e);
                     }
                     errorCallback.accept(e);
-                }));
+                }),
+            errorCallback);
     }
 
     private void closeProject(@NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)

@@ -39,6 +39,7 @@ public final class BlockingMonitorAuthority
     private final AtomicReference<Object> currentBlockingRequest = new AtomicReference<>();
 
     private final AtomicReference<Consumer<ProgressMonitor>> waitingRequest = new AtomicReference<>();
+    private final AtomicReference<Consumer<Throwable>> waitingErrorCallback = new AtomicReference<>();
 
     private BlockingMonitorAuthority()
     {
@@ -117,21 +118,19 @@ public final class BlockingMonitorAuthority
         }
     }
 
-    public void startOrAwaitCancellation(@NotNull Consumer<ProgressMonitor> request)
+    public void startOrAwaitCancellation(@NotNull Consumer<ProgressMonitor> request, @NotNull Consumer<Throwable> errorCallback)
     {
         synchronized (currentBlockingRequest)
         {
             // See if we can just start immediately.
             if (!currentBlockingRequest.compareAndSet(null, request))
             {
-                // Can't start immediately; are we replacing another waiting request?
-                Object prevWaitingRequest = waitingRequest.getAndSet(request);
+                waitingRequest.set(request);
 
-                if (prevWaitingRequest != null) // Replacing another waiting request
+                Consumer<Throwable> prevWaitingErrorCallback = waitingErrorCallback.getAndSet(errorCallback);
+                if (prevWaitingErrorCallback != null) // Replacing another waiting request
                 {
-                    //  This will probably just print an object address but it at least signals in the log that
-                    //  something that was expected to run was canceled.
-                    LOG.info("Cancelled a request that was itself waiting cancellation: {}", prevWaitingRequest);
+                    prevWaitingErrorCallback.accept(new UserCancellationException("Request cancelled by a later request."));
                 }
 
                 // Request cancellation.  We've already registered the request as waiting so it can run as soon as
@@ -227,11 +226,14 @@ public final class BlockingMonitorAuthority
     private void clearBlockingRequest(Object blockingRequest)
     {
         Consumer<ProgressMonitor> nextRequest;
-        synchronized (waitingRequest)
+        Consumer<Throwable> nextErrorCallback;
+        synchronized (currentBlockingRequest)
         {
             nextRequest = waitingRequest.get();
+            nextErrorCallback = waitingErrorCallback.get();
             currentBlockingRequest.compareAndSet(blockingRequest, nextRequest);
             waitingRequest.set(null);
+            waitingErrorCallback.set(null);
         }
 
         if (nextRequest != null)
@@ -240,8 +242,12 @@ public final class BlockingMonitorAuthority
 
             // Use runNowOrLater to standardize that the request runs on the rendering thread.
             // (It can of course spawn its own thread if it is desired for the work to not block the rendering thread.)
-            Rendering.runNowOrLater(() -> nextRequest.accept(requestMonitor),
-                () -> {}, requestMonitor::fail);
+            Rendering.runNowOrLater(() -> nextRequest.accept(requestMonitor), () -> {},
+                e ->
+                {
+                    requestMonitor.fail(e);
+                    nextErrorCallback.accept(e);
+                });
         }
     }
 
