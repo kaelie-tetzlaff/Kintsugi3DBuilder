@@ -123,7 +123,11 @@ public abstract class EnvironmentModelFromSettings implements EnvironmentModel
             }
             catch (FileNotFoundException e)
             {
-                LOG.error("Failed to find environment map file '{}':", newFile.getName(), e);
+                LOG.error("Failed to find environment map file '{}'", newFile.getName(), e);
+            }
+            catch (RuntimeException e)
+            {
+                LOG.error("Failed to load environment map file '{}'", newFile.getName(), e);
             }
 
             if (isEnabled())
@@ -153,6 +157,10 @@ public abstract class EnvironmentModelFromSettings implements EnvironmentModel
             catch (FileNotFoundException e)
             {
                 LOG.error("Failed to find backplate file '{}':", newFile.getName(), e);
+            }
+            catch (RuntimeException e)
+            {
+                LOG.error("Failed to load backplate file '{}'", newFile.getName(), e);
             }
 
             if (isEnabled())
