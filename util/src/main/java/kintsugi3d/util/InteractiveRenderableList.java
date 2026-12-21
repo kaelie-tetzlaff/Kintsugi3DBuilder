@@ -72,6 +72,7 @@ public class InteractiveRenderableList<ContextType extends Context<ContextType>,
     public final void update()
     {
         removedRenderables.forEach(InteractiveRenderableResource::close);
+        removedRenderables = new ArrayList<>(8);
 
         Collection<RenderableType> failed = new ArrayList<>(1);
         try
@@ -105,10 +106,11 @@ public class InteractiveRenderableList<ContextType extends Context<ContextType>,
                 // Clean up in the event a renderable failed to initialize.
                 r.close();
             }
-        }
 
-        removedRenderables = new ArrayList<>(8);
-        addedRenderables = new ArrayList<>(8);
+            // Clear the list.
+            // In the event of an AssertionError this means that some renderables that were pending may be discarded.
+            addedRenderables = new ArrayList<>(8);
+        }
 
         renderables.forEach(InteractiveRenderableResource::update);
     }
