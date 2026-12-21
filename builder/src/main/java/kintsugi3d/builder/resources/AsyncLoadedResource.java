@@ -256,13 +256,26 @@ public class AsyncLoadedResource<CPUResourceType, GPUResourceType>
         catch (RuntimeException e)
         {
             LOG.error("An error has occurred", e);
+            if (monitorToClose != null)
+            {
+                monitorToClose.fail(e);
+            }
+
+            return;
         }
-        finally
+        catch (AssertionError e)
         {
             if (monitorToClose != null)
             {
-                monitorToClose.complete();
+                monitorToClose.fail(e);
             }
+
+            throw e;
+        }
+
+        if (monitorToClose != null)
+        {
+            monitorToClose.complete();
         }
     }
 }
