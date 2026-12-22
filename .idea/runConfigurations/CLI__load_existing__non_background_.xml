@@ -1,5 +1,5 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="CLI [load existing]" type="Application" factoryName="Application">
+  <configuration default="false" name="CLI [load existing, non-background]" type="Application" factoryName="Application">
     <option name="ALTERNATIVE_JRE_PATH" value="temurin-11" />
     <option name="ALTERNATIVE_JRE_PATH_ENABLED" value="true" />
     <envs>
@@ -7,7 +7,7 @@
     </envs>
     <option name="MAIN_CLASS_NAME" value="kintsugi3d.app.Kintsugi3DBuilder" />
     <module name="app" />
-    <option name="PROGRAM_PARAMETERS" value="test-output/KatrinaFuller/KatrinaFuller_realitycapture.k3d test-output/Rodin/Rodin_psx.k3d --background --process-textures --random-seed 42 --texture-size 256 --texture-sampled-size 128 --texture-subdiv-size 128" />
+    <option name="PROGRAM_PARAMETERS" value="test-output/KatrinaFuller/KatrinaFuller_realitycapture.k3d test-output/Rodin/Rodin_psx.k3d --process-textures --random-seed 42 --texture-size 256 --texture-sampled-size 128 --texture-subdiv-size 128" />
     <option name="VM_PARAMETERS" value="--module-path $PROJECT_DIR$/target/lib/javafx --add-modules javafx.base,javafx.graphics,javafx.controls,javafx.swing,javafx.fxml" />
     <method v="2">
       <option name="Make" enabled="true" />

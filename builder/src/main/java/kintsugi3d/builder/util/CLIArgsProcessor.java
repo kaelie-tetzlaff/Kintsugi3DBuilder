@@ -403,7 +403,7 @@ public final class CLIArgsProcessor
                 // No more projects to load.
                 return () ->
                 {
-                    LOG.info("All command-line processing was successfully completed.");
+                    logComplete();
 
                     if (background)
                     {
@@ -432,12 +432,20 @@ public final class CLIArgsProcessor
         }
         else if (remainingRequestMethods.isEmpty())
         {
-            // No more requests to set up.
-            return () -> Global.io().requestCloseProject(
-                // Close succeeded; move ahead to the next project and reset the list of request methods.
-                getNextTask(null, remainingProjects, requestMethods),
-                // Close failed; log the error and terminate.
-                e -> handleError(e, () -> LOG.error("Project could not be closed; terminating command-line processing.")));
+            if (!background && remainingProjects.isEmpty())
+            {
+                // No more projects to load; since we're not in background mode, just keep the final project open.
+                return CLIArgsProcessor::logComplete;
+            }
+            else
+            {
+                // No more requests to set up.
+                return () -> Global.io().requestCloseProject(
+                    // Close succeeded; move ahead to the next project and reset the list of request methods.
+                    getNextTask(null, remainingProjects, requestMethods),
+                    // Close failed; log the error and terminate.
+                    e -> handleError(e, () -> LOG.error("Project could not be closed; terminating command-line processing.")));
+            }
         }
         else
         {
@@ -451,6 +459,11 @@ public final class CLIArgsProcessor
                 e -> handleError(e,
                     getNextTask(loadedProject, remainingProjects, newRemainingRequestMethods)));
         }
+    }
+
+    private static void logComplete()
+    {
+        LOG.info("All command-line processing was successfully completed.");
     }
 
     private static void handleError(@NotNull Throwable e, @NotNull Runnable next)
