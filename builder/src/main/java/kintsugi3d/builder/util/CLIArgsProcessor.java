@@ -183,7 +183,7 @@ public final class CLIArgsProcessor
         
         if (Boolean.class.equals(type)) // Boolean setting
         {
-            settingsOverrides.put(canonicalName, true);
+            acceptSetting(canonicalName, arg, true, settingsOverrides);
             return true;
         }
         else
@@ -196,7 +196,7 @@ public final class CLIArgsProcessor
 
                 if (Boolean.class.equals(negatedType))
                 {
-                    settingsOverrides.put(canonicalName, false);
+                    acceptSetting(canonicalName, arg, false, settingsOverrides);
                     return true;
                 }
             }
@@ -287,9 +287,9 @@ public final class CLIArgsProcessor
             }
             else if (String.class.equals(type))
             {
-                settingsOverrides.put(canonicalName, argValue);
+                acceptSetting(canonicalName, argName, argValue, settingsOverrides);
             }
-            else if (Number.class.equals(type))
+            else if (Number.class.isAssignableFrom(type))
             {
                 // Must be a number.
                 Scanner scanner = new Scanner(argValue);
@@ -299,7 +299,7 @@ public final class CLIArgsProcessor
 
                 if (convertedValue != null)
                 {
-                    settingsOverrides.put(canonicalName, convertedValue);
+                    acceptSetting(canonicalName, argName, convertedValue, settingsOverrides);
                 }
                 else if (number != null)
                 {
@@ -318,7 +318,7 @@ public final class CLIArgsProcessor
                 {
                     @SuppressWarnings({"unchecked", "rawtypes"})
                     Enum<?> enumValue = NumberHelper.parseEnum(argValue, (Class<? extends Enum>) type);
-                    settingsOverrides.put(canonicalName, enumValue);
+                    acceptSetting(canonicalName, argName, enumValue, settingsOverrides);
                 }
                 catch (IllegalArgumentException e)
                 {
@@ -329,7 +329,7 @@ public final class CLIArgsProcessor
             {
                 // Boolean only works here if the RHS of the = parses to "true" according to parseBoolean().
                 boolean value = Boolean.parseBoolean(argValue);
-                settingsOverrides.put(canonicalName, value);
+                acceptSetting(canonicalName, argName, value, settingsOverrides);
                 
                 if (!value && !"false".equalsIgnoreCase(argValue))
                 {
@@ -355,6 +355,13 @@ public final class CLIArgsProcessor
             // Setting not found
             return false;
         }
+    }
+
+    private static void acceptSetting(
+        @NotNull String canonicalName, @NotNull String argName, @Nullable Object value, @NotNull Map<String, Object> settingsOverrides)
+    {
+        LOG.info("Recognized setting: {} = {}", argName, value);
+        settingsOverrides.put(canonicalName, value);
     }
 
     // TODO this isn't quite right since it actually opens a render export dialog and isn't fully non-interactive.
