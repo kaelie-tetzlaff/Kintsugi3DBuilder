@@ -193,7 +193,6 @@ public final class ViewSetWriterToVSET implements ViewSetWriter
             {
                 out.printf("%s\n", value);
             }
-            out.printf("%s\n", value);
         }
 
         if (!viewSet.getResourceMap().isEmpty())
