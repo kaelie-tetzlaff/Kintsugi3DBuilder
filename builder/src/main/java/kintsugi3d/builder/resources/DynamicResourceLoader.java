@@ -87,7 +87,7 @@ public class DynamicResourceLoader<ContextType extends Context<ContextType>> imp
     }
 
     @Override
-    public final @Nullable EncodableColorImage loadEnvironmentMap(File environmentFile) throws FileNotFoundException
+    public final @Nullable EncodableColorImage loadEnvironmentMap(@NotNull File environmentFile) throws FileNotFoundException
     {
         return environmentResource.load(environmentFile, () -> BlockingMonitorAuthority.getInstance().start(environmentFile));
     }

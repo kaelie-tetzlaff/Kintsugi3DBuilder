@@ -36,7 +36,7 @@ public class USDZSpecularExporter extends USDZExporter
     }
 
     @Override
-    protected final void addCommands(File outputDirectory, @NotNull List<String> commandList)
+    protected final void addCommands(@NotNull File outputDirectory, @NotNull List<String> commandList)
     {
         commandList.add("--diffuse");
         commandList.add(getTextureFilePath(outputDirectory, StandardTexture.DIFFUSE_COLOR.getDetails().name));

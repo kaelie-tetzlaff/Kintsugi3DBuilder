@@ -15,6 +15,8 @@
 
 package kintsugi3d.util;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.function.Consumer;
 
 @FunctionalInterface
@@ -22,12 +24,12 @@ public interface ThrowingRunnable
 {
     void run() throws Exception;
 
-    default boolean tryRun(Consumer<Throwable> errorCallback)
+    default boolean tryRun(@NotNull Consumer<Throwable> errorCallback)
     {
         return tryRun(this, errorCallback);
     }
 
-    static boolean tryRun(ThrowingRunnable runnable, Consumer<Throwable> errorCallback)
+    static boolean tryRun(@NotNull ThrowingRunnable runnable, @NotNull Consumer<Throwable> errorCallback)
     {
         try
         {

@@ -230,7 +230,7 @@ public interface ReadonlyImageBasedRenderable<ContextType extends Context<Contex
         checkAndRethrowIfFailed(finished, error);
     }
 
-    private static void checkAndRethrowIfFailed(AtomicBoolean finished, AtomicReference<Throwable> error) throws IOException
+    private static void checkAndRethrowIfFailed(@NotNull AtomicBoolean finished, @NotNull AtomicReference<Throwable> error) throws IOException
     {
         Throwable throwable = error.get();
         if (throwable instanceof IOException)

@@ -15,6 +15,7 @@
 
 package kintsugi3d.util;
 
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Consumer;
@@ -25,12 +26,12 @@ public interface ThrowingSupplier<T>
     @SuppressWarnings("RedundantThrows")
     T get() throws Exception;
 
-    default @Nullable T tryGet(T value, Consumer<Throwable> errorCallback)
+    default @Nullable T tryGet(T value, @NotNull Consumer<Throwable> errorCallback)
     {
         return tryGet(this, errorCallback);
     }
 
-    static <T> @Nullable T tryGet(ThrowingSupplier<T> supplier, Consumer<Throwable> errorCallback)
+    static <T> @Nullable T tryGet(@NotNull ThrowingSupplier<T> supplier, @NotNull Consumer<Throwable> errorCallback)
     {
         try
         {

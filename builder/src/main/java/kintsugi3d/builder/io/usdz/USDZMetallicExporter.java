@@ -36,7 +36,7 @@ public class USDZMetallicExporter extends USDZExporter
     }
 
     @Override
-    protected final void addCommands(File outputDirectory, @NotNull List<String> commandList)
+    protected final void addCommands(@NotNull File outputDirectory, @NotNull List<String> commandList)
     {
         commandList.add("--use-metallic");
         commandList.add("--albedo");

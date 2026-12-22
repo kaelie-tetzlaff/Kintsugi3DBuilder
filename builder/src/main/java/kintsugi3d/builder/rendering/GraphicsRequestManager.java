@@ -65,7 +65,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         return requestList.isEmpty();
     }
 
-    private static void tryNotify(Runnable callback)
+    private static void tryNotify(@NotNull Runnable callback)
     {
         ThrowingRunnable.tryRun(callback::run, e -> LOG.error("Graphics request callback failed.", e));
     }
@@ -88,7 +88,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
     }
 
     private static void tryRun(
-        ThrowingRunnable runnable, ProgressMonitor requestMonitor, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+        @NotNull ThrowingRunnable runnable, @NotNull ProgressMonitor requestMonitor, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         if (runnable.tryRun(e -> handleException(e, requestMonitor, errorCallback)))
         {
@@ -98,7 +98,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
         }
     }
 
-    private static void handleException(Throwable throwable, @NotNull ProgressMonitor monitor, Consumer<Throwable> errorCallback)
+    private static void handleException(Throwable throwable, @NotNull ProgressMonitor monitor, @NotNull Consumer<Throwable> errorCallback)
     {
         if (throwable instanceof UserCancellationException)
         {
@@ -118,7 +118,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
      * @param request
      * @return
      */
-    public static @Nullable ProgressMonitor tryStartBlockingRequest(@NotNull Object request, Consumer<Throwable> errorCallback)
+    public static @Nullable ProgressMonitor tryStartBlockingRequest(@NotNull Object request, @NotNull Consumer<Throwable> errorCallback)
     {
         return ThrowingSupplier.tryGet(() -> BlockingMonitorAuthority.getInstance().start(request),
             e -> tryNotify(() -> errorCallback.accept(e)));
@@ -138,7 +138,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
 
     @Override
     public final void addBackgroundImageBasedGraphicsRequest(@NotNull ImageBasedGraphicsRequest request,
-        Runnable finishedCallback, Consumer<Throwable> errorCallback)
+                                                             @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         synchronized (requestList)
         {
@@ -160,7 +160,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
 
     @Override
     public final boolean addImageBasedGraphicsRequest(
-        @NotNull ImageBasedGraphicsRequest request, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+        @NotNull ImageBasedGraphicsRequest request, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         // Return early if another blocking request is already queued.
         // Otherwise, register this request as a blocking request.
@@ -196,7 +196,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
 
     @Override
     public final void addBackgroundTextureReplacementGraphicsRequest(
-        @NotNull TextureReplacementGraphicsRequest request, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+        @NotNull TextureReplacementGraphicsRequest request, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         synchronized (requestList)
         {
@@ -222,7 +222,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
 
     @Override
     public final boolean addTextureReplacementGraphicsRequest(
-        @NotNull TextureReplacementGraphicsRequest request, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+        @NotNull TextureReplacementGraphicsRequest request, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         // Return early if another blocking request is already queued.
         // Otherwise, register this request as a blocking request.
@@ -265,7 +265,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
 
     @Override
     public final void addBackgroundGraphicsRequest(@NotNull GraphicsRequest request,
-        Runnable finishedCallback, Consumer<Throwable> errorCallback)
+                                                   @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         synchronized (requestList)
         {
@@ -285,7 +285,7 @@ public class GraphicsRequestManager<ContextType extends Context<ContextType>> im
 
     @Override
     public final boolean addGraphicsRequest(@NotNull ProgressMonitoredGraphicsRequest request,
-        Runnable finishedCallback, Consumer<Throwable> errorCallback)
+                                            @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         // Return early if another blocking request is already queued.
         // Otherwise, register this request as a blocking request.
