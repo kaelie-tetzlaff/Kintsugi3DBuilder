@@ -99,7 +99,7 @@ public class SynchronizedGeneralSettingsModel extends GeneralSettingsModelBase
     private @NotNull Setting getSetting(String settingName)
     {
         String canonicalName = GeneralSettingsModel.getCanonicalName(settingName);
-        return new GeneralSetting(canonicalName, getType(canonicalName), getObject(canonicalName), shouldSerialize(canonicalName));
+        return new GeneralSetting(settingName, getType(canonicalName), getObject(canonicalName), shouldSerialize(canonicalName));
     }
 
     @Override

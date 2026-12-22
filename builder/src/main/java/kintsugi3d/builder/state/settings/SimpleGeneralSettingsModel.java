@@ -72,7 +72,7 @@ public class SimpleGeneralSettingsModel extends GeneralSettingsModelBase
     {
         //noinspection DataFlowIssue
         settingMap.compute(GeneralSettingsModel.getCanonicalName(name), (n, old) ->
-            new GeneralSetting(name, old.getType(), value, old.shouldSerialize()));
+            new GeneralSetting(old.getName(), old.getType(), value, old.shouldSerialize()));
     }
 
     @Override
