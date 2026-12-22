@@ -18,12 +18,12 @@ package kintsugi3d.builder.util;
 import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.WindowSynchronization;
 import kintsugi3d.builder.fit.SpecularFitRequest;
-import kintsugi3d.builder.rendering.*;
+import kintsugi3d.builder.rendering.GraphicsRequestQueue;
+import kintsugi3d.builder.rendering.ProgressMonitoredGraphicsRequest;
+import kintsugi3d.builder.rendering.Rendering;
 import kintsugi3d.builder.state.settings.DefaultSettings;
 import kintsugi3d.builder.state.settings.GeneralSettingsModel;
 import kintsugi3d.builder.state.settings.SimpleGeneralSettingsModel;
-import kintsugi3d.gl.core.Context;
-import kintsugi3d.gl.interactive.ProgressMonitor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -48,7 +48,7 @@ public final class CLIArgsProcessor
 
     private static final String RENDER_ARG = "--render";
     private static final String PROCESS_TEXTURES_ARG = "--process-textures";
-    private static final String BATCH_ARG = "--batch";
+    private static final String BACKGROUND_ARG = "--background";
 
     private final GeneralSettingsModel globalSettings = getGlobalSettings();
     private final GeneralSettingsModel projectSettings = getProjectSettings();
@@ -61,7 +61,7 @@ public final class CLIArgsProcessor
      */
     private @Nullable String pendingArg;
 
-    private boolean batch;
+    private boolean background;
 
     private CLIArgsProcessor()
     {
@@ -226,9 +226,9 @@ public final class CLIArgsProcessor
             });
             return true;
         }
-        else if (BATCH_ARG.equals(arg) && isTrue)
+        else if (BACKGROUND_ARG.equals(arg) && isTrue)
         {
-            batch = true;
+            background = true;
             return true;
         }
         else
@@ -396,7 +396,15 @@ public final class CLIArgsProcessor
             if (remainingProjects.isEmpty())
             {
                 // No more projects to load.
-                return () -> LOG.info("All command-line processing was successfully completed.");
+                return () ->
+                {
+                    LOG.info("All command-line processing was successfully completed.");
+
+                    if (background)
+                    {
+                        WindowSynchronization.getInstance().quitWithoutConfirmation();
+                    }
+                };
             }
             else
             {
@@ -454,23 +462,5 @@ public final class CLIArgsProcessor
     private static void logMissingValue(String argName)
     {
         LOG.warn("{} used with no value; option will be ignored.", argName);
-    }
-
-    private static void requestCloseApp() throws IllegalAccessException, InvocationTargetException
-    {
-        GraphicsRequestQueue requestQueue = Rendering.getRequestQueue();
-
-        // Quit after the request finishes
-        // Use ImageBasedGraphicsRequest (rather than GraphicsRequest) so that it gets queued up after the actual request,
-        // once the project has finished loading
-        requestQueue.addBackgroundImageBasedGraphicsRequest(new ImageBasedGraphicsRequest()
-        {
-            @Override
-            public <ContextType extends Context<ContextType>>
-            void executeRequest(@NotNull ReadonlyImageBasedRenderable<ContextType> instance, @NotNull ProgressMonitor monitor)
-            {
-                WindowSynchronization.getInstance().quitWithoutConfirmation();
-            }
-        });
     }
 }
