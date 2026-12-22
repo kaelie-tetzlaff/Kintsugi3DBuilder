@@ -33,7 +33,12 @@ import java.io.File;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Scanner;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 public final class CLIArgsProcessor
 {
@@ -49,7 +54,7 @@ public final class CLIArgsProcessor
     private final GeneralSettingsModel projectSettings = getProjectSettings();
 
     private final List<File> projectsToLoad = new ArrayList<>(1);
-    private final Collection<Runnable> requestMethods = new ArrayList<>(1);
+    private final List<BiConsumer<Runnable, Consumer<Throwable>>> requestMethods = new ArrayList<>(1);
 
     /**
      * For space-style arguments
@@ -126,8 +131,8 @@ public final class CLIArgsProcessor
                 }
             }
 
-            // TODO process all projects and request options
-            Global.io().requestLoadExistingProject(projectsToLoad.get(0));
+            // Recursively builds the chain of tasks to run and returns it as a Runnable.
+            collectProcessingTasks().run();
         }
     }
 
@@ -213,10 +218,11 @@ public final class CLIArgsProcessor
         if (PROCESS_TEXTURES_ARG.equals(arg) && isTrue)
         {
             // Simple imperative flag -- no further value processing needed.
-            requestMethods.add(() ->
+            requestMethods.add((finishedCallback, errorCallback) ->
             {
                 GraphicsRequestQueue requestQueue = Rendering.getRequestQueue();
-                requestQueue.addTextureReplacementGraphicsRequest(SpecularFitRequest.createBasisAndTexturesOptimizationRequest());
+                requestQueue.addTextureReplacementGraphicsRequest(
+                    SpecularFitRequest.createBasisAndTexturesOptimizationRequest(), finishedCallback, errorCallback);
             });
             return true;
         }
@@ -346,8 +352,6 @@ public final class CLIArgsProcessor
 
     private void handleRenderArg(String requestClassName)
     {
-        GraphicsRequestQueue requestQueue = Rendering.getRequestQueue();
-
         try
         {
             Class<?> requestClass = Class.forName(requestClassName);
@@ -355,16 +359,19 @@ public final class CLIArgsProcessor
             if (ProgressMonitoredGraphicsRequest.class.isAssignableFrom(createMethod.getReturnType())
                 && ((createMethod.getModifiers() & (Modifier.PUBLIC | Modifier.STATIC)) == (Modifier.PUBLIC | Modifier.STATIC)))
             {
-                requestMethods.add(() ->
+                requestMethods.add((finishedCallback, errorCallback) ->
                 {
+                    //noinspection OverlyBroadCatchBlock,ErrorNotRethrown
                     try
                     {
                         //noinspection ConfusingArgumentToVarargsMethod
-                        requestQueue.addGraphicsRequest((ProgressMonitoredGraphicsRequest) createMethod.invoke(null, null));
+                        Rendering.getRequestQueue().addGraphicsRequest(
+                            (ProgressMonitoredGraphicsRequest) createMethod.invoke(null, null), finishedCallback, errorCallback);
                     }
-                    catch (IllegalAccessException | InvocationTargetException e)
+                    catch (IllegalAccessException | InvocationTargetException | RuntimeException | AssertionError e)
                     {
                         LOG.error("Error running request {}.", requestClassName, e);
+                        errorCallback.accept(e);
                     }
                 });
             }
@@ -373,6 +380,63 @@ public final class CLIArgsProcessor
         {
             LOG.error("Error occurred while processing {} argument.", RENDER_ARG, e);
         }
+    }
+
+    private @NotNull Runnable collectProcessingTasks()
+    {
+        return collectProcessingTasks(null, projectsToLoad, requestMethods);
+    }
+
+    private Runnable collectProcessingTasks(
+        @Nullable File loadedProject, @NotNull List<File> remainingProjects,
+        @NotNull List<BiConsumer<Runnable, Consumer<Throwable>>> remainingRequestMethods)
+    {
+        if (loadedProject == null)
+        {
+            if (remainingProjects.isEmpty())
+            {
+                // No more projects to load.
+                return () -> LOG.info("All command-line processing was successfully completed.");
+            }
+            else
+            {
+                // Load the current project and recursively set up follow-up requests.
+                List<File> newRemainingProjects = remainingProjects.subList(1, remainingProjects.size());
+                return () -> Global.io().requestLoadExistingProject(remainingProjects.get(0),
+                    // Load succeeded; run all request methods.
+                    collectProcessingTasks(remainingProjects.get(0), newRemainingProjects, remainingRequestMethods),
+                    // Load did not succeed; log the error and skip ahead to the next project.
+                    e -> handleError(e,
+                        collectProcessingTasks(null, newRemainingProjects, remainingRequestMethods)));
+            }
+        }
+        else if (remainingRequestMethods.isEmpty())
+        {
+            // No more requests to set up.
+            return () -> Global.io().requestCloseProject(
+                // Close succeeded; move ahead to the next project and reset the list of request methods.
+                collectProcessingTasks(null, remainingProjects, requestMethods),
+                // Close failed; log the error and terminate.
+                e -> handleError(e, () -> LOG.error("Project could not be closed; terminating command-line processing.")));
+        }
+        else
+        {
+            // Setup the next request and recursively set up follow-up requests.
+            List<BiConsumer<Runnable, Consumer<Throwable>>> newRemainingRequestMethods =
+                remainingRequestMethods.subList(1, remainingRequestMethods.size());
+            return () -> remainingRequestMethods.get(0).accept(
+                // Request succeeded; run the next request method.
+                collectProcessingTasks(loadedProject, remainingProjects, newRemainingRequestMethods),
+                // Request failed; log the error and move on to the next request method.
+                e -> handleError(e,
+                    collectProcessingTasks(loadedProject, remainingProjects, newRemainingRequestMethods)));
+        }
+    }
+
+    private static void handleError(@NotNull Throwable e, @NotNull Runnable next)
+    {
+        LOG.error("Error occurred while processing command-line arguments.", e);
+        next.run();
     }
 
     private static void logUnrecognizedArg(String fullArg)
@@ -392,11 +456,6 @@ public final class CLIArgsProcessor
         LOG.warn("{} used with no value; option will be ignored.", argName);
     }
 
-    private static void requestCloseProject()
-    {
-        Global.io().requestCloseProject();
-    }
-
     private static void requestCloseApp() throws IllegalAccessException, InvocationTargetException
     {
         GraphicsRequestQueue requestQueue = Rendering.getRequestQueue();
@@ -414,5 +473,4 @@ public final class CLIArgsProcessor
             }
         });
     }
-
 }
