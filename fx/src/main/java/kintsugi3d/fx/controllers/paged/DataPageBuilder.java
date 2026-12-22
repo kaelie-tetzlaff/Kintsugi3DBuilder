@@ -29,7 +29,8 @@ public class DataPageBuilder<InType, OutType, FinishType> extends SimplePageBuil
 
     @Override
     public final <ControllerType extends NonSupplierPageController<? super OutType>>
-    @NotNull SimplePageBuilder<OutType, OutType, FinishType> then(@NotNull String fxmlPath, @Nullable Supplier<ControllerType> controllerConstructorOverride)
+    @NotNull SimplePageBuilder<OutType, OutType, FinishType> then(
+        @NotNull String fxmlPath, @Nullable Supplier<ControllerType> controllerConstructorOverride)
     {
         return then(fxmlPath, SimpleDataReceiverPage<OutType, ControllerType>::new, controllerConstructorOverride);
     }
@@ -43,7 +44,8 @@ public class DataPageBuilder<InType, OutType, FinishType> extends SimplePageBuil
 
     @Override
     public final <ControllerType extends PageSelectionPageController<OutType>>
-    @NotNull PageSelectionPageBuilder<? super OutType, FinishType> thenSelect(String prompt, Supplier<ControllerType> controllerConstructorOverride)
+    @NotNull PageSelectionPageBuilder<? super OutType, FinishType> thenSelect(
+        @NotNull String prompt, @Nullable Supplier<ControllerType> controllerConstructorOverride)
     {
         return thenSelect(prompt, SimplePageSelectionPage<OutType, ControllerType>::new, controllerConstructorOverride);
     }
@@ -53,5 +55,12 @@ public class DataPageBuilder<InType, OutType, FinishType> extends SimplePageBuil
     @NotNull PageSelectionPageBuilder<? super OutType, FinishType> thenSelect(String prompt)
     {
         return thenSelect(prompt, SimplePageSelectionPage<OutType, ControllerType>::new, null);
+    }
+
+    @Override
+    public final <ControllerType extends NonSupplierSelectionPageController<? super OutType>>
+    @NotNull SimplePageBuilder<OutType, OutType, FinishType> thenSelectionPage(@NotNull Supplier<ControllerType> controllerConstructor)
+    {
+        return then(SELECTION_PAGE_FXML, controllerConstructor);
     }
 }

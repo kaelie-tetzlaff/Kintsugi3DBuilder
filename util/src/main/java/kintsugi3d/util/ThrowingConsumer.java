@@ -15,6 +15,8 @@
 
 package kintsugi3d.util;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.function.Consumer;
 
 @FunctionalInterface
@@ -22,7 +24,7 @@ public interface ThrowingConsumer<T>
 {
     void accept(T value) throws Exception;
 
-    default boolean tryAccept(T value, Consumer<Throwable> errorCallback)
+    default boolean tryAccept(T value, @NotNull Consumer<Throwable> errorCallback)
     {
         return ThrowingRunnable.tryRun(() -> accept(value), errorCallback);
     }

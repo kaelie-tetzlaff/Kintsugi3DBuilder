@@ -245,13 +245,13 @@ public class IOModel implements IO
         }
     }
 
-    private void requestLoad(ThrowingConsumer<ProgressMonitor> loader, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    private void requestLoad(@NotNull ThrowingConsumer<ProgressMonitor> loader, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         requestLoad("(Untitled)", loader, finishedCallback, errorCallback);
     }
 
     private void requestLoad(
-        String projectName, @NotNull ThrowingConsumer<ProgressMonitor> loader, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+        String projectName, @NotNull ThrowingConsumer<ProgressMonitor> loader, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         requestCloseProject(requestMonitor ->
             new Thread(() ->
@@ -265,14 +265,14 @@ public class IOModel implements IO
     }
 
     @Override
-    public final void requestLoadFromLooseFiles(File newProjectFile, String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions)
+    public final void requestLoadFromLooseFiles(File newProjectFile, String internalName, @NotNull File xmlFile, @NotNull ViewSetLoadOptions viewSetLoadOptions)
     {
         requestLoadFromLooseFiles(newProjectFile, internalName, xmlFile, viewSetLoadOptions, () -> {}, e -> {});
     }
 
     @Override
     public final void requestLoadFromLooseFiles(
-        File newProjectFile, String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions,
+        File newProjectFile, String internalName, @NotNull File xmlFile, @NotNull ViewSetLoadOptions viewSetLoadOptions,
         @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         requestLoad(
@@ -282,14 +282,14 @@ public class IOModel implements IO
     }
 
     @Override
-    public final void requestHotSwapLooseFiles(String internalName, File xmlFile, @NotNull ViewSetLoadOptions viewSetLoadOptions)
+    public final void requestHotSwapLooseFiles(String internalName, @NotNull File xmlFile, @NotNull ViewSetLoadOptions viewSetLoadOptions)
     {
         requestHotSwapLooseFiles(internalName, xmlFile, viewSetLoadOptions, () -> {}, e -> {});
     }
 
     @Override
-    public final void requestHotSwapLooseFiles(String internalName, File xmlFile, @NotNull ViewSetLoadOptions viewSetLoadOptions,
-        Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    public final void requestHotSwapLooseFiles(String internalName, @NotNull File xmlFile, @NotNull ViewSetLoadOptions viewSetLoadOptions,
+                                               @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         requestLoad(progressMonitor -> {
             viewSetLoadOptions.setUUID(getLoadedViewSetOrNull() != null ? getLoadedViewSetOrNull().getUUID() : null);
@@ -299,14 +299,14 @@ public class IOModel implements IO
     }
 
     @Override
-    public final void requestLoadFromMetashapeModel(File newProjectFile, MetashapeModel model)
+    public final void requestLoadFromMetashapeModel(File newProjectFile, @NotNull MetashapeModel model)
     {
         requestLoadFromMetashapeModel(newProjectFile, model, () -> {}, e -> {});
     }
 
     @Override
     public final void requestLoadFromMetashapeModel(
-        File newProjectFile, MetashapeModel model, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
+        File newProjectFile, @NotNull MetashapeModel model, @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         requestLoad(progressMonitor -> handler.loadFromMetashapeModel(newProjectFile, model, loadOptionsModel, progressMonitor),
             finishedCallback, errorCallback);

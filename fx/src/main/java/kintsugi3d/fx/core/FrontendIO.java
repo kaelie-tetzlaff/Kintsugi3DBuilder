@@ -227,7 +227,7 @@ public final class FrontendIO
         }
     }
 
-    private static void saveError(Throwable e)
+    private static void saveError(@NotNull Throwable e)
     {
         ExceptionHandling.error("An error occurred saving project", e);
     }

@@ -100,7 +100,7 @@ public final class BlockingMonitorAuthority
      * @return A progress monitor handle that can be used to complete the process.
      * @throws IllegalStateException If the lock could not be acquired.
      */
-    public ProgressMonitor start(@NotNull Object requestHandle)
+    public @NotNull ProgressMonitor start(@NotNull Object requestHandle)
     {
         ProgressMonitor monitor = tryStart(requestHandle);
         if (monitor == null)
@@ -256,7 +256,7 @@ public final class BlockingMonitorAuthority
         }
     }
 
-    void fail(Throwable e, Object requestHandle)
+    void fail(@NotNull Throwable e, Object requestHandle)
     {
         Throwable cause = e.getCause();
         if (cause instanceof UserCancellationException)
@@ -301,7 +301,7 @@ public final class BlockingMonitorAuthority
         }
     }
 
-    private static void tryNotify(Runnable runnable)
+    private static void tryNotify(@NotNull Runnable runnable)
     {
         ThrowingRunnable.tryRun(runnable::run, e -> LOG.error("Progress monitor operation failed.", e));
     }
