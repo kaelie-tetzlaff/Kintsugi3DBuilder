@@ -292,8 +292,9 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                     case "f":
                     {
                         // Skip "center/offset" parameters which are not consistent across all VSET files
-                        scanner.next();
-                        scanner.next();
+                        // -- but make sure that they are parseable as a double as a safeguard for malformed files.
+                        scanner.nextDouble();
+                        scanner.nextDouble();
 
                         float aspect = scanner.nextFloat();
                         float fovy = (float)(scanner.nextFloat() * Math.PI / 180.0);
@@ -368,8 +369,9 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                             else if (type.isAssignableFrom(Boolean.class))
                             {
                                 // boolean setting
-                                settings.set(name, Boolean.parseBoolean(scanner.next()));
-                                scanner.nextLine(); // Ignore rest of line
+                                // use nextLine rather than next so that in the case of a premature line break,
+                                // it doesn't suppress the next line in the file.
+                                settings.set(name, Boolean.parseBoolean(scanner.nextLine().trim()));
                             }
                             else if (Number.class.isAssignableFrom(type))
                             {
@@ -395,7 +397,9 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                             }
                             else if (type.isEnum())
                             {
-                                String next = scanner.next();
+                                // use nextLine rather than next so that in the case of a premature line break,
+                                // it doesn't suppress the next line in the file.
+                                String next = scanner.nextLine().trim();
                                 try
                                 {
                                     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -405,10 +409,6 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                                 catch (IllegalArgumentException e)
                                 {
                                     LOG.warn("Could not parse setting \"{}={}\" as enum type {}.", name, next, type, e);
-                                }
-                                finally
-                                {
-                                    scanner.nextLine(); // Ignore rest of line
                                 }
                             }
                             else
