@@ -269,17 +269,7 @@ public class EyedropperImageSelectionController extends NonDataSelectionPageCont
 
     private boolean tryAdvanceForFile(@Nullable File imageFile)
     {
-        ViewSet viewSet = Global.io().getLoadedViewSet();
-        View primaryView = viewSet.getPrimaryView();
-
-        ObservableProjectModel projectModel = getState().getProjectModel();
-        File oldImageFile = projectModel.getColorCheckerFile();
-
-        if (oldImageFile == null && viewSet.hasCustomLuminanceEncoding() && primaryView != null)
-        {
-            // Cover the case for older projects where eyedropper image was not recorded if it was the primary view.
-            oldImageFile = primaryView.tryFindFullResImageFile();
-        }
+        File oldImageFile = determineOldImageFile();
 
         // For tone calibration to remain valid, we need to be referencing the same image file.
         if (Objects.equals(imageFile, oldImageFile))
@@ -306,6 +296,25 @@ public class EyedropperImageSelectionController extends NonDataSelectionPageCont
         {
             // User canceled after warning.
             return false;
+        }
+    }
+
+    private @Nullable File determineOldImageFile()
+    {
+        ViewSet viewSet = Global.io().getLoadedViewSet();
+        View primaryView = viewSet.getPrimaryView();
+
+        ObservableProjectModel projectModel = getState().getProjectModel();
+        File oldImageFile = projectModel.getColorCheckerFile();
+
+        if (oldImageFile == null && viewSet.hasCustomLuminanceEncoding() && primaryView != null)
+        {
+            // Cover the case for older projects where eyedropper image was not recorded if it was the primary view.
+            return primaryView.tryFindFullResImageFile();
+        }
+        else
+        {
+            return oldImageFile;
         }
     }
 
