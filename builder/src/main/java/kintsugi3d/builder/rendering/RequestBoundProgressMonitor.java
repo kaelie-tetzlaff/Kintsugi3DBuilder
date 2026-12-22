@@ -17,6 +17,7 @@ package kintsugi3d.builder.rendering;
 
 import kintsugi3d.gl.interactive.ProgressMonitor;
 import kintsugi3d.gl.interactive.UserCancellationException;
+import org.jetbrains.annotations.NotNull;
 
 public class RequestBoundProgressMonitor implements ProgressMonitor
 {
@@ -36,7 +37,7 @@ public class RequestBoundProgressMonitor implements ProgressMonitor
     }
 
     @Override
-    public final void fail(Throwable e)
+    public final void fail(@NotNull Throwable e)
     {
         blockingMonitor.fail(e, requestHandle);
     }

@@ -33,14 +33,14 @@ class GraphicsRequestManagerCallbacksTest
 {
     private interface TestContext extends Context<TestContext> {}
 
-    private static <T> T proxy(Class<T> type)
+    private static <T> @NotNull T proxy(@NotNull Class<T> type)
     {
         //noinspection SuspiciousInvocationHandlerImplementation,ReturnOfNull
         return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] { type },
             (instance, method, args) -> null));
     }
 
-    private static ProgressMonitoredGraphicsRequest request(Runnable action)
+    private static @NotNull ProgressMonitoredGraphicsRequest request(@NotNull Runnable action)
     {
         return new ProgressMonitoredGraphicsRequest()
         {

@@ -53,4 +53,11 @@ public class NonDataPageBuilder<FinishType> extends SimplePageBuilder<Object, Ob
     {
         return this.<PageSelectionPageController<Object>>thenSelect(prompt, null);
     }
+
+    @Override
+    public final <ControllerType extends NonSupplierSelectionPageController<? super Object>>
+    @NotNull NonDataPageBuilder<FinishType> thenSelectionPage(@NotNull Supplier<ControllerType> controllerConstructor)
+    {
+        return then(SELECTION_PAGE_FXML, controllerConstructor);
+    }
 }

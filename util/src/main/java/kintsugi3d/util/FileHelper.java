@@ -109,12 +109,12 @@ public final class FileHelper
     }
 
     @SuppressWarnings("RawFileList")
-    public static DirectoryStream<Path> newNonJunkDirectoryStream(@NotNull Path directory, Filter<Path> filter) throws IOException
+    public static @NotNull DirectoryStream<Path> newNonJunkDirectoryStream(@NotNull Path directory, @NotNull Filter<Path> filter) throws IOException
     {
         return Files.newDirectoryStream(directory, path -> isNotJunk(path.toFile()) && filter.accept(path));
     }
 
-    public static DirectoryStream<Path> newNonJunkDirectoryStream(@NotNull Path directory, String glob) throws IOException
+    public static @NotNull DirectoryStream<Path> newNonJunkDirectoryStream(@NotNull Path directory, String glob) throws IOException
     {
         // Filter construction copied from java.nio.file.Files.newDirectoryStream.
 
@@ -134,12 +134,12 @@ public final class FileHelper
         }
     }
 
-    public static DirectoryStream<Path> newNonJunkDirectoryStream(@NotNull Path directory) throws IOException
+    public static @NotNull DirectoryStream<Path> newNonJunkDirectoryStream(@NotNull Path directory) throws IOException
     {
         return newNonJunkDirectoryStream(directory, path -> true);
     }
 
-    private static boolean isNotJunk(File file)
+    private static boolean isNotJunk(@NotNull File file)
     {
         return !JUNK_FILES.contains(file.getName())
             // Check for macOS metadata files (._filename)

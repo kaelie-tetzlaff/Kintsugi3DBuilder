@@ -239,7 +239,7 @@ public final class Rendering
         }
     }
 
-    private static void notifyCallback(Runnable callback)
+    private static void notifyCallback(@NotNull Runnable callback)
     {
         //noinspection ErrorNotRethrown
         try
