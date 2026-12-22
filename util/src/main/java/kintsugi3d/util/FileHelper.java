@@ -307,4 +307,75 @@ public final class FileHelper
             return false;
         }
     }
+
+    /**
+     * Although this method contains a safeguard against runaway deletion via symlinks, etc.,
+     * it should still be used with caution and avoided in production code that will run on a user's machine.
+     * @param directory
+     * @throws IOException
+     */
+    public static void safeDeleteRecursive(
+        @SuppressWarnings("ParameterNameDiffersFromOverriddenParameter") File directory)
+        throws IOException
+    {
+        safeDeleteRecursive(directory, directory);
+    }
+
+    /**
+     * Although this method contains a safeguard against runaway deletion via symlinks, etc.,
+     * it should still be used with caution and avoided in production code that will run on a user's machine.
+     * @param directory
+     * @param containingDirectory
+     * @throws IOException
+     */
+    @SuppressWarnings("DeleteRecursive")
+    public static void safeDeleteRecursive(File directory, File containingDirectory) throws IOException
+    {
+        File[] files = listNonJunkFilesOrThrow(directory);
+
+        for (File file : files)
+        {
+            if (file.isFile())
+            {
+                safeDeleteFile(file, containingDirectory);
+            }
+            else
+            {
+                safeDeleteRecursive(file, containingDirectory);
+            }
+        }
+
+        safeDeleteDirectory(directory, containingDirectory);
+    }
+
+    /**
+     * Although this method contains a safeguard against runaway deletion via symlinks, etc.,
+     * it should still be used with caution and avoided in production code that will run on a user's machine.
+     * @param directory
+     */
+    @SuppressWarnings("DeleteRecursive")
+    public static void trySafeDeleteRecursive(
+        @SuppressWarnings("ParameterNameDiffersFromOverriddenParameter") File directory)
+    {
+        trySafeDeleteRecursive(directory, directory);
+    }
+
+    /**
+     * Although this method contains a safeguard against runaway deletion via symlinks, etc.,
+     * it should still be used with caution and avoided in production code that will run on a user's machine.
+     * @param directory
+     * @param containingDirectory
+     */
+    @SuppressWarnings("DeleteRecursive")
+    public static void trySafeDeleteRecursive(File directory, File containingDirectory)
+    {
+        try
+        {
+            safeDeleteRecursive(directory, containingDirectory);
+        }
+        catch (IOException e)
+        {
+            LOG.error("Could not delete directory recursively in {}: {}", containingDirectory, directory, e);
+        }
+    }
 }

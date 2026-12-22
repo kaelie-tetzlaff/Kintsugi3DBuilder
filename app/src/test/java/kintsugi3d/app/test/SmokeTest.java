@@ -39,6 +39,7 @@ import kintsugi3d.builder.util.logging.LogMessage;
 import kintsugi3d.builder.util.logging.LogMessageListener;
 import kintsugi3d.gl.interactive.DefaultStartableProgressMonitor;
 import kintsugi3d.gl.vecmath.Vector3;
+import kintsugi3d.util.FileHelper;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.*;
 import org.lwjgl.system.Configuration;
@@ -215,7 +216,19 @@ public class SmokeTest
     @AfterAll
     static void cleanup()
     {
-        // Cleanup references to intentional bad projects so that they don't create error spam when testing manually on the same machine.
+        try
+        {
+            File directory = new File("test-output");
+
+            // YOLO this since it's only going to be used for testing and is a pretty straightforward scope for deletion.
+            FileHelper.safeDeleteRecursive(directory, directory);
+        }
+        catch (IOException e)
+        {
+            LOG.error("Error cleaning up test output directory.", e);
+        }
+
+        // Cleanup references to removed or bad projects so that they don't create error spam when testing manually on the same machine.
         RecentProjects.getInstance().removeInvalidReferences();
     }
 
