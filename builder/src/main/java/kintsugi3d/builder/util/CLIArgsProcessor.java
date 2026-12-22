@@ -131,8 +131,11 @@ public final class CLIArgsProcessor
                 }
             }
 
+            // Apply global settings
+            Global.state().getSettingsModel().copyAllFrom(globalSettings);
+
             // Recursively builds the chain of tasks to run and returns it as a Runnable.
-            collectProcessingTasks().run();
+            getFirstTask().run();
         }
     }
 
@@ -382,12 +385,12 @@ public final class CLIArgsProcessor
         }
     }
 
-    private @NotNull Runnable collectProcessingTasks()
+    private @NotNull Runnable getFirstTask()
     {
-        return collectProcessingTasks(null, projectsToLoad, requestMethods);
+        return getNextTask(null, projectsToLoad, requestMethods);
     }
 
-    private Runnable collectProcessingTasks(
+    private Runnable getNextTask(
         @Nullable File loadedProject, @NotNull List<File> remainingProjects,
         @NotNull List<BiConsumer<Runnable, Consumer<Throwable>>> remainingRequestMethods)
     {
@@ -411,11 +414,18 @@ public final class CLIArgsProcessor
                 // Load the current project and recursively set up follow-up requests.
                 List<File> newRemainingProjects = remainingProjects.subList(1, remainingProjects.size());
                 return () -> Global.io().requestLoadExistingProject(remainingProjects.get(0),
-                    // Load succeeded; run all request methods.
-                    collectProcessingTasks(remainingProjects.get(0), newRemainingProjects, remainingRequestMethods),
+                    () ->
+                    {
+                        // Load succeeded
+                        // Apply project settings to the loaded project.
+                        Global.state().getSettingsModel().copyAllFrom(projectSettings);
+
+                        // Run all request methods.
+                        getNextTask(remainingProjects.get(0), newRemainingProjects, remainingRequestMethods).run();
+                    },
                     // Load did not succeed; log the error and skip ahead to the next project.
                     e -> handleError(e,
-                        collectProcessingTasks(null, newRemainingProjects, remainingRequestMethods)));
+                        getNextTask(null, newRemainingProjects, remainingRequestMethods)));
             }
         }
         else if (remainingRequestMethods.isEmpty())
@@ -423,7 +433,7 @@ public final class CLIArgsProcessor
             // No more requests to set up.
             return () -> Global.io().requestCloseProject(
                 // Close succeeded; move ahead to the next project and reset the list of request methods.
-                collectProcessingTasks(null, remainingProjects, requestMethods),
+                getNextTask(null, remainingProjects, requestMethods),
                 // Close failed; log the error and terminate.
                 e -> handleError(e, () -> LOG.error("Project could not be closed; terminating command-line processing.")));
         }
@@ -434,10 +444,10 @@ public final class CLIArgsProcessor
                 remainingRequestMethods.subList(1, remainingRequestMethods.size());
             return () -> remainingRequestMethods.get(0).accept(
                 // Request succeeded; run the next request method.
-                collectProcessingTasks(loadedProject, remainingProjects, newRemainingRequestMethods),
+                getNextTask(loadedProject, remainingProjects, newRemainingRequestMethods),
                 // Request failed; log the error and move on to the next request method.
                 e -> handleError(e,
-                    collectProcessingTasks(loadedProject, remainingProjects, newRemainingRequestMethods)));
+                    getNextTask(loadedProject, remainingProjects, newRemainingRequestMethods)));
         }
     }
 
