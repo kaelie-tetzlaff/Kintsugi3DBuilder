@@ -221,6 +221,8 @@ public final class CLIArgsProcessor
         boolean isTrue = value == null || Boolean.parseBoolean(value);
         if (PROCESS_TEXTURES_ARG.equals(arg) && isTrue)
         {
+            logSetting(arg, value);
+
             // Simple imperative flag -- no further value processing needed.
             requestMethods.add((finishedCallback, errorCallback) ->
             {
@@ -232,6 +234,7 @@ public final class CLIArgsProcessor
         }
         else if (BACKGROUND_ARG.equals(arg) && isTrue)
         {
+            logSetting(arg, value);
             background = true;
             return true;
         }
@@ -258,6 +261,7 @@ public final class CLIArgsProcessor
 //            {
 //                if (argValue != null)
 //                {
+//                    logSetting(argName, argValue);
 //                    handleRenderArg(argValue);
 //                }
 //                else
@@ -360,8 +364,13 @@ public final class CLIArgsProcessor
     private static void acceptSetting(
         @NotNull String canonicalName, @NotNull String argName, @Nullable Object value, @NotNull Map<String, Object> settingsOverrides)
     {
-        LOG.info("Recognized setting: {} = {}", argName, value);
+        logSetting(argName, value);
         settingsOverrides.put(canonicalName, value);
+    }
+
+    private static void logSetting(@NotNull String argName, @Nullable Object value)
+    {
+        LOG.info("Recognized setting: {} = {}", argName, value);
     }
 
     // TODO this isn't quite right since it actually opens a render export dialog and isn't fully non-interactive.
