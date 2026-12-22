@@ -1,8 +1,16 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <Project>
-    <CameraList/>
+    <CameraList>
+        <Camera azimuth="0.0" fov="39.59775270904986" inclination="0.0" locked="false" log10Distance="0.14266750356873154" lookAtX="0.0" lookAtY="0.0" lookAtZ="0.0" name="Free Camera" orthographic="false" twist="0.0"/>
+    </CameraList>
     <EnvironmentList/>
-    <LightGroupList/>
-    <ObjectPoseList/>
+    <LightGroupList>
+        <LightGroup locked="false" name="New Group">
+            <LightInstance azimuth="0.0" color="0xffffffff" inclination="0.0" intensity="1.0" locked="false" log10Distance="0.0" name="X" spotSize="45.0" spotTaper="0.0" targetX="0.0" targetY="0.0" targetZ="0.0"/>
+        </LightGroup>
+    </LightGroupList>
+    <ObjectPoseList>
+        <Camera centerX="0.0" centerY="0.0" centerZ="0.0" locked="false" name="Default Pose" rotateX="0.0" rotateY="0.0" rotateZ="0.0" scale="1.0"/>
+    </ObjectPoseList>
     <ViewSet src="KatrinaFuller_realitycapture.k3d.files\KatrinaFuller_realitycapture.k3d.vset"/>
 </Project>
