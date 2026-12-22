@@ -189,14 +189,15 @@ public final class CLIArgsProcessor
         else
         {
             // Try the negated form of the option (for boolean settings only)
-            if (arg.startsWith("no-"))
+            if (arg.startsWith("--no-"))
             {
-                String canonicalNameNegated = GeneralSettingsModel.getCanonicalName(arg.substring(3));
+                String argNameNegated = arg.substring(5);
+                String canonicalNameNegated = GeneralSettingsModel.getCanonicalName(argNameNegated);
                 Class<?> negatedType = settings.tryGetType(canonicalNameNegated);
 
                 if (Boolean.class.equals(negatedType))
                 {
-                    acceptSetting(canonicalName, arg, false, settingsOverrides);
+                    acceptSetting(canonicalNameNegated, String.format("--%s", argNameNegated), false, settingsOverrides);
                     return true;
                 }
             }

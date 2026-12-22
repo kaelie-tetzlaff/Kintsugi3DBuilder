@@ -1,0 +1,15 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="CLI [load existing, infinite light sources, key=value style, background]" type="Application" factoryName="Application" folderName="CLI tests">
+    <option name="ALTERNATIVE_JRE_PATH" value="temurin-11" />
+    <option name="ALTERNATIVE_JRE_PATH_ENABLED" value="true" />
+    <option name="MAIN_CLASS_NAME" value="kintsugi3d.app.Kintsugi3DBuilder" />
+    <module name="app" />
+    <option name="PROGRAM_PARAMETERS" value="test-output/KatrinaFuller/KatrinaFuller_realitycapture.k3d test-output/Rodin/Rodin_psx.k3d --background=true --process-textures=true --random-seed=42 --texture-size=256 --texture-sampled-size=128 --texture-subdiv-size=128 -infinite-light-sources=true" />
+    <option name="VM_PARAMETERS" value="--module-path $PROJECT_DIR$/target/lib/javafx --add-modules javafx.base,javafx.graphics,javafx.controls,javafx.swing,javafx.fxml" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+      <option name="Maven.BeforeRunTask" enabled="true" file="$PROJECT_DIR$/pom.xml" goal="generate-resources" />
+      <option name="Maven.BeforeRunTask" enabled="true" file="$PROJECT_DIR$/pom.xml" goal="resources:copy-resources@copy-test-workspace -Ptest-workspace" />
+    </method>
+  </configuration>
+</component>
