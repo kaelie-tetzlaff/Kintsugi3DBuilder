@@ -1,5 +1,5 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="SmokeTest [rendering on main thread]" type="Application" factoryName="Application">
+  <configuration default="false" name="SmokeTest [rendering on main thread]" type="Application" factoryName="Application" folderName="JUnit - MacOS">
     <option name="ALTERNATIVE_JRE_PATH" value="temurin-11" />
     <option name="ALTERNATIVE_JRE_PATH_ENABLED" value="true" />
     <envs>
