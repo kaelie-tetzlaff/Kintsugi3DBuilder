@@ -314,6 +314,7 @@ public final class FileHelper
      * @param directory
      * @throws IOException
      */
+    @SuppressWarnings("DeleteRecursive")
     public static void safeDeleteRecursive(
         @SuppressWarnings("ParameterNameDiffersFromOverriddenParameter") File directory)
         throws IOException
