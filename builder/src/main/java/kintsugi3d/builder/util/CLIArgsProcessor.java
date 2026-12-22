@@ -133,7 +133,7 @@ public final class CLIArgsProcessor
             }
 
             // Apply global settings
-            globalSettingsOverrides.forEach(globalSettings::set);
+            globalSettingsOverrides.forEach(Global.state().getSettingsModel()::set);
 
             // Recursively builds the chain of tasks to run and returns it as a Runnable.
             getFirstTask().run();
