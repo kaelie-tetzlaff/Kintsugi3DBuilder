@@ -23,6 +23,7 @@ import kintsugi3d.builder.rendering.ProgressMonitoredGraphicsRequest;
 import kintsugi3d.builder.rendering.Rendering;
 import kintsugi3d.builder.state.settings.DefaultSettings;
 import kintsugi3d.builder.state.settings.GeneralSettingsModel;
+import kintsugi3d.builder.state.settings.ReadonlyGeneralSettingsModel;
 import kintsugi3d.builder.state.settings.SimpleGeneralSettingsModel;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -33,10 +34,7 @@ import java.io.File;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Scanner;
+import java.util.*;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -52,6 +50,9 @@ public final class CLIArgsProcessor
 
     private final GeneralSettingsModel globalSettings = getGlobalSettings();
     private final GeneralSettingsModel projectSettings = getProjectSettings();
+
+    private final Map<String, Object> globalSettingsOverrides = new HashMap<>(1);
+    private final Map<String, Object> projectSettingsOverrides = new HashMap<>(1);
 
     private final List<File> projectsToLoad = new ArrayList<>(1);
     private final List<BiConsumer<Runnable, Consumer<Throwable>>> requestMethods = new ArrayList<>(1);
@@ -132,7 +133,7 @@ public final class CLIArgsProcessor
             }
 
             // Apply global settings
-            Global.state().getSettingsModel().copyAllFrom(globalSettings);
+            globalSettingsOverrides.forEach(globalSettings::set);
 
             // Recursively builds the chain of tasks to run and returns it as a Runnable.
             getFirstTask().run();
@@ -161,8 +162,8 @@ public final class CLIArgsProcessor
             // It is acceptable for one model to recognize a settings as a boolean setting and the other model to recognize it
             // as a non-boolean setting.  In that case, we will wait for the next arg to be the value for the non-boolean setting.
 
-            boolean globalFound = tryHandleBareOption(fullArg, globalSettings);
-            boolean projectFound = tryHandleBareOption(fullArg, projectSettings);
+            boolean globalFound = tryHandleBareOption(fullArg, globalSettings, globalSettingsOverrides);
+            boolean projectFound = tryHandleBareOption(fullArg, projectSettings, projectSettingsOverrides);
 
             // Handle special cases
             boolean specialFound = tryHandleSpecialBooleanOptions(fullArg, null);
@@ -175,14 +176,14 @@ public final class CLIArgsProcessor
         }
     }
 
-    private boolean tryHandleBareOption(String arg, GeneralSettingsModel settings)
+    private boolean tryHandleBareOption(String arg, ReadonlyGeneralSettingsModel settings, Map<String, Object> settingsOverrides)
     {
         String canonicalName = GeneralSettingsModel.getCanonicalName(arg);
         Class<?> type = settings.tryGetType(canonicalName);
         
         if (Boolean.class.equals(type)) // Boolean setting
         {
-            settings.set(canonicalName, true);
+            settingsOverrides.put(canonicalName, true);
             return true;
         }
         else
@@ -195,7 +196,7 @@ public final class CLIArgsProcessor
 
                 if (Boolean.class.equals(negatedType))
                 {
-                    settings.set(canonicalName, false);
+                    settingsOverrides.put(canonicalName, false);
                     return true;
                 }
             }
@@ -242,8 +243,8 @@ public final class CLIArgsProcessor
 
     private void registerOption(String argName, @Nullable String argValue)
     {
-        boolean globalOptionRegistered = tryHandleOption(argName, argValue, globalSettings);
-        boolean specialOptionRegistered = tryHandleOption(argName, argValue, projectSettings);
+        boolean globalOptionRegistered = tryHandleOption(argName, argValue, globalSettings, globalSettingsOverrides);
+        boolean specialOptionRegistered = tryHandleOption(argName, argValue, projectSettings, projectSettingsOverrides);
 
         // Handle special cases.
         // Boolean only works here if the RHS of the = parses to "true" according to parseBoolean().
@@ -270,7 +271,8 @@ public final class CLIArgsProcessor
         }
     }
 
-    private static boolean tryHandleOption(String argName, @Nullable String argValue, GeneralSettingsModel settings)
+    private static boolean tryHandleOption(
+        String argName, @Nullable String argValue, ReadonlyGeneralSettingsModel settings, Map<String, Object> settingsOverrides)
     {
         String canonicalName = GeneralSettingsModel.getCanonicalName(argName);
 
@@ -283,7 +285,7 @@ public final class CLIArgsProcessor
             }
             else if (String.class.equals(type))
             {
-                settings.set(canonicalName, argValue);
+                settingsOverrides.put(canonicalName, argValue);
             }
             else if (Number.class.equals(type))
             {
@@ -295,7 +297,7 @@ public final class CLIArgsProcessor
 
                 if (convertedValue != null)
                 {
-                    settings.set(canonicalName, convertedValue);
+                    settingsOverrides.put(canonicalName, convertedValue);
                 }
                 else if (number != null)
                 {
@@ -314,7 +316,7 @@ public final class CLIArgsProcessor
                 {
                     @SuppressWarnings({"unchecked", "rawtypes"})
                     Enum<?> enumValue = NumberHelper.parseEnum(argValue, (Class<? extends Enum>) type);
-                    settings.set(canonicalName, enumValue);
+                    settingsOverrides.put(canonicalName, enumValue);
                 }
                 catch (IllegalArgumentException e)
                 {
@@ -325,7 +327,7 @@ public final class CLIArgsProcessor
             {
                 // Boolean only works here if the RHS of the = parses to "true" according to parseBoolean().
                 boolean value = Boolean.parseBoolean(argValue);
-                settings.set(canonicalName, value);
+                settingsOverrides.put(canonicalName, value);
                 
                 if (!value && !"false".equalsIgnoreCase(argValue))
                 {
@@ -418,7 +420,7 @@ public final class CLIArgsProcessor
                     {
                         // Load succeeded
                         // Apply project settings to the loaded project.
-                        Global.state().getSettingsModel().copyAllFrom(projectSettings);
+                        projectSettingsOverrides.forEach(Global.io().getLoadedViewSet().getProjectSettings()::set);
 
                         // Run all request methods.
                         getNextTask(remainingProjects.get(0), newRemainingProjects, remainingRequestMethods).run();
