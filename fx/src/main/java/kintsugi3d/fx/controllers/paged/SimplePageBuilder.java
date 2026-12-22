@@ -46,8 +46,9 @@ public abstract class SimplePageBuilder<InType, OutType, FinishType> extends Pag
     }
 
     public final <PageType extends Page<? super OutType, NextOutType>, NextOutType, ControllerType extends PageController<?>>
-    @NotNull SimplePageBuilder<OutType, NextOutType, FinishType> then(@NotNull String fxmlPath, @NotNull Function<FXMLLoader, PageType> pageConstructor,
-                                                                      @Nullable Supplier<ControllerType> controllerConstructorOverride)
+    @NotNull SimplePageBuilder<OutType, NextOutType, FinishType> then(
+        @NotNull String fxmlPath, @NotNull Function<FXMLLoader, PageType> pageConstructor,
+        @Nullable Supplier<ControllerType> controllerConstructorOverride)
     {
         PageType nextPage = getFrameController().createPage(fxmlPath, pageConstructor, controllerConstructorOverride);
         page.setNextPage(nextPage);
@@ -55,7 +56,8 @@ public abstract class SimplePageBuilder<InType, OutType, FinishType> extends Pag
     }
 
     public final <PageType extends Page<? super OutType, NextOutType>, NextOutType>
-    @NotNull SimplePageBuilder<OutType, NextOutType, FinishType> then(@NotNull String fxmlPath, @NotNull Function<FXMLLoader, PageType> pageConstructor)
+    @NotNull SimplePageBuilder<OutType, NextOutType, FinishType> then(
+        @NotNull String fxmlPath, @NotNull Function<FXMLLoader, PageType> pageConstructor)
     {
         return then(fxmlPath, pageConstructor, null);
     }
@@ -84,19 +86,16 @@ public abstract class SimplePageBuilder<InType, OutType, FinishType> extends Pag
 
     public final <PageType extends Page<? super OutType, NextOutType>, NextOutType, ControllerType extends SelectionPageController<?, ?>>
     @NotNull SimplePageBuilder<OutType, NextOutType, FinishType> thenSelectionPage(
-        @NotNull Function<FXMLLoader, PageType> pageConstructor, Supplier<ControllerType> controllerConstructor)
+        @NotNull Function<FXMLLoader, PageType> pageConstructor, @NotNull Supplier<ControllerType> controllerConstructor)
     {
         return then(SELECTION_PAGE_FXML, pageConstructor, controllerConstructor);
     }
 
-    public final <ControllerType extends NonSupplierSelectionPageController<? super OutType>>
-    SimplePageBuilder<OutType, OutType, FinishType> thenSelectionPage(Supplier<ControllerType> controllerConstructor)
-    {
-        return then(SELECTION_PAGE_FXML, controllerConstructor);
-    }
+    public abstract <ControllerType extends NonSupplierSelectionPageController<? super OutType>>
+    SimplePageBuilder<OutType, OutType, FinishType> thenSelectionPage(@NotNull Supplier<ControllerType> controllerConstructor);
 
     public final <ControllerType extends NonSupplierSelectionPageController<? super Object>>
-    @NotNull NonDataPageBuilder<FinishType> thenNonDataSelectionPage(Supplier<ControllerType> controllerConstructor)
+    @NotNull NonDataPageBuilder<FinishType> thenNonDataSelectionPage(@NotNull Supplier<ControllerType> controllerConstructor)
     {
         return thenNonData(SELECTION_PAGE_FXML, controllerConstructor);
     }
@@ -124,7 +123,8 @@ public abstract class SimplePageBuilder<InType, OutType, FinishType> extends Pag
     PageSelectionPageBuilder<? super OutType, FinishType> thenSelect(String prompt);
 
     protected final <ControllerType extends PageSelectionPageController<Object>>
-    @NotNull NonDataPageSelectionPageBuilder<FinishType> thenSelectNonData(String prompt, @Nullable Supplier<ControllerType> controllerConstructorOverride)
+    @NotNull NonDataPageSelectionPageBuilder<FinishType> thenSelectNonData(
+        String prompt, @Nullable Supplier<ControllerType> controllerConstructorOverride)
     {
         SimpleNonDataPageSelectionPage<ControllerType> nextPage = getFrameController().createPage(
             SELECTION_PAGE_FXML, SimpleNonDataPageSelectionPage<ControllerType>::new, controllerConstructorOverride);

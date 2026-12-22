@@ -75,7 +75,7 @@ public abstract class PageSelectionPageBuilder<T, FinishType> extends PageBuilde
         return this.<ControllerType>choice(choiceLabel, fxmlPath, null);
     }
 
-    public final <ControllerType extends NonSupplierPageController<Object>>
+    public final <ControllerType extends NonSupplierPageController<? super Object>>
     @NotNull NonDataPageBuilder<PageSelectionPageBuilder<T, FinishType>> choiceNonData(
         String choiceLabel, @NotNull String fxmlPath, @Nullable Supplier<ControllerType> controllerConstructorOverride)
     {
@@ -85,7 +85,7 @@ public abstract class PageSelectionPageBuilder<T, FinishType> extends PageBuilde
         return new NonDataPageBuilder<>(nextPage, getFrameController(), () -> this);
     }
 
-    public final <ControllerType extends NonSupplierPageController<Object>>
+    public final <ControllerType extends NonSupplierPageController<? super Object>>
     @NotNull NonDataPageBuilder<PageSelectionPageBuilder<T, FinishType>> choiceNonData(String choiceLabel, @NotNull String fxmlPath)
     {
         return this.<ControllerType>choiceNonData(choiceLabel, fxmlPath, null);
@@ -111,4 +111,25 @@ public abstract class PageSelectionPageBuilder<T, FinishType> extends PageBuilde
     PageSelectionPageBuilder<T, FinishType> choiceSubSelect(String choiceLabel, String subprompt, Supplier<ControllerType> controllerConstructorOverride);
 
     public abstract PageSelectionPageBuilder<T, FinishType> choiceSubSelect(String choiceLabel, String subprompt);
+
+    public final <PageType extends Page<? super T, NextOutType>, NextOutType, ControllerType extends SelectionPageController<?, ?>>
+    @NotNull SimplePageBuilder<T,NextOutType, PageSelectionPageBuilder<T,FinishType>> choiceSubSelectionPage(
+        String choiceLabel, @NotNull Function<FXMLLoader, PageType> pageConstructor, @NotNull Supplier<ControllerType> controllerConstructor)
+    {
+        return choice(choiceLabel, SELECTION_PAGE_FXML, pageConstructor, controllerConstructor);
+    }
+
+    public final <ControllerType extends NonSupplierSelectionPageController<T>>
+    @NotNull SimplePageBuilder<T, T, PageSelectionPageBuilder<T,FinishType>> choiceSubSelectionPage(
+        String choiceLabel, @NotNull Supplier<ControllerType> controllerConstructor)
+    {
+        return choice(choiceLabel, SELECTION_PAGE_FXML, controllerConstructor);
+    }
+
+    public final <ControllerType extends NonSupplierSelectionPageController<? super Object>>
+    @NotNull NonDataPageBuilder<PageSelectionPageBuilder<T,FinishType>> choiceNonDataSubSelectionPage(
+        String choiceLabel, @NotNull Supplier<ControllerType> controllerConstructor)
+    {
+        return choiceNonData(choiceLabel, SELECTION_PAGE_FXML, controllerConstructor);
+    }
 }
