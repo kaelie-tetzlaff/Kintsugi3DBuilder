@@ -15,6 +15,7 @@
 
 package kintsugi3d.builder.io;
 
+import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.util.ApplicationFolders;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
@@ -22,10 +23,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashSet;
-import java.util.List;
+import java.util.*;
 import java.util.stream.Collectors;
 
 public final class RecentProjects
@@ -136,7 +134,30 @@ public final class RecentProjects
     {
         List<String> newRecentItems = getRecentProjectFilenames().stream()
             .map(File::new)
-            .filter(File::exists)
+            .filter(file ->
+            {
+               if (file.isFile())
+               {
+                   if (file.getName().toLowerCase(Locale.ROOT).endsWith(".vset"))
+                   {
+                       return true;
+                   }
+                   else
+                   {
+                       try
+                       {
+                           File viewSetFile = Global.io().getViewSetFileForProject(file);
+                           return viewSetFile.isFile();
+                       }
+                       catch (IOException e)
+                       {
+                           return false;
+                       }
+                   }
+               }
+
+               return false;
+            })
             .map(File::getAbsolutePath)
             .collect(Collectors.toList());
 
