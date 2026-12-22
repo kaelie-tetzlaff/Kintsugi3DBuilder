@@ -253,18 +253,20 @@ public final class CLIArgsProcessor
         boolean booleanOptionRegistered = Boolean.parseBoolean(argValue) && tryHandleSpecialBooleanOptions(argName, argValue);
         if (!booleanOptionRegistered)
         {
-            if (RENDER_ARG.equals(argName))
-            {
-                if (argValue != null)
-                {
-                    handleRenderArg(argValue);
-                }
-                else
-                {
-                    logMissingValue(RENDER_ARG);
-                }
-            }
-            else if (!globalOptionRegistered && !specialOptionRegistered)
+            // Render export not fully implemented, see TODO comment below.
+//            if (RENDER_ARG.equals(argName))
+//            {
+//                if (argValue != null)
+//                {
+//                    handleRenderArg(argValue);
+//                }
+//                else
+//                {
+//                    logMissingValue(RENDER_ARG);
+//                }
+//            }
+//            else
+            if (!globalOptionRegistered && !specialOptionRegistered)
             {
                 logUnrecognizedArg(argName);
             }
@@ -355,6 +357,8 @@ public final class CLIArgsProcessor
         }
     }
 
+    // TODO this isn't quite right since it actually opens a render export dialog and isn't fully non-interactive.
+    // TODO It also isn't set up yet to handle bare --render with an option specified as a positional argument.
     private void handleRenderArg(String requestClassName)
     {
         try
