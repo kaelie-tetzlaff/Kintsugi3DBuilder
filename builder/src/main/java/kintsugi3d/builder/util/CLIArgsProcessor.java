@@ -436,19 +436,44 @@ public final class CLIArgsProcessor
             {
                 // Load the current project and recursively set up follow-up requests.
                 List<File> newRemainingProjects = remainingProjects.subList(1, remainingProjects.size());
-                return () -> Global.io().requestLoadExistingProject(remainingProjects.get(0),
-                    () ->
-                    {
-                        // Load succeeded
-                        // Apply project settings to the loaded project.
-                        projectSettingsOverrides.forEach(Global.io().getLoadedViewSet().getProjectSettings()::set);
+                return () ->
+                {
+                    Consumer<Throwable> errorCallback = e -> handleError(e,
+                        getNextTask(null, newRemainingProjects, remainingRequestMethods));
 
-                        // Run all request methods.
-                        getNextTask(remainingProjects.get(0), newRemainingProjects, remainingRequestMethods).run();
-                    },
-                    // Load did not succeed; log the error and skip ahead to the next project.
-                    e -> handleError(e,
-                        getNextTask(null, newRemainingProjects, remainingRequestMethods)));
+                    Global.io().requestLoadExistingProject(remainingProjects.get(0),
+                        () ->
+                        {
+                            GeneralSettingsModel currentProjectSettings = Global.io().getLoadedViewSet().getProjectSettings();
+
+                            // Special case for when infinite light source changed -> need to recalibrate light intensity.
+                            Object infiniteLightSourcesOverride = projectSettingsOverrides.get(
+                                GeneralSettingsModel.getCanonicalName("infiniteLightSources"));
+                            boolean needsRecalibration = infiniteLightSourcesOverride != null &&
+                                !infiniteLightSourcesOverride.equals(
+                                    currentProjectSettings.get("infiniteLightSources", Boolean.class));
+
+                            // Load succeeded
+                            // Apply project settings to the loaded project.
+                            projectSettingsOverrides.forEach(currentProjectSettings::set);
+
+                            // Run all request methods.
+                            Runnable nextTask = getNextTask(remainingProjects.get(0), newRemainingProjects, remainingRequestMethods);
+
+                            if (needsRecalibration)
+                            {
+                                // If recalibration fails, treat it the same as if the load failed.
+                                // On success, proceed to the next task that would have been run if recalibration wasn't needed.
+                                Global.io().recalibrateLightIntensity(nextTask, errorCallback);
+                            }
+                            else
+                            {
+                                nextTask.run();
+                            }
+                        },
+                        // Load did not succeed; log the error and skip ahead to the next project.
+                        errorCallback);
+                };
             }
         }
         else if (remainingRequestMethods.isEmpty())
