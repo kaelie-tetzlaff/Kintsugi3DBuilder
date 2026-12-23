@@ -49,15 +49,22 @@ public final class FileHelper
     public static File @NotNull [] listNonJunkFilesOrThrow(@NotNull File directory, @NotNull FileFilter filter)
         throws IOException
     {
-        // Filter out known junk files and macOS metadata files.
-        File[] files = tryListNonJunkFiles(directory, filter);
-        if (files == null)
+        if (isRealDirectory(directory))
         {
-            throw new IOException("An error occurred while listing files in directory: " + directory.getAbsolutePath());
+            // Filter out known junk files and macOS metadata files.
+            File[] files = tryListNonJunkFiles(directory, filter);
+            if (files == null)
+            {
+                throw new IOException("An error occurred while listing files in directory: " + directory.getAbsolutePath());
+            }
+            else
+            {
+                return files;
+            }
         }
         else
         {
-            return files;
+            throw new IOException("Expected a real directory: " + directory.getAbsolutePath());
         }
     }
 
