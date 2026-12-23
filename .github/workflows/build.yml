@@ -207,7 +207,8 @@ jobs:
         shell: bash
         run: |
           BASE=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)
-          VERSION="$BASE-snapshot.$(date +%Y%m%d).${GITHUB_SHA::7}"
+          CDATE=$(git show -s --format=%cs "$GITHUB_SHA")
+          VERSION="$BASE-snapshot.$CDATE.${GITHUB_SHA::7}"
           mvn versions:set -DnewVersion="$VERSION" versions:commit
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
