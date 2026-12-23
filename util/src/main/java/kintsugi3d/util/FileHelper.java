@@ -234,6 +234,9 @@ public final class FileHelper
         {
             safeDeleteJunkFiles(directory, containingDirectory);
             safeDelete(directory, containingDirectory);
+
+            // Also delete the potential macOS metadata file (._filename) that may exist in the directory.
+            safeDeleteMacOSMetadata(directory,  containingDirectory);
         }
         else
         {
