@@ -201,6 +201,15 @@ jobs:
           
           find "$MESA_PREFIX" -name 'libOSMesa*.dylib' -exec ls -l {} \;
 
+      - name: Stamp snapshot version
+        id: snapshot-version
+        if: github.ref_type == 'branch' && github.ref_name == 'main'
+        run: |
+          BASE=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)
+          VERSION="$BASE-snapshot.$(date +%Y%m%d).${GITHUB_SHA::7}"
+          mvn versions:set -DnewVersion="$VERSION" versions:commit
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Maven build and install (without tests)
         run: mvn --batch-mode --update-snapshots "-Daether.connector.http.retryHandler.count=5" install "-DskipTests" "-Dcompliance.skip=true"
 
@@ -628,6 +637,19 @@ jobs:
             "Viewer (DMG)" 30 false "" false
 
           echo "All macOS smoke tests passed successfully."
+
+      - name: Upload snapshot build
+        shell: bash
+        if: github.ref_type == 'branch' && github.ref_name == 'main'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
+            gh release upload ${{ github.ref_name }} ${{ steps.build-dir.outputs.BUILD_DIR }}/${{ matrix.artifact }} --clobber
+          else
+            printf 'Built from main at %s.\n%s\n' "${{ github.sha }}" '${{ github.event.head_commit.message }}' > notes.txt
+            gh release create ${{ github.ref_name }} ${{ steps.build-dir.outputs.BUILD_DIR }}/${{ matrix.artifact }} -t "Snapshot ${{ steps.snapshot-version.outputs.version }}" -F notes.txt --prerelease
+          fi
 
       - name: Upload release
         shell: bash
