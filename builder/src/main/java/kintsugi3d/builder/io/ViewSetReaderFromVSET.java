@@ -34,6 +34,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.regex.Pattern;
 
 /**
  * Handles loading view sets from the VSET text file format
@@ -43,6 +44,8 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
     private static final Logger LOG = LoggerFactory.getLogger(ViewSetReaderFromVSET.class);
 
     private static final ViewSetReaderFromVSET INSTANCE = new ViewSetReaderFromVSET();
+
+    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
     public static ViewSetReaderFromVSET getInstance()
     {
@@ -371,7 +374,8 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                                 // boolean setting
                                 // use nextLine rather than next so that in the case of a premature line break,
                                 // it doesn't suppress the next line in the file.
-                                settings.set(name, Boolean.parseBoolean(scanner.nextLine().trim()));
+                                String next = WHITESPACE.split(scanner.nextLine().trim())[0]; // Only take the first token on the line
+                                settings.set(name, Boolean.parseBoolean(next.substring(0, Math.min(5, next.length())).trim()));
                             }
                             else if (Number.class.isAssignableFrom(type))
                             {
@@ -399,7 +403,7 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
                             {
                                 // use nextLine rather than next so that in the case of a premature line break,
                                 // it doesn't suppress the next line in the file.
-                                String next = scanner.nextLine().trim();
+                                String next = WHITESPACE.split(scanner.nextLine().trim())[0]; // Only take the first token on the line
                                 try
                                 {
                                     @SuppressWarnings({"unchecked", "rawtypes"})
