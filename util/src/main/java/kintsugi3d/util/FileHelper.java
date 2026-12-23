@@ -27,6 +27,7 @@ import java.nio.file.*;
 import java.nio.file.DirectoryStream.Filter;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 public final class FileHelper
@@ -235,8 +236,13 @@ public final class FileHelper
             safeDeleteJunkFiles(directory, containingDirectory);
             safeDelete(directory, containingDirectory);
 
-            // Also delete the potential macOS metadata file (._filename) that may exist in the directory.
-            safeDeleteMacOSMetadata(directory,  containingDirectory);
+            // Just skip metadata if the directory is the same as the containing directory
+            // (and thus we don't have permission to delete the metadata that lives outside the directory).
+            if (!Objects.equals(directory, containingDirectory))
+            {
+                // Also delete the potential macOS metadata file (._filename) that may exist in the directory.
+                safeDeleteMacOSMetadata(directory,  containingDirectory);
+            }
         }
         else
         {
