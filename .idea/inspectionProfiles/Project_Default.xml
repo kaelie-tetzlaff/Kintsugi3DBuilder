@@ -1,8 +1,8 @@
 <component name="InspectionProjectProfileManager">
   <profile version="1.0">
     <option name="myName" value="Project Default" />
-    <inspection_tool class="9d0253f6-ab1e-3ad9-93a5-21d05acffa77" enabled="true" level="WARNING" enabled_by_default="false">
-      <scope name="Production" level="WARNING" enabled="true" />
+    <inspection_tool class="9d0253f6-ab1e-3ad9-93a5-21d05acffa77" enabled="true" level="WARNING" enabled_by_default="true">
+      <scope name="Tests" level="WARNING" enabled="false" />
     </inspection_tool>
     <inspection_tool class="AbsoluteAlignmentInUserInterface" enabled="false" level="WEAK WARNING" enabled_by_default="false" />
     <inspection_tool class="AbstractClassNamingConvention" enabled="true" level="WARNING" enabled_by_default="true">

@@ -28,6 +28,10 @@ profile:
         - "scope#file[fx]:src/main/java/kintsugi3d/fx/controllers//*"
         - "scope#file[fx]:src/main/java/kintsugi3d/fx/core/MainWindowController.java"
         - "scope#file[fx]:src/main/java/kintsugi3d/fx/core/WelcomeWindowController.java"
+    - inspection: DeleteRecursive
+      ignore:
+        # Suppress warnings about recursive deletion on tests
+        - "scope#test:**"
 failureConditions:
   severityThresholds:
     critical: 0   # any Critical problem (ERROR) fails the build job
