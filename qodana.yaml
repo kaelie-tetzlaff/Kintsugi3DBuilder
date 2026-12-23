@@ -31,7 +31,7 @@ profile:
     - inspection: DeleteRecursive
       ignore:
         # Suppress warnings about recursive deletion on tests
-        - "scope#file[*]:src/test/*//*"
+        - "scope#file[*]:src/test//*"
 failureConditions:
   severityThresholds:
     critical: 0   # any Critical problem (ERROR) fails the build job
