@@ -651,8 +651,8 @@ jobs:
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" "$ARTIFACT_PATH" --clobber
           else
-            git fetch --tags --quiet   # with fetch-depth: 0
-            PREV=$(git describe --tags --match 'v*.*.*-snapshot-*' --abbrev=0 2>/dev/null || true)
+            git fetch --tags --quiet   # requires fetch-depth: 0 from above
+            PREV=$(git describe --tags --match 'v*.*.*-snapshot.*' --abbrev=0 2>/dev/null || true)
             if [ -n "$PREV" ]; then
               BASE_ARGS=(--generate-notes --notes-start-tag "$PREV")
             else
@@ -677,7 +677,7 @@ jobs:
           if gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
             gh release upload ${{ github.ref_name }} "$ARTIFACT_PATH" --clobber
           else
-            git fetch --tags --quiet   # with fetch-depth: 0
+            git fetch --tags --quiet   # requires fetch-depth: 0 from above
             PREV=$(git tag -l --merged "$GITHUB_SHA" --sort=-v:refname 'v*' | grep -Ev -- '-snapshot|-rc' | head -1)
             if [ -n "$PREV" ]; then
               BASE_ARGS=(--generate-notes --notes-start-tag "$PREV")
