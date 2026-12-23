@@ -644,11 +644,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
-            gh release upload ${{ github.ref_name }} ${{ steps.build-dir.outputs.BUILD_DIR }}/${{ matrix.artifact }} --clobber
+          if gh release view "${{ steps.snapshot-version.outputs.version }}" >/dev/null 2>&1; then
+            gh release upload "${{ steps.snapshot-version.outputs.version }}" ${{ steps.build-dir.outputs.BUILD_DIR }}/${{ matrix.artifact }} --clobber
           else
             printf 'Built from main at %s.\n%s\n' "${{ github.sha }}" '${{ github.event.head_commit.message }}' > notes.txt
-            gh release create ${{ github.ref_name }} ${{ steps.build-dir.outputs.BUILD_DIR }}/${{ matrix.artifact }} -t "Snapshot ${{ steps.snapshot-version.outputs.version }}" -F notes.txt --prerelease
+            gh release create "${{ steps.snapshot-version.outputs.version }}" ${{ steps.build-dir.outputs.BUILD_DIR }}/${{ matrix.artifact }} -t "Snapshot ${{ steps.snapshot-version.outputs.version }}" -F notes.txt --prerelease
           fi
 
       - name: Upload release
