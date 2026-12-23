@@ -992,30 +992,30 @@
         <constraint name="__context__" within="" contains="" />
         <constraint name="out" nameOfExprType="java\.io\.Writer|java\.io\.PrintStream" exprTypeWithinHierarchy="true" within="" contains="" />
       </replaceConfiguration>
-      <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" text="$out$.println(&quot;&quot;)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="$out$.print('\n')">
+      <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" suppressId="PlatformDependentLineSeparatorMethod" text="$out$.println(&quot;&quot;)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="$out$.print('\n')">
         <constraint name="__context__" within="" contains="" />
         <constraint name="out" nameOfExprType="java\.io\.Writer|java\.io\.PrintStream" exprTypeWithinHierarchy="true" within="" contains="" />
       </replaceConfiguration>
-      <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" text="$out$.println('$content$')" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="$out$.print(&quot;$content$\n&quot;)">
+      <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" suppressId="PlatformDependentLineSeparatorMethod" text="$out$.println('$content$')" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="$out$.print(&quot;$content$\n&quot;)">
         <constraint name="__context__" within="" contains="" />
         <constraint name="out" nameOfExprType="java\.io\.Writer|java\.io\.PrintStream" exprTypeWithinHierarchy="true" within="" contains="" />
         <constraint name="content" within="" contains="" />
       </replaceConfiguration>
-      <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" text="$out$.println(&quot;$content$&quot;)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="$out$.print(&quot;$content$\n&quot;)">
+      <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" suppressId="PlatformDependentLineSeparatorMethod" text="$out$.println(&quot;$content$&quot;)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="$out$.print(&quot;$content$\n&quot;)">
         <constraint name="__context__" within="" contains="" />
         <constraint name="out" nameOfExprType="java\.io\.Writer|java\.io\.PrintStream" exprTypeWithinHierarchy="true" within="" contains="" />
         <constraint name="content" regexp=".+" within="" contains="" />
       </replaceConfiguration>
-      <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" text="$out$.println($str$)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="$out$.print($str$ + &quot;\n&quot;)">
+      <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" suppressId="PlatformDependentLineSeparatorMethod" text="$out$.println($str$)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="$out$.print($str$ + &quot;\n&quot;)">
         <constraint name="__context__" within="" contains="" />
         <constraint name="out" nameOfExprType="java\.io\.Writer|java\.io\.PrintStream" exprTypeWithinHierarchy="true" within="" contains="" />
         <constraint name="str" regexp="^&quot;(\\.|[^&quot;])*&quot;$" negateName="true" within="" contains="" />
       </replaceConfiguration>
-      <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" text="$out$.newLine()" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="$out$.write('\n')">
+      <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" suppressId="PlatformDependentLineSeparatorMethod" text="$out$.newLine()" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="$out$.write('\n')">
         <constraint name="__context__" within="" contains="" />
         <constraint name="out" within="" contains="" />
       </replaceConfiguration>
-      <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" text="System.lineSeparator()" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="&quot;\n&quot;">
+      <replaceConfiguration name="Call to method with platform-dependent line separators" uuid="4784f4c3-8b84-3df6-ab80-0cd6464f2d6b" suppressId="PlatformDependentLineSeparatorMethod" text="System.lineSeparator()" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="&quot;\n&quot;">
         <constraint name="__context__" within="" contains="" />
       </replaceConfiguration>
       <searchConfiguration name="Call to Objects.requireNonNull without custom message" uuid="2d83b1de-0a85-3a42-b6d4-9d1e69697df5" suppressId="RequireNonNullWithoutCustomMessage" text="Objects.requireNonNull($obj$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
@@ -1026,16 +1026,16 @@
         <constraint name="__context__" within="" contains="" />
         <constraint name="directory" within="" contains="" />
       </searchConfiguration>
-      <searchConfiguration name="Use of FileHelper.safeDeleteRecursive in production code" text="FileHelper.safeDeleteRecursive($directory$, $containingDirectory$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+      <searchConfiguration name="Use of FileHelper.safeDeleteRecursive in production code" suppressId="DeleteRecursive" text="FileHelper.safeDeleteRecursive($directory$, $containingDirectory$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
         <constraint name="directory" within="" contains="" />
         <constraint name="containingDirectory" within="" contains="" />
       </searchConfiguration>
-      <searchConfiguration name="Use of FileHelper.safeDeleteRecursive in production code" text="FileHelper.trySafeDeleteRecursive($directory$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+      <searchConfiguration name="Use of FileHelper.safeDeleteRecursive in production code" suppressId="DeleteRecursive" text="FileHelper.trySafeDeleteRecursive($directory$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
         <constraint name="directory" within="" contains="" />
       </searchConfiguration>
-      <searchConfiguration name="Use of FileHelper.safeDeleteRecursive in production code" text="FileHelper.trySafeDeleteRecursive($directory$, $containingDirectory$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+      <searchConfiguration name="Use of FileHelper.safeDeleteRecursive in production code" suppressId="DeleteRecursive" text="FileHelper.trySafeDeleteRecursive($directory$, $containingDirectory$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
         <constraint name="directory" within="" contains="" />
         <constraint name="containingDirectory" within="" contains="" />
@@ -1043,26 +1043,26 @@
       <searchConfiguration name="Use of non-reproducible random number generation" suppressId="RandomNumberGeneration" text="java.security.SecureRandom" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
       </searchConfiguration>
-      <searchConfiguration name="Use of non-reproducible random number generation" text="new java.util.Random()" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+      <searchConfiguration name="Use of non-reproducible random number generation" suppressId="RandomNumberGeneration" text="new java.util.Random()" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
       </searchConfiguration>
-      <searchConfiguration name="Use of non-reproducible random number generation" text="Math.random()" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+      <searchConfiguration name="Use of non-reproducible random number generation" suppressId="RandomNumberGeneration" text="Math.random()" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
       </searchConfiguration>
-      <searchConfiguration name="Use of non-reproducible random number generation" text="StrictMath.random()" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+      <searchConfiguration name="Use of non-reproducible random number generation" suppressId="RandomNumberGeneration" text="StrictMath.random()" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
       </searchConfiguration>
-      <searchConfiguration name="Use of non-reproducible random number generation" text="java.util.concurrent.ThreadLocalRandom" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+      <searchConfiguration name="Use of non-reproducible random number generation" suppressId="RandomNumberGeneration" text="java.util.concurrent.ThreadLocalRandom" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
       </searchConfiguration>
-      <searchConfiguration name="Use of non-reproducible random number generation" text="new java.util.SplittableRandom()" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+      <searchConfiguration name="Use of non-reproducible random number generation" suppressId="RandomNumberGeneration" text="new java.util.SplittableRandom()" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
       </searchConfiguration>
-      <searchConfiguration name="Use of non-reproducible random number generation" text="Collections.shuffle($list$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+      <searchConfiguration name="Use of non-reproducible random number generation" suppressId="RandomNumberGeneration" text="Collections.shuffle($list$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
         <constraint name="list" within="" contains="" />
       </searchConfiguration>
-      <searchConfiguration name="Use of non-reproducible random number generation" text="Collections.shuffle($list$, $random$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+      <searchConfiguration name="Use of non-reproducible random number generation" suppressId="RandomNumberGeneration" text="Collections.shuffle($list$, $random$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
         <constraint name="list" within="" contains="" />
         <constraint name="random" within="" contains="" />
@@ -1071,15 +1071,15 @@
         <constraint name="__context__" within="" contains="" />
         <constraint name="file" nameOfExprType="java\.io\.File" within="" contains="" />
       </searchConfiguration>
-      <searchConfiguration name="Use of raw delete method" uuid="3c1b7976-b8e2-38b8-b2eb-d65adff619b0" text="$file$.deleteOnExit()" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+      <searchConfiguration name="Use of raw delete method" uuid="3c1b7976-b8e2-38b8-b2eb-d65adff619b0" suppressId="UnvalidatedDelete" text="$file$.deleteOnExit()" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
         <constraint name="file" nameOfExprType="java\.io\.File" within="" contains="" />
       </searchConfiguration>
-      <searchConfiguration name="Use of raw delete method" uuid="3c1b7976-b8e2-38b8-b2eb-d65adff619b0" text="java.nio.file.Files.delete($path$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+      <searchConfiguration name="Use of raw delete method" uuid="3c1b7976-b8e2-38b8-b2eb-d65adff619b0" suppressId="UnvalidatedDelete" text="java.nio.file.Files.delete($path$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
         <constraint name="path" nameOfExprType="java\.nio\.file\.Path" within="" contains="" />
       </searchConfiguration>
-      <searchConfiguration name="Use of raw delete method" uuid="3c1b7976-b8e2-38b8-b2eb-d65adff619b0" text="java.nio.file.Files.deleteIfExists($path$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+      <searchConfiguration name="Use of raw delete method" uuid="3c1b7976-b8e2-38b8-b2eb-d65adff619b0" suppressId="UnvalidatedDelete" text="java.nio.file.Files.deleteIfExists($path$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
         <constraint name="path" nameOfExprType="java\.nio\.file\.Path" within="" contains="" />
       </searchConfiguration>
@@ -1087,82 +1087,82 @@
         <constraint name="__context__" within="" contains="" />
         <constraint name="file" nameOfExprType="java\.io\.File" within="" contains="" />
       </replaceConfiguration>
-      <replaceConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" text="$file$.listFiles($filter$)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="FileHelper.tryListNonJunkFiles($file$, $filter$)">
+      <replaceConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" suppressId="RawFileList" text="$file$.listFiles($filter$)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="FileHelper.tryListNonJunkFiles($file$, $filter$)">
         <constraint name="__context__" within="" contains="" />
         <constraint name="file" nameOfExprType="java\.io\.File" within="" contains="" />
         <constraint name="filter" nameOfExprType="java\.io\.FileFilter" within="" contains="" />
       </replaceConfiguration>
-      <replaceConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" text="$file$.listFiles()" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="kintsugi3d.util.FileHelper.listNonJunkFilesOrThrow($file$)">
+      <replaceConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" suppressId="RawFileList" text="$file$.listFiles()" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="kintsugi3d.util.FileHelper.listNonJunkFilesOrThrow($file$)">
         <constraint name="__context__" within="" contains="" />
         <constraint name="file" nameOfExprType="java\.io\.File" within="" contains="" />
       </replaceConfiguration>
-      <replaceConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" text="$file$.listFiles($filter$)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="kintsugi3d.util.FileHelper.listNonJunkFilesOrThrow($file$, $filter$)">
+      <replaceConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" suppressId="RawFileList" text="$file$.listFiles($filter$)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="kintsugi3d.util.FileHelper.listNonJunkFilesOrThrow($file$, $filter$)">
         <constraint name="__context__" within="" contains="" />
         <constraint name="file" nameOfExprType="java\.io\.File" within="" contains="" />
         <constraint name="filter" nameOfExprType="java\.io\.FileFilter" within="" contains="" />
       </replaceConfiguration>
-      <searchConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" text="$file$.listFiles($filter$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+      <searchConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" suppressId="RawFileList" text="$file$.listFiles($filter$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
         <constraint name="file" nameOfExprType="java\.io\.File" within="" contains="" />
         <constraint name="filter" within="" contains="" />
       </searchConfiguration>
-      <searchConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" text="$file$.list()" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+      <searchConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" suppressId="RawFileList" text="$file$.list()" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
         <constraint name="file" nameOfExprType="java\.io\.File" within="" contains="" />
       </searchConfiguration>
-      <searchConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" text="$file$.list($filter$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+      <searchConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" suppressId="RawFileList" text="$file$.list($filter$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
         <constraint name="file" nameOfExprType="java\.io\.File" within="" contains="" />
         <constraint name="filter" within="" contains="" />
       </searchConfiguration>
-      <replaceConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" text="Files.walk($path$)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="kintsugi3d.util.FileHelper.walkNonJunkFiles($path$)">
+      <replaceConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" suppressId="RawFileList" text="Files.walk($path$)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="kintsugi3d.util.FileHelper.walkNonJunkFiles($path$)">
         <constraint name="__context__" within="" contains="" />
         <constraint name="path" within="" contains="" />
       </replaceConfiguration>
-      <replaceConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" text="Files.walk($path$, $a$)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="kintsugi3d.util.FileHelper.walkNonJunkFiles($path$, $a$)">
+      <replaceConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" suppressId="RawFileList" text="Files.walk($path$, $a$)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="kintsugi3d.util.FileHelper.walkNonJunkFiles($path$, $a$)">
         <constraint name="__context__" within="" contains="" />
         <constraint name="path" within="" contains="" />
         <constraint name="a" within="" contains="" />
       </replaceConfiguration>
-      <replaceConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" text="Files.walk($path$, $a$, $b$)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="kintsugi3d.util.FileHelper.walkNonJunkFiles($path$, $a$, $b$)">
+      <replaceConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" suppressId="RawFileList" text="Files.walk($path$, $a$, $b$)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="kintsugi3d.util.FileHelper.walkNonJunkFiles($path$, $a$, $b$)">
         <constraint name="__context__" within="" contains="" />
         <constraint name="path" within="" contains="" />
         <constraint name="a" within="" contains="" />
         <constraint name="b" within="" contains="" />
       </replaceConfiguration>
-      <replaceConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" text="java.nio.file.Files.newDirectoryStream($path$)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="kintsugi3d.util.FileHelper.newNonJunkDirectoryStream($path$)">
+      <replaceConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" suppressId="RawFileList" text="java.nio.file.Files.newDirectoryStream($path$)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="kintsugi3d.util.FileHelper.newNonJunkDirectoryStream($path$)">
         <constraint name="__context__" within="" contains="" />
         <constraint name="path" within="" contains="" />
       </replaceConfiguration>
-      <replaceConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" text="java.nio.file.Files.newDirectoryStream($path$, $filter$)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="kintsugi3d.util.FileHelper.newNonJunkDirectoryStream($path$, $filter$)">
+      <replaceConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" suppressId="RawFileList" text="java.nio.file.Files.newDirectoryStream($path$, $filter$)" recursive="false" caseInsensitive="false" type="JAVA" pattern_context="default" reformatAccordingToStyle="false" shortenFQN="false" replacement="kintsugi3d.util.FileHelper.newNonJunkDirectoryStream($path$, $filter$)">
         <constraint name="__context__" within="" contains="" />
         <constraint name="path" within="" contains="" />
         <constraint name="filter" within="" contains="" />
         <variableDefinition name="filter" />
       </replaceConfiguration>
-      <searchConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" text="java.nio.file.Files.list($path$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+      <searchConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" suppressId="RawFileList" text="java.nio.file.Files.list($path$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
         <constraint name="path" within="" contains="" />
       </searchConfiguration>
-      <searchConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" text="java.nio.file.Files.find($start$, $maxDepth$, $predicate$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+      <searchConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" suppressId="RawFileList" text="java.nio.file.Files.find($start$, $maxDepth$, $predicate$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
         <constraint name="start" within="" contains="" />
         <constraint name="maxDepth" within="" contains="" />
         <constraint name="predicate" within="" contains="" />
       </searchConfiguration>
-      <searchConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" text="java.nio.file.Files.walkFileTree($start$, $options$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+      <searchConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" suppressId="RawFileList" text="java.nio.file.Files.walkFileTree($start$, $options$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
         <constraint name="start" within="" contains="" />
         <constraint name="options" within="" contains="" />
       </searchConfiguration>
-      <searchConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" text="java.nio.file.Files.walkFileTree($path$, $options$, $depth$, $visitor$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+      <searchConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" suppressId="RawFileList" text="java.nio.file.Files.walkFileTree($path$, $options$, $depth$, $visitor$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
         <constraint name="path" within="" contains="" />
         <constraint name="visitor" within="" contains="" />
         <constraint name="depth" within="" contains="" />
         <constraint name="options" within="" contains="" />
       </searchConfiguration>
-      <searchConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" text="java.nio.file.SecureDirectoryStream.newDirectoryStream($path$, $options$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+      <searchConfiguration name="Use of raw File.list() / File.listFiles() or similar operations" uuid="074ae266-9761-3ec8-a050-38b43dbbde07" suppressId="RawFileList" text="java.nio.file.SecureDirectoryStream.newDirectoryStream($path$, $options$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
         <constraint name="options" within="" contains="" />
         <constraint name="path" within="" contains="" />
