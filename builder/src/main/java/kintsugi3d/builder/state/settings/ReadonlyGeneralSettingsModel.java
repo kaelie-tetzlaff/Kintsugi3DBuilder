@@ -66,38 +66,40 @@ public interface ReadonlyGeneralSettingsModel extends Iterable<Setting>
         return exists(name) && settingType.isAssignableFrom(getType(name));
     }
 
+    <T> @NotNull T getNotNull(String name, @NotNull Class<T> settingType);
+
     default boolean getBoolean(String name)
     {
-        return get(name, Boolean.class);
+        return getNotNull(name, Boolean.class);
     }
 
     default byte getByte(String name)
     {
-        return get(name, Number.class).byteValue();
+        return getNotNull(name, Number.class).byteValue();
     }
 
     default short getShort(String name)
     {
-        return get(name, Number.class).shortValue();
+        return getNotNull(name, Number.class).shortValue();
     }
 
     default int getInt(String name)
     {
-        return get(name, Number.class).intValue();
+        return getNotNull(name, Number.class).intValue();
     }
 
     default long getLong(String name)
     {
-        return get(name, Number.class).longValue();
+        return getNotNull(name, Number.class).longValue();
     }
 
     default float getFloat(String name)
     {
-        return get(name, Number.class).floatValue();
+        return getNotNull(name, Number.class).floatValue();
     }
 
     default double getDouble(String name)
     {
-        return get(name, Number.class).doubleValue();
+        return getNotNull(name, Number.class).doubleValue();
     }
 }

@@ -20,6 +20,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 
 public abstract class GeneralSettingsModelBase implements GeneralSettingsModel
 {
@@ -53,6 +54,12 @@ public abstract class GeneralSettingsModelBase implements GeneralSettingsModel
         }
 
         throw new NoSuchElementException("No setting called \"" + name + "\" exists that can be cast to type " + settingType);
+    }
+
+    @Override
+    public final <T> @NotNull T getNotNull(String name, @NotNull Class<T> settingType)
+    {
+        return Objects.requireNonNull(get(name, settingType), "Setting \"" + name + "\" is null, but a non-null value was expected.");
     }
 
     @Override

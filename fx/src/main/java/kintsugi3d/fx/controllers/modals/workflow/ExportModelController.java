@@ -75,7 +75,7 @@ public class ExportModelController extends ProjectSettingsControllerBase
 
         // Set initial value from defaultSettings
         exportTypeComboBox.setValue(getLocalSettingsModel().get("exportType", ExportType.class));
-        objFileChooser.getExtensionFilters().setAll(getLocalSettingsModel().get("exportType", ExportType.class).getFilter());
+        objFileChooser.getExtensionFilters().setAll(getLocalSettingsModel().getNotNull("exportType", ExportType.class).getFilter());
 
         // Friendly display name
         exportTypeComboBox.setConverter(new ExportTypeStringConverter());

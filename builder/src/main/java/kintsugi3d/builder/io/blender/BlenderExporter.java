@@ -80,7 +80,7 @@ public class BlenderExporter extends MaterialExporter
         List<String> command = new ArrayList<>(8);
 
         // Get blender from settings
-        File blenderLocation = new File(Global.state().getSettingsModel().get("blenderLocation", String.class));
+        File blenderLocation = new File(Global.state().getSettingsModel().getNotNull("blenderLocation", String.class));
         if (!blenderLocation.exists() || !blenderLocation.canExecute())
         {
             // Delete "corrupt" files
