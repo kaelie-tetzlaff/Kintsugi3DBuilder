@@ -221,6 +221,31 @@
                 <usdz-exporter.os>linux</usdz-exporter.os>
             </properties>
         </profile>
+        <profile>
+            <!-- copy test files for use locally by IntelliJ run configs -->
+            <id>test-workspace</id>
+            <build><plugins>
+                <plugin>
+                    <artifactId>maven-resources-plugin</artifactId>
+                    <executions>
+                        <execution>
+                            <id>copy-test-workspace</id>
+                            <phase>none</phase>
+                            <goals><goal>copy-resources</goal></goals>
+                            <configuration>
+                                <outputDirectory>${project.basedir}/test-output</outputDirectory>
+                                <resources>
+                                    <resource>
+                                        <directory>${project.basedir}/app/src/test/resources</directory>
+                                        <filtering>false</filtering>
+                                    </resource>
+                                </resources>
+                            </configuration>
+                        </execution>
+                    </executions>
+                </plugin>
+            </plugins></build>
+        </profile>
     </profiles>
     <dependencies>
         <dependency>

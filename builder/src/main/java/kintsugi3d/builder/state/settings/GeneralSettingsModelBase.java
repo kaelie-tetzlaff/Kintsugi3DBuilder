@@ -20,6 +20,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 
 public abstract class GeneralSettingsModelBase implements GeneralSettingsModel
 {
@@ -41,18 +42,24 @@ public abstract class GeneralSettingsModelBase implements GeneralSettingsModel
 
     @SuppressWarnings("unchecked")
     @Override
-    public final <T> @NotNull T get(String name, @NotNull Class<T> settingType)
+    public final <T> @Nullable T get(String name, @NotNull Class<T> settingType)
     {
         if (exists(name))
         {
             Object value = getUnchecked(name);
-            if (value != null && settingType.isAssignableFrom(value.getClass()))
+            if (value == null || settingType.isAssignableFrom(value.getClass()))
             {
                 return (T) value;
             }
         }
 
         throw new NoSuchElementException("No setting called \"" + name + "\" exists that can be cast to type " + settingType);
+    }
+
+    @Override
+    public final <T> @NotNull T getNotNull(String name, @NotNull Class<T> settingType)
+    {
+        return Objects.requireNonNull(get(name, settingType), "Setting \"" + name + "\" is null, but a non-null value was expected.");
     }
 
     @Override

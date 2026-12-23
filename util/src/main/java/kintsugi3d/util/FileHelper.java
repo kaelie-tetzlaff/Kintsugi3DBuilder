@@ -27,6 +27,7 @@ import java.nio.file.*;
 import java.nio.file.DirectoryStream.Filter;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 public final class FileHelper
@@ -49,15 +50,22 @@ public final class FileHelper
     public static File @NotNull [] listNonJunkFilesOrThrow(@NotNull File directory, @NotNull FileFilter filter)
         throws IOException
     {
-        // Filter out known junk files and macOS metadata files.
-        File[] files = tryListNonJunkFiles(directory, filter);
-        if (files == null)
+        if (isRealDirectory(directory))
         {
-            throw new IOException("An error occurred while listing files in directory: " + directory.getAbsolutePath());
+            // Filter out known junk files and macOS metadata files.
+            File[] files = tryListNonJunkFiles(directory, filter);
+            if (files == null)
+            {
+                throw new IOException("An error occurred while listing files in directory: " + directory.getAbsolutePath());
+            }
+            else
+            {
+                return files;
+            }
         }
         else
         {
-            return files;
+            throw new IOException("Expected a real directory: " + directory.getAbsolutePath());
         }
     }
 
@@ -227,6 +235,14 @@ public final class FileHelper
         {
             safeDeleteJunkFiles(directory, containingDirectory);
             safeDelete(directory, containingDirectory);
+
+            // Just skip metadata if the directory is the same as the containing directory
+            // (and thus we don't have permission to delete the metadata that lives outside the directory).
+            if (!Objects.equals(directory, containingDirectory))
+            {
+                // Also delete the potential macOS metadata file (._filename) that may exist in the directory.
+                safeDeleteMacOSMetadata(directory,  containingDirectory);
+            }
         }
         else
         {
@@ -305,6 +321,78 @@ public final class FileHelper
         {
             LOG.error("Could not delete empty directory in {}: {}", containingDirectory, directory, e);
             return false;
+        }
+    }
+
+    /**
+     * Although this method contains a safeguard against runaway deletion via symlinks, etc.,
+     * it should still be used with caution and avoided in production code that will run on a user's machine.
+     * @param directory
+     * @throws IOException
+     */
+    @SuppressWarnings("DeleteRecursive")
+    public static void safeDeleteRecursive(
+        @SuppressWarnings("ParameterNameDiffersFromOverriddenParameter") File directory)
+        throws IOException
+    {
+        safeDeleteRecursive(directory, directory);
+    }
+
+    /**
+     * Although this method contains a safeguard against runaway deletion via symlinks, etc.,
+     * it should still be used with caution and avoided in production code that will run on a user's machine.
+     * @param directory
+     * @param containingDirectory
+     * @throws IOException
+     */
+    @SuppressWarnings("DeleteRecursive")
+    public static void safeDeleteRecursive(File directory, File containingDirectory) throws IOException
+    {
+        File[] files = listNonJunkFilesOrThrow(directory);
+
+        for (File file : files)
+        {
+            if (file.isFile())
+            {
+                safeDeleteFile(file, containingDirectory);
+            }
+            else
+            {
+                safeDeleteRecursive(file, containingDirectory);
+            }
+        }
+
+        safeDeleteDirectory(directory, containingDirectory);
+    }
+
+    /**
+     * Although this method contains a safeguard against runaway deletion via symlinks, etc.,
+     * it should still be used with caution and avoided in production code that will run on a user's machine.
+     * @param directory
+     */
+    @SuppressWarnings("DeleteRecursive")
+    public static void trySafeDeleteRecursive(
+        @SuppressWarnings("ParameterNameDiffersFromOverriddenParameter") File directory)
+    {
+        trySafeDeleteRecursive(directory, directory);
+    }
+
+    /**
+     * Although this method contains a safeguard against runaway deletion via symlinks, etc.,
+     * it should still be used with caution and avoided in production code that will run on a user's machine.
+     * @param directory
+     * @param containingDirectory
+     */
+    @SuppressWarnings("DeleteRecursive")
+    public static void trySafeDeleteRecursive(File directory, File containingDirectory)
+    {
+        try
+        {
+            safeDeleteRecursive(directory, containingDirectory);
+        }
+        catch (IOException e)
+        {
+            LOG.error("Could not delete directory recursively in {}: {}", containingDirectory, directory, e);
         }
     }
 }

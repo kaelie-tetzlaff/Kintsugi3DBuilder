@@ -49,7 +49,7 @@ z exportLODEnabled false
 z minNormalDamping 1.0
 z edgeProximityCutoff 0.01
 z basisCount 8
-z exportType glTF
+z exportType GLTF
 z basisResolution 90
 z convergenceTolerance 1.0E-5
 z specularMinWidthFrac 0.2

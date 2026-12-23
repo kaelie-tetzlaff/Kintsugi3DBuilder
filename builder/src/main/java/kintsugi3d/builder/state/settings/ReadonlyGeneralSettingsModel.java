@@ -21,13 +21,39 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Iterator;
+import java.util.NoSuchElementException;
 
 @JsonSerialize(as = GeneralSettingsModel.class, using = SettingsModelSerializer.class)
 public interface ReadonlyGeneralSettingsModel extends Iterable<Setting>
 {
     @Nullable Object getObject(String name);
-    <T> T get(String name, Class<T> settingType);
+    <T> @Nullable T get(String name, Class<T> settingType);
+
+    /**
+     *
+     * @param name
+     * @return
+     * @throws NoSuchElementException if the setting with the specified name does not exist.
+     */
     Class<?> getType(String name);
+
+    /**
+     *
+     * @param name
+     * @return the type if the setting with the specified name exists; null otherwise.
+     */
+    default @Nullable Class<?> tryGetType(String name)
+    {
+        try
+        {
+            return getType(name);
+        }
+        catch (NoSuchElementException e)
+        {
+            return null;
+        }
+    }
+
     boolean exists(String name);
     boolean shouldSerialize(String name);
 
@@ -40,38 +66,40 @@ public interface ReadonlyGeneralSettingsModel extends Iterable<Setting>
         return exists(name) && settingType.isAssignableFrom(getType(name));
     }
 
+    <T> @NotNull T getNotNull(String name, @NotNull Class<T> settingType);
+
     default boolean getBoolean(String name)
     {
-        return get(name, Boolean.class);
+        return getNotNull(name, Boolean.class);
     }
 
     default byte getByte(String name)
     {
-        return get(name, Number.class).byteValue();
+        return getNotNull(name, Number.class).byteValue();
     }
 
     default short getShort(String name)
     {
-        return get(name, Number.class).shortValue();
+        return getNotNull(name, Number.class).shortValue();
     }
 
     default int getInt(String name)
     {
-        return get(name, Number.class).intValue();
+        return getNotNull(name, Number.class).intValue();
     }
 
     default long getLong(String name)
     {
-        return get(name, Number.class).longValue();
+        return getNotNull(name, Number.class).longValue();
     }
 
     default float getFloat(String name)
     {
-        return get(name, Number.class).floatValue();
+        return getNotNull(name, Number.class).floatValue();
     }
 
     default double getDouble(String name)
     {
-        return get(name, Number.class).doubleValue();
+        return getNotNull(name, Number.class).doubleValue();
     }
 }

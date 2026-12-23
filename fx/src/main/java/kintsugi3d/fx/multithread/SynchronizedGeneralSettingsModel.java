@@ -40,54 +40,57 @@ public class SynchronizedGeneralSettingsModel extends GeneralSettingsModelBase
     {
         NullableSynchronizedValue<@Nullable Object> synchronizedValue =
             NullableSynchronizedValue.createFromFunctions(() -> baseModel.getObject(name), value -> baseModel.set(name, value));
-        settings.put(name, synchronizedValue);
+        settings.put(GeneralSettingsModel.getCanonicalName(name), synchronizedValue);
         return synchronizedValue;
     }
 
     @Override
     protected final Object getUnchecked(String name)
     {
-        if (settings.containsKey(name))
+        String canonicalName = GeneralSettingsModel.getCanonicalName(name);
+        if (settings.containsKey(canonicalName))
         {
-            return settings.get(name).getValue();
+            return settings.get(canonicalName).getValue();
         }
         else
         {
-            return initSetting(name).getValue();
+            return initSetting(canonicalName).getValue();
         }
     }
 
     @Override
     protected final void setUnchecked(String name, @Nullable Object value)
     {
-        if (settings.containsKey(name))
+        String canonicalName = GeneralSettingsModel.getCanonicalName(name);
+        if (settings.containsKey(canonicalName))
         {
-            settings.get(name).setValue(value);
+            settings.get(canonicalName).setValue(value);
         }
         else
         {
-            initSetting(name).setValue(value);
+            initSetting(canonicalName).setValue(value);
         }
     }
 
     @Override
     public final Class<?> getType(String name)
     {
-        return baseModel.getType(name);
+        return baseModel.getType(GeneralSettingsModel.getCanonicalName(name));
     }
 
     @Override
     public final boolean exists(String name)
     {
-        return baseModel.exists(name);
+        return baseModel.exists(GeneralSettingsModel.getCanonicalName(name));
     }
 
     @Override
     public final boolean shouldSerialize(String name)
     {
-        if (exists(name))
+        String canonicalName = GeneralSettingsModel.getCanonicalName(name);
+        if (exists(canonicalName))
         {
-            return baseModel.shouldSerialize(name);
+            return baseModel.shouldSerialize(canonicalName);
         }
 
         return false;
@@ -95,7 +98,8 @@ public class SynchronizedGeneralSettingsModel extends GeneralSettingsModelBase
 
     private @NotNull Setting getSetting(String settingName)
     {
-        return new GeneralSetting(settingName, getType(settingName), getObject(settingName), shouldSerialize(settingName));
+        String canonicalName = GeneralSettingsModel.getCanonicalName(settingName);
+        return new GeneralSetting(settingName, getType(canonicalName), getObject(canonicalName), shouldSerialize(canonicalName));
     }
 
     @Override
@@ -113,8 +117,9 @@ public class SynchronizedGeneralSettingsModel extends GeneralSettingsModelBase
     @Override
     public final void createSetting(String name, Class<?> type, Object initialValue, boolean serialize)
     {
-        baseModel.createSetting(name, type, initialValue, serialize);
-        initSetting(name);
+        String canonicalName = GeneralSettingsModel.getCanonicalName(name);
+        baseModel.createSetting(canonicalName, type, initialValue, serialize);
+        initSetting(canonicalName);
     }
 
     private static class SynchronizedGeneralSettingsIterator implements Iterator<Setting>
