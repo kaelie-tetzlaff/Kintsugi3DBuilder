@@ -68,19 +68,6 @@ public final class SpecularFitRequest implements TextureReplacementGraphicsReque
         this.basisOptimizationSettings = basisOptimizationSettings;
     }
 
-    /**
-     * Default constructor for CLI args requests
-     *
-     * @param args args[0] is the project name; args[1] is the name of this class; args[2] is the output directory
-     * @return the request object
-     */
-    public static @NotNull SpecularFitRequest create(String @NotNull ... args)
-    {
-        SpecularFitSettings params = new SpecularFitSettings(2048, 2048, 256, 256);
-        File outputDirectory = new File(args[2]);
-        return new SpecularFitRequest(params, new BasisOptimizationSettings(), outputDirectory);
-    }
-
     public static @NotNull SpecularFitRequest createReoptimizeTexturesRequest()
     {
         return new SpecularFitRequest(getSettingsFromProject(), null);

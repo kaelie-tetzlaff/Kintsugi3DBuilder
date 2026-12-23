@@ -1019,6 +1019,24 @@
         <constraint name="__context__" within="" contains="" />
         <constraint name="obj" within="" contains="" />
       </searchConfiguration>
+      <searchConfiguration name="Use of FileHelper.safeDeleteRecursive" uuid="9d0253f6-ab1e-3ad9-93a5-21d05acffa77" suppressId="DeleteRecursive" text="FileHelper.safeDeleteRecursive($directory$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+        <constraint name="__context__" within="" contains="" />
+        <constraint name="directory" within="" contains="" />
+      </searchConfiguration>
+      <searchConfiguration name="Use of FileHelper.safeDeleteRecursive" uuid="9d0253f6-ab1e-3ad9-93a5-21d05acffa77" text="FileHelper.safeDeleteRecursive($directory$, $containingDirectory$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+        <constraint name="__context__" within="" contains="" />
+        <constraint name="directory" within="" contains="" />
+        <constraint name="containingDirectory" within="" contains="" />
+      </searchConfiguration>
+      <searchConfiguration name="Use of FileHelper.safeDeleteRecursive" uuid="9d0253f6-ab1e-3ad9-93a5-21d05acffa77" text="FileHelper.trySafeDeleteRecursive($directory$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+        <constraint name="__context__" within="" contains="" />
+        <constraint name="directory" within="" contains="" />
+      </searchConfiguration>
+      <searchConfiguration name="Use of FileHelper.safeDeleteRecursive" uuid="9d0253f6-ab1e-3ad9-93a5-21d05acffa77" text="FileHelper.trySafeDeleteRecursive($directory$, $containingDirectory$)" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
+        <constraint name="__context__" within="" contains="" />
+        <constraint name="directory" within="" contains="" />
+        <constraint name="containingDirectory" within="" contains="" />
+      </searchConfiguration>
       <searchConfiguration name="Use of non-reproducible random number generation" suppressId="RandomNumberGeneration" text="java.security.SecureRandom" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
       </searchConfiguration>

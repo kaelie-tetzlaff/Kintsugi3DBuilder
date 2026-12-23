@@ -154,7 +154,7 @@ public final class ViewSetWriterToVSET implements ViewSetWriter
         if (orientation != null)
         {
             out.print("# Orientation matrix\n");
-            out.printf("or\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\n",
+            out.printf("or\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f\n\n",
                 orientation.get(0, 0), orientation.get(0, 1), orientation.get(0, 2),
                 orientation.get(1, 0), orientation.get(1, 1), orientation.get(1, 2),
                 orientation.get(2, 0), orientation.get(2, 1), orientation.get(2, 2));
@@ -164,11 +164,11 @@ public final class ViewSetWriterToVSET implements ViewSetWriter
         if (objectTranslation != null)
         {
             out.print("# Object translation\n");
-            out.printf("ot\t%.8f\t%.8f\t%.8f\n", objectTranslation.x, objectTranslation.y, objectTranslation.z);
+            out.printf("ot\t%.8f\t%.8f\t%.8f\n\n", objectTranslation.x, objectTranslation.y, objectTranslation.z);
         }
 
         out.print("# Object scale\n");
-        out.printf("os\t%.8f\n", viewSet.getObjectScale());
+        out.printf("os\t%.8f\n\n", viewSet.getObjectScale());
 
         boolean firstSetting = true;
         for (Setting setting : viewSet.getProjectSettings())
@@ -182,7 +182,17 @@ public final class ViewSetWriterToVSET implements ViewSetWriter
             out.print("z ");
             out.print(setting.getName());
             out.print(' ');
-            out.printf("%s\n", setting.getValue());
+
+            Object value = setting.getValue();
+            if (value instanceof Enum<?>)
+            {
+                // Attempt to be more robust for round trip writing and reading in case an Enum overrides toString().
+                out.printf("%s\n", ((Enum<?>) value).name());
+            }
+            else
+            {
+                out.printf("%s\n", value);
+            }
         }
 
         if (!viewSet.getResourceMap().isEmpty())

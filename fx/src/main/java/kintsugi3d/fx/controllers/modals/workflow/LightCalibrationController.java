@@ -103,7 +103,7 @@ public class LightCalibrationController extends NonDataPageControllerBase
     public final boolean tryConfirm()
     {
         Global.io().getLoadedViewSet().setAllLightPositions(
-            settingsModel.get("currentLightCalibration", Vector2.class).asVector3());
+            settingsModel.getNotNull("currentLightCalibration", Vector2.class).asVector3());
         settingsModel.set("lightCalibrationMode", false);
         unbind();
         return true;
@@ -114,12 +114,12 @@ public class LightCalibrationController extends NonDataPageControllerBase
         // Bind sliders to settings model
         ChangeListener<? super Number> xListener = (observable, oldValue, newValue) ->
             settingsModel.set("currentLightCalibration",
-                new Vector2(newValue.floatValue(), settingsModel.get("currentLightCalibration", Vector2.class).y));
+                new Vector2(newValue.floatValue(), settingsModel.getNotNull("currentLightCalibration", Vector2.class).y));
         xSlider.valueProperty().addListener(xListener);
 
         ChangeListener<? super Number> yListener = (observable, oldValue, newValue) ->
             settingsModel.set("currentLightCalibration",
-                new Vector2(settingsModel.get("currentLightCalibration", Vector2.class).x, newValue.floatValue()));
+                new Vector2(settingsModel.getNotNull("currentLightCalibration", Vector2.class).x, newValue.floatValue()));
         ySlider.valueProperty().addListener(yListener);
 
         settingsListener = (observable, oldValue, newValue) ->
@@ -202,7 +202,7 @@ public class LightCalibrationController extends NonDataPageControllerBase
         });
 
         // Set initial value to start out synchronized.
-        Vector2 originalLightCalibration = settingsModel.get("currentLightCalibration", Vector2.class);
+        Vector2 originalLightCalibration = settingsModel.getNotNull("currentLightCalibration", Vector2.class);
 
         setDefaultLimits(bounds, originalLightCalibration);
 

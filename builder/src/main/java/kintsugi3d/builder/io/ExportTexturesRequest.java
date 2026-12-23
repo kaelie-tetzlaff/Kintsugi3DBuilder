@@ -56,14 +56,18 @@ public class ExportTexturesRequest implements ImageBasedGraphicsRequest
         exportSettings.setShouldAppendModelNameToTextures(true); // Give textures better filenames for export
 
         // Settings affected by modal and stored in project
-        ExportType exportType = projectSettings.get("exportType", ExportType.class);
+        ExportType exportType = projectSettings.getNotNull("exportType", ExportType.class);
         exportSettings.setExporterFactory(exportType.getFactory());
         exportSettings.setShouldGenerateLowResTextures( // Only applies if glTF is selected.
             exportType == ExportType.GLTF && projectSettings.getBoolean("exportLODEnabled"));
         exportSettings.setMinimumTextureResolution(projectSettings.getInt("minimumLODSize"));
         exportSettings.setShouldOpenViewerOnceComplete( // Only applies if glTF is selected.
             exportType == ExportType.GLTF && projectSettings.getBoolean("openViewerOnExportComplete"));
-        exportSettings.setTextureFormat(projectSettings.get("textureFormat", String.class));
+        String textureFormat = projectSettings.get("textureFormat", String.class);
+        if (textureFormat != null)
+        {
+            exportSettings.setTextureFormat(textureFormat);
+        }
 
         return exportSettings;
     }
