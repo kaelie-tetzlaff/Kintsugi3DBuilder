@@ -651,8 +651,8 @@ jobs:
             gh release upload "${{ steps.snapshot-version.outputs.version }}" "$ARTIFACT_PATH" --clobber
           else
             printf 'Built from main at %s.\n%s\n' "${{ github.sha }}" '${{ github.event.head_commit.message }}' > notes.txt
-            if ! gh release create "${{ steps.snapshot-version.outputs.version }}" "$ARTIFACT_PATH" -t \
-                "Snapshot ${{ steps.snapshot-version.outputs.version }}" -F notes.txt --prerelease; then
+            if ! gh release create "${{ steps.snapshot-version.outputs.version }}" "$ARTIFACT_PATH" --target "${{ github.sha }}" \
+                -t "Snapshot ${{ steps.snapshot-version.outputs.version }}" -F notes.txt --prerelease; then
               # Assume that we lost a race condition where the release was created concurrently with our check.
               gh release view "${{ steps.snapshot-version.outputs.version }}" >/dev/null 2>&1 || exit 1
               gh release upload "${{ steps.snapshot-version.outputs.version }}" "$ARTIFACT_PATH" --clobber
