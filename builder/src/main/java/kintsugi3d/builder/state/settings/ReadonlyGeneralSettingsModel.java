@@ -27,7 +27,7 @@ import java.util.NoSuchElementException;
 public interface ReadonlyGeneralSettingsModel extends Iterable<Setting>
 {
     @Nullable Object getObject(String name);
-    <T> T get(String name, Class<T> settingType);
+    <T> @Nullable T get(String name, Class<T> settingType);
 
     /**
      *

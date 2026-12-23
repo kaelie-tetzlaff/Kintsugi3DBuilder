@@ -41,12 +41,12 @@ public abstract class GeneralSettingsModelBase implements GeneralSettingsModel
 
     @SuppressWarnings("unchecked")
     @Override
-    public final <T> @NotNull T get(String name, @NotNull Class<T> settingType)
+    public final <T> @Nullable T get(String name, @NotNull Class<T> settingType)
     {
         if (exists(name))
         {
             Object value = getUnchecked(name);
-            if (value != null && settingType.isAssignableFrom(value.getClass()))
+            if (value == null || settingType.isAssignableFrom(value.getClass()))
             {
                 return (T) value;
             }
