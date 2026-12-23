@@ -678,7 +678,8 @@ jobs:
             gh release upload ${{ github.ref_name }} "$ARTIFACT_PATH" --clobber
           else
             git fetch --tags --quiet   # requires fetch-depth: 0 from above
-            PREV=$(git tag -l --merged "$GITHUB_SHA" --sort=-v:refname 'v*' | grep -Ev -- '-snapshot|-rc' | head -1)
+            PREV=$(git tag -l --merged "$GITHUB_SHA" --sort=-v:refname 'v*' | grep -Ev -- '-snapshot|-rc' | grep -Fxv -- "$GITHUB_REF_NAME" \
+              | head -1 || true)
             if [ -n "$PREV" ]; then
               BASE_ARGS=(--generate-notes --notes-start-tag "$PREV")
             else
