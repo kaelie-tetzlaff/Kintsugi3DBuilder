@@ -221,6 +221,7 @@ public class SmokeTest
             File directory = new File("test-output");
 
             // YOLO this since it's only going to be used for testing and is a pretty straightforward scope for deletion.
+            //noinspection DeleteRecursive
             FileHelper.safeDeleteRecursive(directory, directory);
         }
         catch (IOException e)
