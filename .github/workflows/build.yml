@@ -204,6 +204,7 @@ jobs:
       - name: Stamp snapshot version
         id: snapshot-version
         if: github.ref_type == 'branch' && github.ref_name == 'main'
+        shell: bash
         run: |
           BASE=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)
           VERSION="$BASE-snapshot.$(date +%Y%m%d).${GITHUB_SHA::7}"
