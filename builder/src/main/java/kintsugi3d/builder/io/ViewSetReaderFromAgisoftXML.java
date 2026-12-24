@@ -686,7 +686,7 @@ public final class ViewSetReaderFromAgisoftXML implements ViewSetReader
                     sensors[i].skew
                 );
 
-                if (directories.isFullResImagesNeedUndistort())
+                if (directories.doesFullResImagesNeedUndistort())
                 {
                     builder.addCameraProjection(distortionProj);
                 }

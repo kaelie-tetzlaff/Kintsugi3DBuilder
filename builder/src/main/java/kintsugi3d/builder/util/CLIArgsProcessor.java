@@ -55,6 +55,15 @@ public final class CLIArgsProcessor
     private static final String PROCESS_TEXTURES_ARG = "--process-textures";
     private static final String BACKGROUND_ARG = "--background";
     private static final String OUTPUT_ARG = "--output";
+    private static final String MESH_ARG = "--mesh";
+    private static final String PHOTOS_ARG = "--photos";
+    private static final String MASKS_ARG = "--masks";
+    private static final String NO_MASKS_ARG = "--no-masks";
+    private static final String NO_UNDISTORTION_ARG = "--no-undistortion";
+    private static final String METASHAPE_CHUNK_ARG = "--metashape-chunk";
+    private static final String METASHAPE_CHUNK_ID_ARG = "--metashape-chunk-id";
+    private static final String METASHAPE_MODEL_ARG = "--metashape-model";
+    private static final String METASHAPE_MODEL_ID_ARG = "--metashape-model-id";
 
     private final GeneralSettingsModel globalSettings = getGlobalSettings();
     private final GeneralSettingsModel projectSettings = getProjectSettings();
@@ -64,8 +73,20 @@ public final class CLIArgsProcessor
 
     private final List<File> inputFiles = new ArrayList<>(1);
     private final List<File> outputFiles = new ArrayList<>(1);
+
+    /**
+     * NOTE: projectRoot and supportingFilesDirectory should be set automatically when importing.
+     */
     private final ViewSetLoadOptions loadOptions = new ViewSetLoadOptions();
+
     private final List<BiConsumer<Runnable, Consumer<Throwable>>> requestMethods = new ArrayList<>(1);
+
+    private String metashapeChunk;
+    private Integer metashapeChunkID;
+    private String metashapeModel;
+    private Integer metashapeModelID;
+
+    private boolean masksEnabled = true;
 
     /**
      * For space-style arguments
@@ -76,6 +97,7 @@ public final class CLIArgsProcessor
 
     private CLIArgsProcessor()
     {
+        loadOptions.getMainDirectories().setFullResImagesNeedUndistort(true);
     }
 
     public static CLIArgsProcessor getInstance()
@@ -146,60 +168,65 @@ public final class CLIArgsProcessor
             // Apply global settings
             globalSettingsOverrides.forEach(Global.state().getSettingsModel()::set);
 
-            if (outputFiles.isEmpty())
-            {
-                // If no output files were specified, just use the input files as the output files.
-                outputFiles.addAll(inputFiles.stream()
-                    .map(inputFile ->
-                    {
-                        String inputFilePath = inputFile.getAbsolutePath();
-                        if (inputFilePath.endsWith(".k3d") || inputFilePath.endsWith(".vset"))
-                        {
-                            // .k3d and .vset filenames pass through unchanged.
-                            return inputFile;
-                        }
-                        else
-                        {
-                            // Other files will have a derivative .k3d project created based on the input file's name.
-                            int lastDotIndex = inputFilePath.lastIndexOf('.');
-                            if (lastDotIndex >= 0)
-                            {
-                                return new File(inputFilePath.substring(0, lastDotIndex) + ".k3d");
-                            }
-                            else
-                            {
-                                // No file extension, just append .k3d to the end of the filename.
-                                return new File(inputFilePath + ".k3d");
-                            }
-                        }
-                    })
-                    .collect(Collectors.toList()));
-
-                LOG.info("No output files specified; using default output files.");
-                for (int i = 0; i < inputFiles.size(); ++i)
-                {
-                    LOG.info("Input file: {} -> Output file: {}", inputFiles.get(i), outputFiles.get(i));
-                }
-            }
-            else if (outputFiles.size() != inputFiles.size())
-            {
-                // If the number of output files doesn't match the number of input files,
-                // terminate and do not attempt to recover so that projects are not generated with mismatched contents.
-                throw new IllegalArgumentException(String.format(
-                    "The number of output files must match the number of input files. Input files found: %d. Output files found: %d",
-                    inputFiles.size(), outputFiles.size()));
-            }
-            else
-            {
-                LOG.info("{} input and output file pairs specified.", inputFiles.size());
-                for (int i = 0; i < inputFiles.size(); ++i)
-                {
-                    LOG.info("Input file: {} -> Output file: {}", inputFiles.get(i), outputFiles.get(i));
-                }
-            }
+            validateOutputFiles();
 
             // Recursively builds the chain of tasks to run and returns it as a Runnable.
             getFirstTask().run();
+        }
+    }
+
+    private void validateOutputFiles()
+    {
+        if (outputFiles.isEmpty())
+        {
+            // If no output files were specified, just use the input files as the output files.
+            outputFiles.addAll(inputFiles.stream()
+                .map(inputFile ->
+                {
+                    String inputFilePath = inputFile.getAbsolutePath();
+                    if (inputFilePath.endsWith(".k3d") || inputFilePath.endsWith(".vset"))
+                    {
+                        // .k3d and .vset filenames pass through unchanged.
+                        return inputFile;
+                    }
+                    else
+                    {
+                        // Other files will have a derivative .k3d project created based on the input file's name.
+                        int lastDotIndex = inputFilePath.lastIndexOf('.');
+                        if (lastDotIndex >= 0)
+                        {
+                            return new File(inputFilePath.substring(0, lastDotIndex) + ".k3d");
+                        }
+                        else
+                        {
+                            // No file extension, just append .k3d to the end of the filename.
+                            return new File(inputFilePath + ".k3d");
+                        }
+                    }
+                })
+                .collect(Collectors.toList()));
+
+            LOG.info("No output files specified; using default output files.");
+            for (int i = 0; i < inputFiles.size(); ++i)
+            {
+                LOG.info("Input file: {} -> Output file: {}", inputFiles.get(i), outputFiles.get(i));
+            }
+        }
+        else if (outputFiles.size() != inputFiles.size())
+        {
+            // If the number of output files doesn't match the number of input files,
+            // terminate and do not attempt to recover so that projects are not generated with mismatched contents.
+            throw new IllegalArgumentException(String.format(
+                "The number of output files must match the number of input files. Input files found: %d. Output files found: %d",
+                inputFiles.size(), outputFiles.size()));
+        }
+        else
+        {
+            LOG.info("{} input and output file pairs specified.", inputFiles.size());
+            for (int i = 0; i < inputFiles.size(); ++i)
+            {
+                LOG.info("Input file: {} -> Output file: {}", inputFiles.get(i), outputFiles.get(i));
+            }
         }
     }
 
@@ -302,6 +329,17 @@ public final class CLIArgsProcessor
             background = true;
             return true;
         }
+        else if (NO_UNDISTORTION_ARG.equals(arg))
+        {
+            loadOptions.getMainDirectories().setFullResImagesNeedUndistort(false);
+            return true;
+        }
+        else if (NO_MASKS_ARG.equals(arg))
+        {
+            loadOptions.setMasksDirectory(null);
+            masksEnabled = false;
+            return true;
+        }
         else
         {
             return false;
@@ -323,33 +361,68 @@ public final class CLIArgsProcessor
             // Render export not fully implemented, see TODO comment below.
 //            if (RENDER_ARG.equals(argName))
 //            {
-//                if (argValue != null)
-//                {
-//                    logSetting(argName, argValue);
-//                    handleRenderArg(argValue);
-//                }
-//                else
-//                {
-//                    logMissingValue(RENDER_ARG);
-//                }
+//                tryHandleArgValue(argName, argValue, this::handleRenderArg);
 //            }
 //            else
             if (OUTPUT_ARG.equals(argName))
             {
-                if (argValue != null)
-                {
-                    logSetting(argName, argValue);
-                    outputFiles.add(new File(argValue));
-                }
-                else
-                {
-                    logMissingValue(OUTPUT_ARG);
-                }
+                tryHandleArgValue(argName, argValue, value -> outputFiles.add(new File(value)));
+            }
+            else if (MESH_ARG.equals(argName))
+            {
+                tryHandleArgValue(argName, argValue, value -> loadOptions.setGeometryFile(new File(value)));
+            }
+            else if (PHOTOS_ARG.equals(argName))
+            {
+                tryHandleArgValue(argName, argValue, value -> loadOptions.getMainDirectories().setFullResImageDirectory(new File(value)));
+            }
+            else if (MASKS_ARG.equals(argName))
+            {
+                masksEnabled = true;
+                tryHandleArgValue(argName, argValue, value -> loadOptions.setMasksDirectory(new File(value)));
+            }
+            else if (METASHAPE_MODEL_ARG.equals(argName))
+            {
+                tryHandleArgValue(argName, argValue, value -> metashapeModel = value);
+            }
+            else if (METASHAPE_MODEL_ID_ARG.equals(argName))
+            {
+                tryHandleIntegerArgValue(argName, argValue, intValue -> metashapeModelID = intValue);
+            }
+            else if (METASHAPE_CHUNK_ARG.equals(argName))
+            {
+                tryHandleArgValue(argName, argValue, value -> metashapeChunk = value);
+            }
+            else if (METASHAPE_CHUNK_ID_ARG.equals(argName))
+            {
+                tryHandleIntegerArgValue(argName, argValue, intValue -> metashapeChunkID = intValue);
             }
             else if (!globalOptionRegistered && !specialOptionRegistered)
             {
                 logUnrecognizedArg(argName);
             }
+        }
+    }
+
+    private static void tryHandleIntegerArgValue(String argName, @Nullable String argValue, Consumer<Integer> intHandler)
+    {
+        tryHandleArgValue(argName, argValue,
+            value -> intHandler.accept(Objects.requireNonNull(
+                NumberHelper.tryNextNumber(new Scanner(value)),
+                String.format("Could not parse as an integer for setting %s: %s", argName, value)
+            ).intValue()));
+    }
+
+    private static void tryHandleArgValue(String argName, @Nullable String argValue, Consumer<String> argHandler)
+    {
+        if (argValue != null)
+        {
+            logSetting(argName, argValue);
+            argHandler.accept(argValue);
+        }
+        else
+        {
+            logMissingValue(OUTPUT_ARG);
         }
     }
 
@@ -583,6 +656,11 @@ public final class CLIArgsProcessor
         String filenameLowerCase = inputFile.getName().toLowerCase(Locale.ROOT);
         if (filenameLowerCase.endsWith(".k3d") || filenameLowerCase.endsWith(".vset"))
         {
+            if (loadOptions.getGeometryFile() != null)
+            {
+                LOG.warn("Loading an existing project with a different mesh specified via --mesh=<mesh file> is not currently supported.  The mesh specified will be ignored.");
+            }
+
             // Load the project
             Global.io().requestLoadExistingProject(inputFile, () ->
                 // Then apply project settings
@@ -598,24 +676,132 @@ public final class CLIArgsProcessor
         }
         else if (filenameLowerCase.endsWith(".xml") || filenameLowerCase.endsWith(".csv"))
         {
-            // Load the project (which implicitly saves the project).
-            Global.io().requestLoadFromLooseFiles(outputFile, inputFile, loadOptions,
-                // Then apply project settings, then run finishedCallback.
-                () -> applyProjectSettings(finishedCallback, errorCallback), errorCallback);
+            if (loadOptions.getGeometryFile() == null)
+            {
+                throw new IllegalArgumentException(
+                    "Tried to import a cameras file with no mesh specified.  Use --mesh=<mesh file> to specify the mesh file to use.");
+            }
+            else
+            {
+                // Load the project (which implicitly saves the project).
+                Global.io().requestLoadFromLooseFiles(outputFile, inputFile, loadOptions,
+                    // Then apply project settings, then run finishedCallback.
+                    () -> applyProjectSettings(finishedCallback, errorCallback), errorCallback);
+            }
         }
         else if (filenameLowerCase.endsWith(".psx"))
         {
-            // Load document from specified file.
-            MetashapeDocument document = new MetashapeDocument(inputFile);
+            requestMetashapeLoad(inputFile, outputFile, finishedCallback, errorCallback);
+        }
+        else
+        {
+            LOG.error("Input file {} is not a recognized file type.", inputFile);
+            errorCallback.accept(new IllegalArgumentException(
+                String.format("Input file %s is not a recognized project file type.", inputFile)));
+        }
+    }
 
-            // Load chunk from document. If no chunk is selected, just use the first chunk in the list.
-            MetashapeChunk chunk = document.getSelectedChunk();
+    private void requestMetashapeLoad(File inputFile, File outputFile, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    {
+        if (loadOptions.getGeometryFile() != null)
+        {
+            LOG.warn("Loading a Metashape project with an external mesh specified via --mesh=<mesh file> is not currently supported.  The mesh specified will be ignored.");
+        }
+
+        if (!loadOptions.getMainDirectories().doesFullResImagesNeedUndistort())
+        {
+            LOG.warn("Loading a Metashape project with --no-undistortion specified is not currently supported and is likely not what was intended.  The option will be ignored.");
+        }
+
+        // Determine Metashape model.
+        MetashapeDocument document = new MetashapeDocument(inputFile);
+        MetashapeChunk chunk = resolveMetashapeChunk(inputFile, document);
+        MetashapeModel model = resolveMetashapeModel(inputFile, chunk);
+
+        File fullResOverride = loadOptions.getMainDirectories().getFullResImageDirectory();
+        if (fullResOverride != null)
+        {
+            if (fullResOverride.exists() && fullResOverride.isDirectory())
+            {
+                model.getLoadPreferences().setFullResOverride(fullResOverride);
+            }
+            else
+            {
+                LOG.warn(
+                    "Photos directory specified via --photos does not exist or is not a directory.  The override will be ignored.  Specified directory: {}",
+                    fullResOverride);
+            }
+        }
+
+        chunk.setMasksEnabled(masksEnabled);
+        if (masksEnabled)
+        {
+            File masksOverride = loadOptions.getMasksDirectory();
+            if (masksOverride != null)
+            {
+                if (masksOverride.exists() && masksOverride.isDirectory())
+                {
+                    chunk.setMasksDirectoryOverride(masksOverride);
+                }
+                else
+                {
+                    LOG.warn(
+                        "Masks directory specified via --masks does not exist or is not a directory.  The override will be ignored.  Specified directory: {}",
+                        masksOverride);
+                }
+            }
+        }
+
+        // Load the project (which implicitly saves the project).
+        Global.io().requestLoadFromMetashapeModel(outputFile, model,
+            // Then apply project settings, then run finishedCallback.
+            () -> applyProjectSettings(finishedCallback, errorCallback), errorCallback);
+    }
+
+    private @NotNull MetashapeChunk resolveMetashapeChunk(File inputFile, MetashapeDocument document)
+    {
+        MetashapeChunk chunk = null;
+
+        if (metashapeChunkID != null)
+        {
+            if (metashapeChunk != null && !metashapeChunk.isEmpty())
+            {
+                LOG.warn("Both --metashape-chunk and --metashape-chunk-id were specified.  The chunk ID will take precedence.");
+            }
+
+            chunk = document.getChunks().stream()
+                .filter(c -> Objects.equals(c.getID(), metashapeChunkID))
+                .findFirst().orElse(null);
+
+            if (chunk == null)
+            {
+                LOG.warn("No chunk with ID {} found in Metashape project {}.  Using the selected chunk instead.",
+                    metashapeChunkID, inputFile.getName());
+            }
+        }
+        else if (metashapeChunk != null && !metashapeChunk.isEmpty())
+        {
+            chunk = document.getChunks().stream()
+                .filter(c -> Objects.equals(c.getLabel(), metashapeChunk))
+                .findFirst().orElse(null);
+
+            if (chunk == null)
+            {
+                LOG.warn("No chunk with label \"{}\" found in Metashape project {}.  Using the selected chunk instead.",
+                    metashapeChunk, inputFile.getName());
+            }
+        }
+
+        // Load chunk from document. If no chunk is selected, just use the first chunk in the list.
+        if (chunk == null)
+        {
+            chunk = document.getSelectedChunk();
             if (chunk == null)
             {
                 List<MetashapeChunk> chunks = document.getChunks();
                 if (chunks.isEmpty())
                 {
-                    throw new IllegalStateException(
+                    throw new IllegalArgumentException(
                         String.format("No chunks found in Metashape project %s", inputFile.getName()));
                 }
                 else
@@ -623,17 +809,56 @@ public final class CLIArgsProcessor
                     chunk = chunks.get(0);
                 }
             }
+        }
 
-            LOG.info("Using Metashape chunk: {} (ID: {})", chunk.getLabel(), chunk.getID());
+        LOG.info("Using Metashape chunk: {} (ID: {})", chunk.getLabel(), chunk.getID());
+        return chunk;
+    }
 
+    private MetashapeModel resolveMetashapeModel(File inputFile, MetashapeChunk chunk)
+    {
+        MetashapeModel model = null;
+
+        if (metashapeModelID != null)
+        {
+            if (metashapeModel != null && !metashapeModel.isEmpty())
+            {
+                LOG.warn("Both --metashape-model and --metashape-model-id were specified.  The model ID will take precedence.");
+            }
+
+            model = chunk.getModels().stream()
+                .filter(m -> Objects.equals(m.getID(), metashapeModelID))
+                .findFirst().orElse(null);
+
+            if (model == null)
+            {
+                LOG.warn("No model with ID {} found in chunk \"{}\" (ID {}) of Metashape project {}.  Using the selected model instead.",
+                    metashapeModelID, chunk.getLabel(), chunk.getID(), inputFile.getName());
+            }
+        }
+        else if (metashapeModel != null && !metashapeModel.isEmpty())
+        {
+            model = chunk.getModels().stream()
+                .filter(m -> Objects.equals(m.getLabel(), metashapeModel))
+                .findFirst().orElse(null);
+
+            if (model == null)
+            {
+                LOG.warn("No model with label \"{}\" found in chunk \"{}\" (ID {}) of Metashape project {}.  Using the selected model instead.",
+                    metashapeModel, chunk.getLabel(), chunk.getID(), inputFile.getName());
+            }
+        }
+
+        if (model == null)
+        {
             // Load model from chunk. If no model is selected, just use the first model in the list.
-            MetashapeModel model = chunk.getSelectedModel();
+            model = chunk.getSelectedModel();
             if (model == null)
             {
                 List<MetashapeModel> models = chunk.getModels();
                 if (models.isEmpty())
                 {
-                    throw new IllegalStateException(
+                    throw new IllegalArgumentException(
                         String.format("No models found in chunk \"%s\" (ID %d) of Metashape project %s",
                             chunk.getLabel(), chunk.getID(), inputFile.getName()));
                 }
@@ -642,20 +867,11 @@ public final class CLIArgsProcessor
                     model = models.get(0);
                 }
             }
-
-            LOG.info("Using Metashape model: {} (ID: {})", model.getLabel(), model.getID());
-
-            // Load the project (which implicitly saves the project).
-            Global.io().requestLoadFromMetashapeModel(outputFile, model,
-                // Then apply project settings, then run finishedCallback.
-                () -> applyProjectSettings(finishedCallback, errorCallback), errorCallback);
         }
-        else
-        {
-            LOG.error("Input file {} is not a recognized file type.", inputFile);
-            errorCallback.accept(new IllegalArgumentException(
-                String.format("Input file %s is not a recognized project file type.", inputFile)));
-        }
+
+        LOG.info("Using Metashape model: {} (ID: {})", model.getLabel(), model.getID());
+
+        return model;
     }
 
     private static void logComplete()

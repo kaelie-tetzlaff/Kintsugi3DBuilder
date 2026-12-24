@@ -56,7 +56,7 @@ public class ViewSetDirectories
         this.fullResImageDirectory = fullResImageDirectory;
     }
 
-    public final boolean isFullResImagesNeedUndistort()
+    public final boolean doesFullResImagesNeedUndistort()
     {
         return fullResImagesNeedUndistort;
     }

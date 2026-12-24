@@ -69,7 +69,7 @@ public final class ViewSetReaderFromVSET implements ViewSetReader
     {
         File root = directories.getProjectRoot();
         File supportingFilesDirectory = directories.getSupportingFilesDirectory();
-        boolean needsUndistort = directories.isFullResImagesNeedUndistort();
+        boolean needsUndistort = directories.doesFullResImagesNeedUndistort();
 
         ViewSetBuilder builder = ViewSet.getBuilder(root, supportingFilesDirectory, 128);
 
