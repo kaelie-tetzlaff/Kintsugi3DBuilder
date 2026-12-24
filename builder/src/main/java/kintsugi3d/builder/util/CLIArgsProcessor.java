@@ -18,6 +18,11 @@ package kintsugi3d.builder.util;
 import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.WindowSynchronization;
 import kintsugi3d.builder.fit.SpecularFitRequest;
+import kintsugi3d.builder.io.ViewSetLoadOptions;
+import kintsugi3d.builder.io.metashape.MetashapeChunk;
+import kintsugi3d.builder.io.metashape.MetashapeDocument;
+import kintsugi3d.builder.io.metashape.MetashapeModel;
+import kintsugi3d.builder.rendering.BlockingMonitorAuthority;
 import kintsugi3d.builder.rendering.GraphicsRequestQueue;
 import kintsugi3d.builder.rendering.ProgressMonitoredGraphicsRequest;
 import kintsugi3d.builder.rendering.Rendering;
@@ -25,6 +30,7 @@ import kintsugi3d.builder.state.settings.DefaultSettings;
 import kintsugi3d.builder.state.settings.GeneralSettingsModel;
 import kintsugi3d.builder.state.settings.ReadonlyGeneralSettingsModel;
 import kintsugi3d.builder.state.settings.SimpleGeneralSettingsModel;
+import kintsugi3d.util.ThrowingRunnable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -37,6 +43,7 @@ import java.lang.reflect.Modifier;
 import java.util.*;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 public final class CLIArgsProcessor
 {
@@ -47,6 +54,7 @@ public final class CLIArgsProcessor
     private static final String RENDER_ARG = "--render";
     private static final String PROCESS_TEXTURES_ARG = "--process-textures";
     private static final String BACKGROUND_ARG = "--background";
+    private static final String OUTPUT_ARG = "--output";
 
     private final GeneralSettingsModel globalSettings = getGlobalSettings();
     private final GeneralSettingsModel projectSettings = getProjectSettings();
@@ -54,7 +62,9 @@ public final class CLIArgsProcessor
     private final Map<String, Object> globalSettingsOverrides = new HashMap<>(1);
     private final Map<String, Object> projectSettingsOverrides = new HashMap<>(1);
 
-    private final List<File> projectsToLoad = new ArrayList<>(1);
+    private final List<File> inputFiles = new ArrayList<>(1);
+    private final List<File> outputFiles = new ArrayList<>(1);
+    private final ViewSetLoadOptions loadOptions = new ViewSetLoadOptions();
     private final List<BiConsumer<Runnable, Consumer<Throwable>>> requestMethods = new ArrayList<>(1);
 
     /**
@@ -95,7 +105,8 @@ public final class CLIArgsProcessor
             LOG.debug("Args: {}", Arrays.toString(args));
 
             // Reset state -- make sure lists are empty.
-            projectsToLoad.clear();
+            inputFiles.clear();
+            outputFiles.clear();
             requestMethods.clear();
             pendingArg = null;
 
@@ -128,12 +139,64 @@ public final class CLIArgsProcessor
                 else
                 {
                     // Positional arg -- just an input file.
-                    projectsToLoad.add(new File(arg));
+                    inputFiles.add(new File(arg));
                 }
             }
 
             // Apply global settings
             globalSettingsOverrides.forEach(Global.state().getSettingsModel()::set);
+
+            if (outputFiles.isEmpty())
+            {
+                // If no output files were specified, just use the input files as the output files.
+                outputFiles.addAll(inputFiles.stream()
+                    .map(inputFile ->
+                    {
+                        String inputFilePath = inputFile.getAbsolutePath();
+                        if (inputFilePath.endsWith(".k3d") || inputFilePath.endsWith(".vset"))
+                        {
+                            // .k3d and .vset filenames pass through unchanged.
+                            return inputFile;
+                        }
+                        else
+                        {
+                            // Other files will have a derivative .k3d project created based on the input file's name.
+                            int lastDotIndex = inputFilePath.lastIndexOf('.');
+                            if (lastDotIndex >= 0)
+                            {
+                                return new File(inputFilePath.substring(0, lastDotIndex) + ".k3d");
+                            }
+                            else
+                            {
+                                // No file extension, just append .k3d to the end of the filename.
+                                return new File(inputFilePath + ".k3d");
+                            }
+                        }
+                    })
+                    .collect(Collectors.toList()));
+
+                LOG.info("No output files specified; using default output files.");
+                for (int i = 0; i < inputFiles.size(); ++i)
+                {
+                    LOG.info("Input file: {} -> Output file: {}", inputFiles.get(i), outputFiles.get(i));
+                }
+            }
+            else if (outputFiles.size() != inputFiles.size())
+            {
+                // If the number of output files doesn't match the number of input files,
+                // terminate and do not attempt to recover so that projects are not generated with mismatched contents.
+                throw new IllegalArgumentException(String.format(
+                    "The number of output files must match the number of input files. Input files found: %d. Output files found: %d",
+                    inputFiles.size(), outputFiles.size()));
+            }
+            else
+            {
+                LOG.info("{} input and output file pairs specified.", inputFiles.size());
+                for (int i = 0; i < inputFiles.size(); ++i)
+                {
+                    LOG.info("Input file: {} -> Output file: {}", inputFiles.get(i), outputFiles.get(i));
+                }
+            }
 
             // Recursively builds the chain of tasks to run and returns it as a Runnable.
             getFirstTask().run();
@@ -271,7 +334,19 @@ public final class CLIArgsProcessor
 //                }
 //            }
 //            else
-            if (!globalOptionRegistered && !specialOptionRegistered)
+            if (OUTPUT_ARG.equals(argName))
+            {
+                if (argValue != null)
+                {
+                    logSetting(argName, argValue);
+                    outputFiles.add(new File(argValue));
+                }
+                else
+                {
+                    logMissingValue(OUTPUT_ARG);
+                }
+            }
+            else if (!globalOptionRegistered && !specialOptionRegistered)
             {
                 logUnrecognizedArg(argName);
             }
@@ -410,16 +485,16 @@ public final class CLIArgsProcessor
 
     private @NotNull Runnable getFirstTask()
     {
-        return getNextTask(null, projectsToLoad, requestMethods);
+        return getNextTask(null, inputFiles, outputFiles, requestMethods);
     }
 
     private Runnable getNextTask(
-        @Nullable File loadedProject, @NotNull List<File> remainingProjects,
+        @Nullable File loadedProject, @NotNull List<File> remainingInputFiles, @NotNull List<File> remainingOutputFiles,
         @NotNull List<BiConsumer<Runnable, Consumer<Throwable>>> remainingRequestMethods)
     {
         if (loadedProject == null)
         {
-            if (remainingProjects.isEmpty())
+            if (remainingInputFiles.isEmpty())
             {
                 // No more projects to load.
                 return () ->
@@ -435,50 +510,19 @@ public final class CLIArgsProcessor
             else
             {
                 // Load the current project and recursively set up follow-up requests.
-                List<File> newRemainingProjects = remainingProjects.subList(1, remainingProjects.size());
-                return () ->
-                {
-                    Consumer<Throwable> errorCallback = e -> handleError(e,
-                        getNextTask(null, newRemainingProjects, remainingRequestMethods));
-
-                    Global.io().requestLoadExistingProject(remainingProjects.get(0),
-                        () ->
-                        {
-                            GeneralSettingsModel currentProjectSettings = Global.io().getLoadedViewSet().getProjectSettings();
-
-                            // Special case for when infinite light source changed -> need to recalibrate light intensity.
-                            Object infiniteLightSourcesOverride = projectSettingsOverrides.get(
-                                GeneralSettingsModel.getCanonicalName("infiniteLightSources"));
-                            boolean needsRecalibration = infiniteLightSourcesOverride != null &&
-                                !infiniteLightSourcesOverride.equals(
-                                    currentProjectSettings.get("infiniteLightSources", Boolean.class));
-
-                            // Load succeeded
-                            // Apply project settings to the loaded project.
-                            projectSettingsOverrides.forEach(currentProjectSettings::set);
-
-                            // Run all request methods.
-                            Runnable nextTask = getNextTask(remainingProjects.get(0), newRemainingProjects, remainingRequestMethods);
-
-                            if (needsRecalibration)
-                            {
-                                // If recalibration fails, treat it the same as if the load failed.
-                                // On success, proceed to the next task that would have been run if recalibration wasn't needed.
-                                Global.io().recalibrateLightIntensity(nextTask, errorCallback);
-                            }
-                            else
-                            {
-                                nextTask.run();
-                            }
-                        },
-                        // Load did not succeed; log the error and skip ahead to the next project.
-                        errorCallback);
-                };
+                List<File> newRemainingInputFiles = remainingInputFiles.subList(1, remainingInputFiles.size());
+                List<File> newRemainingOutputFiles = remainingOutputFiles.subList(1, remainingOutputFiles.size());
+                return () -> loadDynamic(remainingInputFiles.get(0), remainingOutputFiles.get(0),
+                    // Run all request methods.
+                    getNextTask(remainingInputFiles.get(0), newRemainingInputFiles, newRemainingOutputFiles, remainingRequestMethods),
+                    // Load did not succeed: log the error and skip ahead to the next project.
+                    e -> handleError(e,
+                        getNextTask(null, newRemainingInputFiles, newRemainingOutputFiles, remainingRequestMethods)));
             }
         }
         else if (remainingRequestMethods.isEmpty())
         {
-            if (!background && remainingProjects.isEmpty())
+            if (!background && remainingInputFiles.isEmpty())
             {
                 // No more projects to load; since we're not in background mode, just keep the final project open.
                 return CLIArgsProcessor::logComplete;
@@ -488,7 +532,7 @@ public final class CLIArgsProcessor
                 // No more requests to set up.
                 return () -> Global.io().requestCloseProject(
                     // Close succeeded; move ahead to the next project and reset the list of request methods.
-                    getNextTask(null, remainingProjects, requestMethods),
+                    getNextTask(null, remainingInputFiles, remainingOutputFiles, requestMethods),
                     // Close failed; log the error and terminate.
                     e -> handleError(e, () -> LOG.error("Project could not be closed; terminating command-line processing.")));
             }
@@ -500,10 +544,117 @@ public final class CLIArgsProcessor
                 remainingRequestMethods.subList(1, remainingRequestMethods.size());
             return () -> remainingRequestMethods.get(0).accept(
                 // Request succeeded; run the next request method.
-                getNextTask(loadedProject, remainingProjects, newRemainingRequestMethods),
+                getNextTask(loadedProject, remainingInputFiles, remainingOutputFiles, newRemainingRequestMethods),
                 // Request failed; log the error and move on to the next request method.
                 e -> handleError(e,
-                    getNextTask(loadedProject, remainingProjects, newRemainingRequestMethods)));
+                    getNextTask(loadedProject, remainingInputFiles, remainingOutputFiles, newRemainingRequestMethods)));
+        }
+    }
+
+    private void applyProjectSettings(Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    {
+        GeneralSettingsModel currentProjectSettings = Global.io().getLoadedViewSet().getProjectSettings();
+
+        // Special case for when infinite light source changed -> need to recalibrate light intensity.
+        Object infiniteLightSourcesOverride = projectSettingsOverrides.get(
+            GeneralSettingsModel.getCanonicalName("infiniteLightSources"));
+        boolean needsRecalibration = infiniteLightSourcesOverride != null &&
+            !infiniteLightSourcesOverride.equals(
+                currentProjectSettings.get("infiniteLightSources", Boolean.class));
+
+        // Load succeeded
+        // Apply project settings to the loaded project.
+        projectSettingsOverrides.forEach(currentProjectSettings::set);
+
+        if (needsRecalibration)
+        {
+            // If recalibration fails, treat it the same as if the load failed.
+            // On success, proceed to the next task that would have been run if recalibration wasn't needed.
+            Global.io().recalibrateLightIntensity(finishedCallback, errorCallback);
+        }
+        else
+        {
+            finishedCallback.run();
+        }
+    }
+
+    private void loadDynamic(File inputFile, File outputFile, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    {
+        String filenameLowerCase = inputFile.getName().toLowerCase(Locale.ROOT);
+        if (filenameLowerCase.endsWith(".k3d") || filenameLowerCase.endsWith(".vset"))
+        {
+            // Load the project
+            Global.io().requestLoadExistingProject(inputFile, () ->
+                // Then apply project settings
+                applyProjectSettings(() ->
+                    // Then save the project to the output file.
+                    BlockingMonitorAuthority.getInstance().startOrStage(
+                        requestMonitor -> ThrowingRunnable.tryRun(() ->
+                            // finishedCallback runs after save project is complete.
+                            Global.io().saveProject(outputFile, requestMonitor, finishedCallback, errorCallback), errorCallback),
+                        errorCallback, false),
+                    errorCallback),
+                errorCallback);
+        }
+        else if (filenameLowerCase.endsWith(".xml") || filenameLowerCase.endsWith(".csv"))
+        {
+            // Load the project (which implicitly saves the project).
+            Global.io().requestLoadFromLooseFiles(outputFile, inputFile, loadOptions,
+                // Then apply project settings, then run finishedCallback.
+                () -> applyProjectSettings(finishedCallback, errorCallback), errorCallback);
+        }
+        else if (filenameLowerCase.endsWith(".psx"))
+        {
+            // Load document from specified file.
+            MetashapeDocument document = new MetashapeDocument(inputFile);
+
+            // Load chunk from document. If no chunk is selected, just use the first chunk in the list.
+            MetashapeChunk chunk = document.getSelectedChunk();
+            if (chunk == null)
+            {
+                List<MetashapeChunk> chunks = document.getChunks();
+                if (chunks.isEmpty())
+                {
+                    throw new IllegalStateException(
+                        String.format("No chunks found in Metashape project %s", inputFile.getName()));
+                }
+                else
+                {
+                    chunk = chunks.get(0);
+                }
+            }
+
+            LOG.info("Using Metashape chunk: {} (ID: {})", chunk.getLabel(), chunk.getID());
+
+            // Load model from chunk. If no model is selected, just use the first model in the list.
+            MetashapeModel model = chunk.getSelectedModel();
+            if (model == null)
+            {
+                List<MetashapeModel> models = chunk.getModels();
+                if (models.isEmpty())
+                {
+                    throw new IllegalStateException(
+                        String.format("No models found in chunk \"%s\" (ID %d) of Metashape project %s",
+                            chunk.getLabel(), chunk.getID(), inputFile.getName()));
+                }
+                else
+                {
+                    model = models.get(0);
+                }
+            }
+
+            LOG.info("Using Metashape model: {} (ID: {})", model.getLabel(), model.getID());
+
+            // Load the project (which implicitly saves the project).
+            Global.io().requestLoadFromMetashapeModel(outputFile, model,
+                // Then apply project settings, then run finishedCallback.
+                () -> applyProjectSettings(finishedCallback, errorCallback), errorCallback);
+        }
+        else
+        {
+            LOG.error("Input file {} is not a recognized file type.", inputFile);
+            errorCallback.accept(new IllegalArgumentException(
+                String.format("Input file %s is not a recognized project file type.", inputFile)));
         }
     }
 

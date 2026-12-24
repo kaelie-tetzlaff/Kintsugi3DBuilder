@@ -64,13 +64,13 @@ public interface IOHandler
     /**
      * Must NOT be called on the rendering thread or deadlock will result while generating preview images.
      * @param internalName
-     * @param xmlFile
+     * @param camerasFile
      * @param viewSetLoadOptions
      * @param imageLoadOptions
      * @param progressMonitor
      */
     void loadFromLooseFiles(
-        @Nullable File newProjectFile, String internalName, @NotNull File xmlFile, @NotNull ViewSetLoadOptions viewSetLoadOptions,
+        @Nullable File newProjectFile, String internalName, @NotNull File camerasFile, @NotNull ViewSetLoadOptions viewSetLoadOptions,
         @NotNull ReadonlyLoadOptionsModel imageLoadOptions, @NotNull ProgressMonitor progressMonitor)
         throws Exception;
 

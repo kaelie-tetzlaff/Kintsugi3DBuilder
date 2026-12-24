@@ -210,7 +210,7 @@ public class ManualInputSource extends NonValidatedInputSourceBase
 
                 if (projectFileToSave != null)
                 {
-                    Global.io().requestLoadFromLooseFiles(projectFileToSave, original.cameraFile.getPath(), original.cameraFile, getViewSetLoadOptions());
+                    Global.io().requestLoadFromLooseFiles(projectFileToSave, original.cameraFile, getViewSetLoadOptions());
                     return true;
                 }
                 else

@@ -115,7 +115,7 @@ public final class MetashapeModel
      * May be null.
      * @return
      */
-    public @Nullable Integer getId()
+    public @Nullable Integer getID()
     {
         return id;
     }

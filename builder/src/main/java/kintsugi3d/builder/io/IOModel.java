@@ -264,36 +264,31 @@ public class IOModel implements IO
             errorCallback);
     }
 
-    @Override
-    public final void requestLoadFromLooseFiles(File newProjectFile, String internalName, @NotNull File xmlFile, @NotNull ViewSetLoadOptions viewSetLoadOptions)
-    {
-        requestLoadFromLooseFiles(newProjectFile, internalName, xmlFile, viewSetLoadOptions, () -> {}, e -> {});
-    }
 
     @Override
     public final void requestLoadFromLooseFiles(
-        File newProjectFile, String internalName, @NotNull File xmlFile, @NotNull ViewSetLoadOptions viewSetLoadOptions,
+        File newProjectFile, String internalName, @NotNull File camerasFile, @NotNull ViewSetLoadOptions viewSetLoadOptions,
         @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         requestLoad(
             progressMonitor ->
-                handler.loadFromLooseFiles(newProjectFile, internalName, xmlFile, viewSetLoadOptions, loadOptionsModel, progressMonitor),
+                handler.loadFromLooseFiles(newProjectFile, internalName, camerasFile, viewSetLoadOptions, loadOptionsModel, progressMonitor),
             finishedCallback, errorCallback);
     }
 
     @Override
-    public final void requestHotSwapLooseFiles(String internalName, @NotNull File xmlFile, @NotNull ViewSetLoadOptions viewSetLoadOptions)
+    public final void requestHotSwapLooseFiles(String internalName, @NotNull File camerasFile, @NotNull ViewSetLoadOptions viewSetLoadOptions)
     {
-        requestHotSwapLooseFiles(internalName, xmlFile, viewSetLoadOptions, () -> {}, e -> {});
+        requestHotSwapLooseFiles(internalName, camerasFile, viewSetLoadOptions, () -> {}, e -> {});
     }
 
     @Override
-    public final void requestHotSwapLooseFiles(String internalName, @NotNull File xmlFile, @NotNull ViewSetLoadOptions viewSetLoadOptions,
+    public final void requestHotSwapLooseFiles(String internalName, @NotNull File camerasFile, @NotNull ViewSetLoadOptions viewSetLoadOptions,
                                                @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
     {
         requestLoad(progressMonitor -> {
             viewSetLoadOptions.setUUID(getLoadedViewSetOrNull() != null ? getLoadedViewSetOrNull().getUUID() : null);
-            handler.loadFromLooseFiles(currentProjectFile, internalName, xmlFile, viewSetLoadOptions, loadOptionsModel, progressMonitor);
+            handler.loadFromLooseFiles(currentProjectFile, internalName, camerasFile, viewSetLoadOptions, loadOptionsModel, progressMonitor);
         },
         finishedCallback, errorCallback);
     }

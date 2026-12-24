@@ -88,7 +88,7 @@ public final class MetashapeChunk
         }
         catch (NumberFormatException | NullPointerException e)
         {
-            LOG.warn("Could not find active id for {}", document.getPsxFilePath(), e);
+            LOG.warn("Could not find active id for {}", document.getPsxFile(), e);
         }
 
         //only one chunk in this inner chunk document, so no need for a for loop
@@ -177,7 +177,7 @@ public final class MetashapeChunk
         {
             Element elem = (Element) modelList.item(i);
             MetashapeModel model = MetashapeModel.parseFromElement(returned, elem);
-            if (model.getId() != null && model.getId().equals(defaultModelID))
+            if (model.getID() != null && model.getID().equals(defaultModelID))
             {
                 returned.currentModel = model;
                 defaultIdNotFound = false;
@@ -236,7 +236,7 @@ public final class MetashapeChunk
 
     public @NotNull String getChunkDirectoryPath()
     {
-        String psxFilePath = metashapeDocument.getPsxFilePath();
+        String psxFilePath = metashapeDocument.getPsxFile().getPath();
         String psxPathBase = psxFilePath.substring(0, psxFilePath.length() - 4); //remove ".psx" from path
         return new File(new File(psxPathBase + ".files"), Integer.toString(id)).getPath();
     }
@@ -263,7 +263,12 @@ public final class MetashapeChunk
         return id;
     }
 
-    public @NotNull MetashapeModel getSelectedModel()
+    public @Nullable MetashapeModel getSelectedModel()
+    {
+        return currentModel;
+    }
+
+    public @NotNull MetashapeModel tryGetSelectedModel()
     {
         return Objects.requireNonNull(currentModel, "No model is selected.");
     }
@@ -306,7 +311,7 @@ public final class MetashapeChunk
     public @NotNull Map<Integer, String> buildCameraPathsMap(boolean useRelativePaths, @NotNull Collection<File> disabledImageFiles)
         throws FileNotFoundException, MissingImagesException
     {
-        File rootDirectory = new File(metashapeDocument.getPsxFilePath()).getParentFile();
+        File rootDirectory = metashapeDocument.getPsxFile().getParentFile();
         if (!rootDirectory.exists())
         {
             throw new FileNotFoundException(MessageFormat.format("Root directory does not exist: {0}", rootDirectory));
@@ -330,7 +335,7 @@ public final class MetashapeChunk
         File defaultFullResSearchDirectory = new File(getFramePath()).getParentFile();
 
         // Override is used in place of defaultFullResSearchDirectory, if present.
-        File fullResOverride = getSelectedModel().getLoadPreferences().getFullResOverride();
+        File fullResOverride = tryGetSelectedModel().getLoadPreferences().getFullResOverride();
 
         File exceptionFolder = null;
 
@@ -398,7 +403,7 @@ public final class MetashapeChunk
 
     public String getCurrentModelPath()
     {
-        return getSelectedModel().getPath();
+        return tryGetSelectedModel().getPath();
     }
 
     public @NotNull List<MetashapeModel> getModels()
@@ -422,7 +427,7 @@ public final class MetashapeChunk
 
     public int getCurrentModelID()
     {
-        return Objects.requireNonNullElse(getSelectedModel().getId(), -1);
+        return Objects.requireNonNullElse(tryGetSelectedModel().getID(), -1);
     }
 
     public @NotNull File getPsxFile()
@@ -483,7 +488,7 @@ public final class MetashapeChunk
         //selected models are equal
 
         return Objects.equals(label, other.label) &&
-            metashapeDocument.getPsxFilePath().equals(other.metashapeDocument.getPsxFilePath());
+            Objects.equals(metashapeDocument.getPsxFile(), other.metashapeDocument.getPsxFile());
     }
 
     @Override
