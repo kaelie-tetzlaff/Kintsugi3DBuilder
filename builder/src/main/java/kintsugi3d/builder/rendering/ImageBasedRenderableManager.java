@@ -491,7 +491,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
 
     @Override
     public final void loadFromLooseFiles(
-        File newProjectFile, String internalName, @NotNull File xmlFile, @NotNull ViewSetLoadOptions viewSetLoadOptions,
+        File newProjectFile, String internalName, @NotNull File camerasFile, @NotNull ViewSetLoadOptions viewSetLoadOptions,
         @NotNull ReadonlyLoadOptionsModel imageLoadOptions, @NotNull ProgressMonitor progressMonitor)
         throws Exception
     {
@@ -505,7 +505,7 @@ public class ImageBasedRenderableManager<ContextType extends Context<ContextType
                 builder = GraphicsResourcesImageSpace.getBuilderForContext(context)
                     .setProgressMonitor(progressMonitor)
                     .setImageLoadOptions(imageLoadOptions)
-                    .loadLooseFiles(xmlFile, viewSetLoadOptions);
+                    .loadLooseFiles(camerasFile, viewSetLoadOptions);
             }
             catch (Exception e)
             {

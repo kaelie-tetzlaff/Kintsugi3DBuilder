@@ -36,60 +36,57 @@ public class MetashapeDocument
 {
     private static final Logger LOG = LoggerFactory.getLogger(MetashapeDocument.class);
 
-    private final @NotNull String psxFilePath;
+    private final @NotNull File psxFile;
 
     private @Nullable List<MetashapeChunk> chunks;
-
     private int activeChunkID;
 
-    public MetashapeDocument(@NotNull String path)
+    public MetashapeDocument(@NotNull File file)
     {
-        psxFilePath = path;
+        psxFile = file;
 
-        if (!isValidPSXFilePath(psxFilePath))
+        if (isValidPSXFilePath(psxFile))
         {
-            return;
-        }
-
-        try
-        {
-            //Get Document from .psx file
-            Document psxDocument = XMLHelper.getDocumentBuilder().parse(new File(psxFilePath));
-
-            //get the path attribute from the document tag
-            NodeList nodes = psxDocument.getElementsByTagName("document");
-            Element documentTag = (Element) nodes.item(0);
-
-            //this gives "{projectname}.files/project.zip"
-            //need to replace {projectname} with full path (except .psx)
-            String documentPathInfo = documentTag.getAttribute("path");
-
-            documentPathInfo = documentPathInfo.substring(13);
-            documentPathInfo = String.format("%s%s", getPSXPathBase(), documentPathInfo);
-
-            //extract project.zip and open the doc.xml
-            Document projectZipXML = UnzipHelper.unzipToDocument(new File(documentPathInfo));
-
-            //set active chunk id if the project has one
-            NodeList chunksWrapper = projectZipXML.getElementsByTagName("chunks");
-            if (chunksWrapper.getLength() > 0)
+            try
             {
-                Element chunkWrapperElem = (Element) chunksWrapper.item(0);
-                String activeID = chunkWrapperElem.getAttribute("active_id");
-                if (!activeID.isBlank())
+                //Get Document from .psx file
+                Document psxDocument = XMLHelper.getDocumentBuilder().parse(psxFile);
+
+                //get the path attribute from the document tag
+                NodeList nodes = psxDocument.getElementsByTagName("document");
+                Element documentTag = (Element) nodes.item(0);
+
+                //this gives "{projectname}.files/project.zip"
+                //need to replace {projectname} with full path (except .psx)
+                String documentPathInfo = documentTag.getAttribute("path");
+
+                documentPathInfo = documentPathInfo.substring(13);
+                documentPathInfo = String.format("%s%s", getPSXPathBase(), documentPathInfo);
+
+                //extract project.zip and open the doc.xml
+                Document projectZipXML = UnzipHelper.unzipToDocument(new File(documentPathInfo));
+
+                //set active chunk id if the project has one
+                NodeList chunksWrapper = projectZipXML.getElementsByTagName("chunks");
+                if (chunksWrapper.getLength() > 0)
                 {
-                    activeChunkID = Integer.parseInt(activeID);
+                    Element chunkWrapperElem = (Element) chunksWrapper.item(0);
+                    String activeID = chunkWrapperElem.getAttribute("active_id");
+                    if (!activeID.isBlank())
+                    {
+                        activeChunkID = Integer.parseInt(activeID);
+                    }
                 }
+
+                //find the chunks and open the .zip for each chunk
+                NodeList chunkList = projectZipXML.getElementsByTagName("chunk");
+
+                loadChunks(chunkList);
             }
-
-            //find the chunks and open the .zip for each chunk
-            NodeList chunkList = projectZipXML.getElementsByTagName("chunk");
-
-            loadChunks(chunkList);
-        }
-        catch (ParserConfigurationException | IOException | SAXException e)
-        {
-            LOG.error("An error occurred:", e);
+            catch (ParserConfigurationException | IOException | SAXException e)
+            {
+                LOG.error("An error occurred:", e);
+            }
         }
     }
 
@@ -109,6 +106,7 @@ public class MetashapeDocument
 
     final @NotNull String getPSXPathBase()
     {
+        String psxFilePath = psxFile.getPath();
         return psxFilePath.substring(0, psxFilePath.length() - 4);
     }
 
@@ -139,20 +137,14 @@ public class MetashapeDocument
         return activeChunkID;
     }
 
-    private static boolean isValidPSXFilePath(@NotNull String path)
+    private static boolean isValidPSXFilePath(@NotNull File file)
     {
-        File file = new File(path);
         return file.exists() && file.getAbsolutePath().endsWith(".psx");
     }
 
     public final @NotNull File getPsxFile()
     {
-        return new File(psxFilePath);
-    }
-
-    public final @NotNull String getPsxFilePath()
-    {
-        return psxFilePath;
+        return psxFile;
     }
 
     public final @NotNull List<MetashapeChunk> getChunks()

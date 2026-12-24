@@ -786,10 +786,10 @@ public class SmokeTest
     private static void testFitPsx(@NotNull File psxFile, String imageDirectory, String testName)
         throws URISyntaxException
     {
-        MetashapeDocument doc = new MetashapeDocument(psxFile.getAbsolutePath());
+        MetashapeDocument doc = new MetashapeDocument(psxFile);
         MetashapeChunk chunk = doc.getSelectedChunk();
         assertNotNull(chunk);
-        MetashapeModel model = chunk.getSelectedModel();
+        MetashapeModel model = chunk.tryGetSelectedModel();
 
         // setting the image directory
         File imgDir = getTestResource(imageDirectory);

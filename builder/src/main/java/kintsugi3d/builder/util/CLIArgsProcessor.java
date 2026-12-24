@@ -18,6 +18,11 @@ package kintsugi3d.builder.util;
 import kintsugi3d.builder.core.Global;
 import kintsugi3d.builder.core.WindowSynchronization;
 import kintsugi3d.builder.fit.SpecularFitRequest;
+import kintsugi3d.builder.io.ViewSetLoadOptions;
+import kintsugi3d.builder.io.metashape.MetashapeChunk;
+import kintsugi3d.builder.io.metashape.MetashapeDocument;
+import kintsugi3d.builder.io.metashape.MetashapeModel;
+import kintsugi3d.builder.rendering.BlockingMonitorAuthority;
 import kintsugi3d.builder.rendering.GraphicsRequestQueue;
 import kintsugi3d.builder.rendering.ProgressMonitoredGraphicsRequest;
 import kintsugi3d.builder.rendering.Rendering;
@@ -25,6 +30,7 @@ import kintsugi3d.builder.state.settings.DefaultSettings;
 import kintsugi3d.builder.state.settings.GeneralSettingsModel;
 import kintsugi3d.builder.state.settings.ReadonlyGeneralSettingsModel;
 import kintsugi3d.builder.state.settings.SimpleGeneralSettingsModel;
+import kintsugi3d.util.ThrowingRunnable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -37,6 +43,7 @@ import java.lang.reflect.Modifier;
 import java.util.*;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 public final class CLIArgsProcessor
 {
@@ -47,6 +54,16 @@ public final class CLIArgsProcessor
     private static final String RENDER_ARG = "--render";
     private static final String PROCESS_TEXTURES_ARG = "--process-textures";
     private static final String BACKGROUND_ARG = "--background";
+    private static final String OUTPUT_ARG = "--output";
+    private static final String MESH_ARG = "--mesh";
+    private static final String PHOTOS_ARG = "--photos";
+    private static final String MASKS_ARG = "--masks";
+    private static final String NO_MASKS_ARG = "--no-masks";
+    private static final String NO_UNDISTORTION_ARG = "--no-undistortion";
+    private static final String METASHAPE_CHUNK_ARG = "--metashape-chunk";
+    private static final String METASHAPE_CHUNK_ID_ARG = "--metashape-chunk-id";
+    private static final String METASHAPE_MODEL_ARG = "--metashape-model";
+    private static final String METASHAPE_MODEL_ID_ARG = "--metashape-model-id";
 
     private final GeneralSettingsModel globalSettings = getGlobalSettings();
     private final GeneralSettingsModel projectSettings = getProjectSettings();
@@ -54,8 +71,24 @@ public final class CLIArgsProcessor
     private final Map<String, Object> globalSettingsOverrides = new HashMap<>(1);
     private final Map<String, Object> projectSettingsOverrides = new HashMap<>(1);
 
-    private final List<File> projectsToLoad = new ArrayList<>(1);
+    private final List<File> inputFiles = new ArrayList<>(1);
+    private final List<File> outputFiles = new ArrayList<>(1);
+
+    private final Map<String, Consumer<String>> specialKeyValueOptions;
+
+    /**
+     * NOTE: projectRoot and supportingFilesDirectory should be set automatically when importing.
+     */
+    private final ViewSetLoadOptions loadOptions = new ViewSetLoadOptions();
+
     private final List<BiConsumer<Runnable, Consumer<Throwable>>> requestMethods = new ArrayList<>(1);
+
+    private String metashapeChunk;
+    private Integer metashapeChunkID;
+    private String metashapeModel;
+    private Integer metashapeModelID;
+
+    private boolean masksEnabled = true;
 
     /**
      * For space-style arguments
@@ -66,6 +99,23 @@ public final class CLIArgsProcessor
 
     private CLIArgsProcessor()
     {
+        specialKeyValueOptions = Map.of(
+            // Render export not fully implemented, see TODO comment below.
+//            RENDER_ARG, value -> handleRenderArg(value),
+            OUTPUT_ARG, value -> outputFiles.add(new File(value)),
+            MESH_ARG, value -> loadOptions.setGeometryFile(new File(value)),
+            PHOTOS_ARG, value -> loadOptions.getMainDirectories().setFullResImageDirectory(new File(value)),
+            MASKS_ARG, value ->
+            {
+                masksEnabled = true;
+                loadOptions.setMasksDirectory(new File(value));
+            },
+            METASHAPE_MODEL_ARG, value -> metashapeModel = value,
+            METASHAPE_MODEL_ID_ARG, value -> metashapeModelID = Integer.parseInt(value),
+            METASHAPE_CHUNK_ARG, value -> metashapeChunk = value,
+            METASHAPE_CHUNK_ID_ARG, value -> metashapeChunkID = Integer.parseInt(value));
+
+        loadOptions.getMainDirectories().setFullResImagesNeedUndistort(true);
     }
 
     public static CLIArgsProcessor getInstance()
@@ -95,7 +145,8 @@ public final class CLIArgsProcessor
             LOG.debug("Args: {}", Arrays.toString(args));
 
             // Reset state -- make sure lists are empty.
-            projectsToLoad.clear();
+            inputFiles.clear();
+            outputFiles.clear();
             requestMethods.clear();
             pendingArg = null;
 
@@ -128,15 +179,72 @@ public final class CLIArgsProcessor
                 else
                 {
                     // Positional arg -- just an input file.
-                    projectsToLoad.add(new File(arg));
+                    inputFiles.add(new File(arg));
                 }
             }
 
             // Apply global settings
             globalSettingsOverrides.forEach(Global.state().getSettingsModel()::set);
 
+            validateOutputFiles();
+
             // Recursively builds the chain of tasks to run and returns it as a Runnable.
             getFirstTask().run();
+        }
+    }
+
+    private void validateOutputFiles()
+    {
+        if (outputFiles.isEmpty())
+        {
+            // If no output files were specified, just use the input files as the output files.
+            outputFiles.addAll(inputFiles.stream()
+                .map(inputFile ->
+                {
+                    String inputFilePath = inputFile.getAbsolutePath();
+                    if (inputFilePath.endsWith(".k3d") || inputFilePath.endsWith(".vset"))
+                    {
+                        // .k3d and .vset filenames pass through unchanged.
+                        return inputFile;
+                    }
+                    else
+                    {
+                        // Other files will have a derivative .k3d project created based on the input file's name.
+                        int lastDotIndex = inputFilePath.lastIndexOf('.');
+                        if (lastDotIndex >= 0)
+                        {
+                            return new File(inputFilePath.substring(0, lastDotIndex) + ".k3d");
+                        }
+                        else
+                        {
+                            // No file extension, just append .k3d to the end of the filename.
+                            return new File(inputFilePath + ".k3d");
+                        }
+                    }
+                })
+                .collect(Collectors.toList()));
+
+            LOG.info("No output files specified; using default output files.");
+            for (int i = 0; i < inputFiles.size(); ++i)
+            {
+                LOG.info("Input file: {} -> Output file: {}", inputFiles.get(i), outputFiles.get(i));
+            }
+        }
+        else if (outputFiles.size() != inputFiles.size())
+        {
+            // If the number of output files doesn't match the number of input files,
+            // terminate and do not attempt to recover so that projects are not generated with mismatched contents.
+            throw new IllegalArgumentException(String.format(
+                "The number of output files must match the number of input files. Input files found: %d. Output files found: %d",
+                inputFiles.size(), outputFiles.size()));
+        }
+        else
+        {
+            LOG.info("{} input and output file pairs specified.", inputFiles.size());
+            for (int i = 0; i < inputFiles.size(); ++i)
+            {
+                LOG.info("Input file: {} -> Output file: {}", inputFiles.get(i), outputFiles.get(i));
+            }
         }
     }
 
@@ -202,7 +310,7 @@ public final class CLIArgsProcessor
                 }
             }
 
-            if (type != null) // Non-boolean setting
+            if (type != null || specialKeyValueOptions.containsKey(arg)) // Non-boolean setting
             {
                 // Found a recognized setting, and it's not a boolean.
                 // Wait for the next arg to be the value.
@@ -239,6 +347,17 @@ public final class CLIArgsProcessor
             background = true;
             return true;
         }
+        else if (NO_UNDISTORTION_ARG.equals(arg))
+        {
+            loadOptions.getMainDirectories().setFullResImagesNeedUndistort(false);
+            return true;
+        }
+        else if (NO_MASKS_ARG.equals(arg))
+        {
+            loadOptions.setMasksDirectory(null);
+            masksEnabled = false;
+            return true;
+        }
         else
         {
             return false;
@@ -257,24 +376,37 @@ public final class CLIArgsProcessor
         boolean booleanOptionRegistered = Boolean.parseBoolean(argValue) && tryHandleSpecialBooleanOptions(argName, argValue);
         if (!booleanOptionRegistered)
         {
-            // Render export not fully implemented, see TODO comment below.
-//            if (RENDER_ARG.equals(argName))
-//            {
-//                if (argValue != null)
-//                {
-//                    logSetting(argName, argValue);
-//                    handleRenderArg(argValue);
-//                }
-//                else
-//                {
-//                    logMissingValue(RENDER_ARG);
-//                }
-//            }
-//            else
-            if (!globalOptionRegistered && !specialOptionRegistered)
+            Consumer<String> specialOption = specialKeyValueOptions.get(argName);
+            if (specialOption != null)
+            {
+                tryHandleArgValue(argName, argValue, specialOption);
+            }
+            else if (!globalOptionRegistered && !specialOptionRegistered)
             {
                 logUnrecognizedArg(argName);
             }
+        }
+    }
+
+    private static void tryHandleIntegerArgValue(String argName, @Nullable String argValue, Consumer<Integer> intHandler)
+    {
+        tryHandleArgValue(argName, argValue,
+            value -> intHandler.accept(Objects.requireNonNull(
+                NumberHelper.tryNextNumber(new Scanner(value)),
+                String.format("Could not parse as an integer for setting %s: %s", argName, value)
+            ).intValue()));
+    }
+
+    private static void tryHandleArgValue(String argName, @Nullable String argValue, Consumer<String> argHandler)
+    {
+        if (argValue != null)
+        {
+            logSetting(argName, argValue);
+            argHandler.accept(argValue);
+        }
+        else
+        {
+            logMissingValue(OUTPUT_ARG);
         }
     }
 
@@ -371,7 +503,14 @@ public final class CLIArgsProcessor
 
     private static void logSetting(@NotNull String argName, @Nullable Object value)
     {
-        LOG.info("Recognized setting: {} = {}", argName, value);
+        if (value != null)
+        {
+            LOG.info("Recognized setting: {} = {}", argName, value);
+        }
+        else
+        {
+            LOG.info("Recognized setting: {}", argName);
+        }
     }
 
     // TODO this isn't quite right since it actually opens a render export dialog and isn't fully non-interactive.
@@ -410,16 +549,16 @@ public final class CLIArgsProcessor
 
     private @NotNull Runnable getFirstTask()
     {
-        return getNextTask(null, projectsToLoad, requestMethods);
+        return getNextTask(null, inputFiles, outputFiles, requestMethods);
     }
 
     private Runnable getNextTask(
-        @Nullable File loadedProject, @NotNull List<File> remainingProjects,
+        @Nullable File loadedProject, @NotNull List<File> remainingInputFiles, @NotNull List<File> remainingOutputFiles,
         @NotNull List<BiConsumer<Runnable, Consumer<Throwable>>> remainingRequestMethods)
     {
         if (loadedProject == null)
         {
-            if (remainingProjects.isEmpty())
+            if (remainingInputFiles.isEmpty())
             {
                 // No more projects to load.
                 return () ->
@@ -435,50 +574,19 @@ public final class CLIArgsProcessor
             else
             {
                 // Load the current project and recursively set up follow-up requests.
-                List<File> newRemainingProjects = remainingProjects.subList(1, remainingProjects.size());
-                return () ->
-                {
-                    Consumer<Throwable> errorCallback = e -> handleError(e,
-                        getNextTask(null, newRemainingProjects, remainingRequestMethods));
-
-                    Global.io().requestLoadExistingProject(remainingProjects.get(0),
-                        () ->
-                        {
-                            GeneralSettingsModel currentProjectSettings = Global.io().getLoadedViewSet().getProjectSettings();
-
-                            // Special case for when infinite light source changed -> need to recalibrate light intensity.
-                            Object infiniteLightSourcesOverride = projectSettingsOverrides.get(
-                                GeneralSettingsModel.getCanonicalName("infiniteLightSources"));
-                            boolean needsRecalibration = infiniteLightSourcesOverride != null &&
-                                !infiniteLightSourcesOverride.equals(
-                                    currentProjectSettings.get("infiniteLightSources", Boolean.class));
-
-                            // Load succeeded
-                            // Apply project settings to the loaded project.
-                            projectSettingsOverrides.forEach(currentProjectSettings::set);
-
-                            // Run all request methods.
-                            Runnable nextTask = getNextTask(remainingProjects.get(0), newRemainingProjects, remainingRequestMethods);
-
-                            if (needsRecalibration)
-                            {
-                                // If recalibration fails, treat it the same as if the load failed.
-                                // On success, proceed to the next task that would have been run if recalibration wasn't needed.
-                                Global.io().recalibrateLightIntensity(nextTask, errorCallback);
-                            }
-                            else
-                            {
-                                nextTask.run();
-                            }
-                        },
-                        // Load did not succeed; log the error and skip ahead to the next project.
-                        errorCallback);
-                };
+                List<File> newRemainingInputFiles = remainingInputFiles.subList(1, remainingInputFiles.size());
+                List<File> newRemainingOutputFiles = remainingOutputFiles.subList(1, remainingOutputFiles.size());
+                return () -> loadDynamic(remainingInputFiles.get(0), remainingOutputFiles.get(0),
+                    // Run all request methods.
+                    getNextTask(remainingInputFiles.get(0), newRemainingInputFiles, newRemainingOutputFiles, remainingRequestMethods),
+                    // Load did not succeed: log the error and skip ahead to the next project.
+                    e -> handleError(e,
+                        getNextTask(null, newRemainingInputFiles, newRemainingOutputFiles, remainingRequestMethods)));
             }
         }
         else if (remainingRequestMethods.isEmpty())
         {
-            if (!background && remainingProjects.isEmpty())
+            if (!background && remainingInputFiles.isEmpty())
             {
                 // No more projects to load; since we're not in background mode, just keep the final project open.
                 return CLIArgsProcessor::logComplete;
@@ -488,7 +596,7 @@ public final class CLIArgsProcessor
                 // No more requests to set up.
                 return () -> Global.io().requestCloseProject(
                     // Close succeeded; move ahead to the next project and reset the list of request methods.
-                    getNextTask(null, remainingProjects, requestMethods),
+                    getNextTask(null, remainingInputFiles, remainingOutputFiles, requestMethods),
                     // Close failed; log the error and terminate.
                     e -> handleError(e, () -> LOG.error("Project could not be closed; terminating command-line processing.")));
             }
@@ -500,11 +608,261 @@ public final class CLIArgsProcessor
                 remainingRequestMethods.subList(1, remainingRequestMethods.size());
             return () -> remainingRequestMethods.get(0).accept(
                 // Request succeeded; run the next request method.
-                getNextTask(loadedProject, remainingProjects, newRemainingRequestMethods),
+                getNextTask(loadedProject, remainingInputFiles, remainingOutputFiles, newRemainingRequestMethods),
                 // Request failed; log the error and move on to the next request method.
                 e -> handleError(e,
-                    getNextTask(loadedProject, remainingProjects, newRemainingRequestMethods)));
+                    getNextTask(loadedProject, remainingInputFiles, remainingOutputFiles, newRemainingRequestMethods)));
         }
+    }
+
+    private void applyProjectSettings(Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    {
+        GeneralSettingsModel currentProjectSettings = Global.io().getLoadedViewSet().getProjectSettings();
+
+        // Special case for when infinite light source changed -> need to recalibrate light intensity.
+        Object infiniteLightSourcesOverride = projectSettingsOverrides.get(
+            GeneralSettingsModel.getCanonicalName("infiniteLightSources"));
+        boolean needsRecalibration = infiniteLightSourcesOverride != null &&
+            !infiniteLightSourcesOverride.equals(
+                currentProjectSettings.get("infiniteLightSources", Boolean.class));
+
+        // Load succeeded
+        // Apply project settings to the loaded project.
+        projectSettingsOverrides.forEach(currentProjectSettings::set);
+
+        if (needsRecalibration)
+        {
+            // If recalibration fails, treat it the same as if the load failed.
+            // On success, proceed to the next task that would have been run if recalibration wasn't needed.
+            Global.io().recalibrateLightIntensity(finishedCallback, errorCallback);
+        }
+        else
+        {
+            finishedCallback.run();
+        }
+    }
+
+    private void loadDynamic(File inputFile, File outputFile, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    {
+        String filenameLowerCase = inputFile.getName().toLowerCase(Locale.ROOT);
+        if (filenameLowerCase.endsWith(".k3d") || filenameLowerCase.endsWith(".vset"))
+        {
+            if (loadOptions.getGeometryFile() != null)
+            {
+                LOG.warn("Loading an existing project with a different mesh specified via --mesh=<mesh file> is not currently supported.  The mesh specified will be ignored.");
+            }
+
+            // Load the project
+            Global.io().requestLoadExistingProject(inputFile, () ->
+                // Then apply project settings
+                applyProjectSettings(() ->
+                    // Then save the project to the output file.
+                    BlockingMonitorAuthority.getInstance().startOrStage(
+                        requestMonitor -> ThrowingRunnable.tryRun(() ->
+                            // finishedCallback runs after save project is complete.
+                            Global.io().saveProject(outputFile, requestMonitor, finishedCallback, errorCallback), errorCallback),
+                        errorCallback, false),
+                    errorCallback),
+                errorCallback);
+        }
+        else if (filenameLowerCase.endsWith(".xml") || filenameLowerCase.endsWith(".csv"))
+        {
+            if (loadOptions.getGeometryFile() == null)
+            {
+                throw new IllegalArgumentException(
+                    "Tried to import a cameras file with no mesh specified.  Use --mesh=<mesh file> to specify the mesh file to use.");
+            }
+            else
+            {
+                // Load the project (which implicitly saves the project).
+                Global.io().requestLoadFromLooseFiles(outputFile, inputFile, loadOptions,
+                    // Then apply project settings, then run finishedCallback.
+                    () -> applyProjectSettings(finishedCallback, errorCallback), errorCallback);
+            }
+        }
+        else if (filenameLowerCase.endsWith(".psx"))
+        {
+            requestMetashapeLoad(inputFile, outputFile, finishedCallback, errorCallback);
+        }
+        else
+        {
+            LOG.error("Input file {} is not a recognized file type.", inputFile);
+            errorCallback.accept(new IllegalArgumentException(
+                String.format("Input file %s is not a recognized project file type.", inputFile)));
+        }
+    }
+
+    private void requestMetashapeLoad(File inputFile, File outputFile, Runnable finishedCallback, Consumer<Throwable> errorCallback)
+    {
+        if (loadOptions.getGeometryFile() != null)
+        {
+            LOG.warn("Loading a Metashape project with an external mesh specified via --mesh=<mesh file> is not currently supported.  The mesh specified will be ignored.");
+        }
+
+        if (!loadOptions.getMainDirectories().doesFullResImagesNeedUndistort())
+        {
+            LOG.warn("Loading a Metashape project with --no-undistortion specified is not currently supported and is likely not what was intended.  The option will be ignored.");
+        }
+
+        // Determine Metashape model.
+        MetashapeDocument document = new MetashapeDocument(inputFile);
+        MetashapeChunk chunk = resolveMetashapeChunk(inputFile, document);
+        MetashapeModel model = resolveMetashapeModel(inputFile, chunk);
+
+        File fullResOverride = loadOptions.getMainDirectories().getFullResImageDirectory();
+        if (fullResOverride != null)
+        {
+            if (fullResOverride.exists() && fullResOverride.isDirectory())
+            {
+                model.getLoadPreferences().setFullResOverride(fullResOverride);
+            }
+            else
+            {
+                LOG.warn(
+                    "Photos directory specified via --photos does not exist or is not a directory.  The override will be ignored.  Specified directory: {}",
+                    fullResOverride);
+            }
+        }
+
+        chunk.setMasksEnabled(masksEnabled);
+        if (masksEnabled)
+        {
+            File masksOverride = loadOptions.getMasksDirectory();
+            if (masksOverride != null)
+            {
+                if (masksOverride.exists() && masksOverride.isDirectory())
+                {
+                    chunk.setMasksDirectoryOverride(masksOverride);
+                }
+                else
+                {
+                    LOG.warn(
+                        "Masks directory specified via --masks does not exist or is not a directory.  The override will be ignored.  Specified directory: {}",
+                        masksOverride);
+                }
+            }
+        }
+
+        // Load the project (which implicitly saves the project).
+        Global.io().requestLoadFromMetashapeModel(outputFile, model,
+            // Then apply project settings, then run finishedCallback.
+            () -> applyProjectSettings(finishedCallback, errorCallback), errorCallback);
+    }
+
+    private @NotNull MetashapeChunk resolveMetashapeChunk(File inputFile, MetashapeDocument document)
+    {
+        MetashapeChunk chunk = null;
+
+        if (metashapeChunkID != null)
+        {
+            if (metashapeChunk != null && !metashapeChunk.isEmpty())
+            {
+                LOG.warn("Both --metashape-chunk and --metashape-chunk-id were specified.  The chunk ID will take precedence.");
+            }
+
+            chunk = document.getChunks().stream()
+                .filter(c -> Objects.equals(c.getID(), metashapeChunkID))
+                .findFirst().orElse(null);
+
+            if (chunk == null)
+            {
+                LOG.warn("No chunk with ID {} found in Metashape project {}.  Using the selected chunk instead.",
+                    metashapeChunkID, inputFile.getName());
+            }
+        }
+        else if (metashapeChunk != null && !metashapeChunk.isEmpty())
+        {
+            chunk = document.getChunks().stream()
+                .filter(c -> Objects.equals(c.getLabel(), metashapeChunk))
+                .findFirst().orElse(null);
+
+            if (chunk == null)
+            {
+                LOG.warn("No chunk with label \"{}\" found in Metashape project {}.  Using the selected chunk instead.",
+                    metashapeChunk, inputFile.getName());
+            }
+        }
+
+        // Load chunk from document. If no chunk is selected, just use the first chunk in the list.
+        if (chunk == null)
+        {
+            chunk = document.getSelectedChunk();
+            if (chunk == null)
+            {
+                List<MetashapeChunk> chunks = document.getChunks();
+                if (chunks.isEmpty())
+                {
+                    throw new IllegalArgumentException(
+                        String.format("No chunks found in Metashape project %s", inputFile.getName()));
+                }
+                else
+                {
+                    chunk = chunks.get(0);
+                }
+            }
+        }
+
+        LOG.info("Using Metashape chunk: {} (ID: {})", chunk.getLabel(), chunk.getID());
+        return chunk;
+    }
+
+    private MetashapeModel resolveMetashapeModel(File inputFile, MetashapeChunk chunk)
+    {
+        MetashapeModel model = null;
+
+        if (metashapeModelID != null)
+        {
+            if (metashapeModel != null && !metashapeModel.isEmpty())
+            {
+                LOG.warn("Both --metashape-model and --metashape-model-id were specified.  The model ID will take precedence.");
+            }
+
+            model = chunk.getModels().stream()
+                .filter(m -> Objects.equals(m.getID(), metashapeModelID))
+                .findFirst().orElse(null);
+
+            if (model == null)
+            {
+                LOG.warn("No model with ID {} found in chunk \"{}\" (ID {}) of Metashape project {}.  Using the selected model instead.",
+                    metashapeModelID, chunk.getLabel(), chunk.getID(), inputFile.getName());
+            }
+        }
+        else if (metashapeModel != null && !metashapeModel.isEmpty())
+        {
+            model = chunk.getModels().stream()
+                .filter(m -> Objects.equals(m.getLabel(), metashapeModel))
+                .findFirst().orElse(null);
+
+            if (model == null)
+            {
+                LOG.warn("No model with label \"{}\" found in chunk \"{}\" (ID {}) of Metashape project {}.  Using the selected model instead.",
+                    metashapeModel, chunk.getLabel(), chunk.getID(), inputFile.getName());
+            }
+        }
+
+        if (model == null)
+        {
+            // Load model from chunk. If no model is selected, just use the first model in the list.
+            model = chunk.getSelectedModel();
+            if (model == null)
+            {
+                List<MetashapeModel> models = chunk.getModels();
+                if (models.isEmpty())
+                {
+                    throw new IllegalArgumentException(
+                        String.format("No models found in chunk \"%s\" (ID %d) of Metashape project %s",
+                            chunk.getLabel(), chunk.getID(), inputFile.getName()));
+                }
+                else
+                {
+                    model = models.get(0);
+                }
+            }
+        }
+
+        LOG.info("Using Metashape model: {} (ID: {})", model.getLabel(), model.getID());
+
+        return model;
     }
 
     private static void logComplete()

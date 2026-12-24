@@ -128,7 +128,7 @@ public final class ViewSetReaderFromRealityCaptureCSV implements ViewSetReader
         {
             DistortionProjection distortionProjection = cam.getDistortionProjection(directories.getFullResImageDirectory());
 
-            if (directories.isFullResImagesNeedUndistort())
+            if (directories.doesFullResImagesNeedUndistort())
             {
                 cameraMap.computeIfAbsent(distortionProjection, k -> new ArrayList<>(1)).add(cam.name);
             }

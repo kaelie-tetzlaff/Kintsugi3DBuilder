@@ -103,7 +103,7 @@ public class MetashapeImportController extends DataSourcePageControllerBase<NonV
                 for (MetashapeModel model : selectedChunk.getModels())
                 {
                     if (name.equals(model.getLabel()) &&
-                        Objects.equals(optId, model.getId()))
+                        Objects.equals(optId, model.getID()))
                     {
                         selectedChunk.selectModel(model);
                     }
@@ -123,7 +123,7 @@ public class MetashapeImportController extends DataSourcePageControllerBase<NonV
         MetashapeChunk selectedChunk = metashapeDocument.getSelectedChunk();
         if (selectedChunk != null)
         {
-            inputSource.setMetashapeModel(selectedChunk.getSelectedModel());
+            inputSource.setMetashapeModel(selectedChunk.tryGetSelectedModel());
         }
 
         getPage().setOutData(inputSource);
@@ -193,7 +193,7 @@ public class MetashapeImportController extends DataSourcePageControllerBase<NonV
         {
             for (MetashapeModel model : selectedChunk.getModels())
             {
-                String modelID = model.getId() != null ? String.valueOf(model.getId()) : NO_MODEL_ID_MSG;
+                String modelID = model.getID() != null ? String.valueOf(model.getID()) : NO_MODEL_ID_MSG;
                 String label = model.getLabel();
                 String modelName = label == null || label.isBlank() ? NO_MODEL_NAME_MSG : label;
                 modelSelectionChoiceBox.getItems().add(String.format("%s%s%s", modelID, SPACER, modelName));
@@ -256,7 +256,7 @@ public class MetashapeImportController extends DataSourcePageControllerBase<NonV
         chunkSelectionChoiceBox.setDisable(true);
 
         //load chunks into chunk selection module
-        metashapeDocument = new MetashapeDocument(psxFile.getPath());
+        metashapeDocument = new MetashapeDocument(psxFile);
 
         List<MetashapeChunk> chunks = metashapeDocument.tryGetChunks();
 

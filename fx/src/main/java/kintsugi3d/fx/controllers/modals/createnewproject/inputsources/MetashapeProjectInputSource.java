@@ -84,7 +84,7 @@ public class MetashapeProjectInputSource extends NonValidatedInputSourceBase
     @Override
     public final File getInitialPhotosDirectory()
     {
-        return new File(model.getChunk().getParentDocument().getPsxFilePath()).getParentFile();
+        return model.getChunk().getParentDocument().getPsxFile().getParentFile();
     }
 
     @Override

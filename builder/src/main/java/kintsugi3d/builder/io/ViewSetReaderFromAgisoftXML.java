@@ -686,7 +686,7 @@ public final class ViewSetReaderFromAgisoftXML implements ViewSetReader
                     sensors[i].skew
                 );
 
-                if (directories.isFullResImagesNeedUndistort())
+                if (directories.doesFullResImagesNeedUndistort())
                 {
                     builder.addCameraProjection(distortionProj);
                 }
@@ -947,7 +947,7 @@ public final class ViewSetReaderFromAgisoftXML implements ViewSetReader
             throw new FileNotFoundException(MessageFormat.format("Chunk directory does not exist: {0}", chunkDirectory));
         }
 
-        File rootDirectory = new File(metashapeChunk.getParentDocument().getPsxFilePath()).getParentFile();
+        File rootDirectory = metashapeChunk.getParentDocument().getPsxFile().getParentFile();
         if (!rootDirectory.exists())
         {
             throw new FileNotFoundException(MessageFormat.format("Root directory does not exist: {0}", rootDirectory));
@@ -1014,7 +1014,7 @@ public final class ViewSetReaderFromAgisoftXML implements ViewSetReader
                     }
 
                     // 4) Set image directory
-                    File override = metashapeChunk.getSelectedModel().getLoadPreferences().getFullResOverride();
+                    File override = metashapeChunk.tryGetSelectedModel().getLoadPreferences().getFullResOverride();
 
                     // If override is null, set the full res image directory to be the parent directory of Metashape project.
                     if (override != null)
@@ -1025,7 +1025,7 @@ public final class ViewSetReaderFromAgisoftXML implements ViewSetReader
                     {
                         // Parent directory of the PSX file.
                         // Image paths are expressed relative to that directory.
-                        File psxDirectory = new File(metashapeChunk.getParentDocument().getPsxFilePath()).getParentFile();
+                        File psxDirectory = metashapeChunk.getParentDocument().getPsxFile().getParentFile();
                         if (psxDirectory == null || !psxDirectory.exists())
                         {
                             // Throw exception if unable to find psxDirectory

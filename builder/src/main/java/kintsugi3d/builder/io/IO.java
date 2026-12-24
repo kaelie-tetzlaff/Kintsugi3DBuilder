@@ -84,22 +84,37 @@ public interface IO
     @Nullable ReadonlyImageBasedRenderable<?> getMainRenderable();
     ReadonlyImageBasedRenderable<?> getRenderableForShader(ShaderInfo shader);
 
-    void requestLoadFromLooseFiles(File newProjectFile, String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions);
+    default void requestLoadFromLooseFiles(File newProjectFile, File camerasFile, @NotNull ViewSetLoadOptions viewSetLoadOptions)
+    {
+        requestLoadFromLooseFiles(newProjectFile, camerasFile.getPath(), camerasFile, viewSetLoadOptions);
+    }
+
+    default void requestLoadFromLooseFiles(
+        File newProjectFile, File camerasFile, @NotNull ViewSetLoadOptions viewSetLoadOptions,
+        @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback)
+    {
+        requestLoadFromLooseFiles(newProjectFile, camerasFile.getPath(), camerasFile, viewSetLoadOptions, finishedCallback, errorCallback);
+    }
+
+    default void requestLoadFromLooseFiles(File newProjectFile, String internalName, @NotNull File camerasFile, @NotNull ViewSetLoadOptions viewSetLoadOptions)
+    {
+        requestLoadFromLooseFiles(newProjectFile, internalName, camerasFile, viewSetLoadOptions, () -> {}, e -> {});
+    }
 
     /**
      * Callback overloads report completion after loading, or failure (including cancellation or a blocked request).
      * Callbacks must be non-null and may run on any thread. Exceptions thrown by callbacks are logged.
      */
-    void requestLoadFromLooseFiles(File newProjectFile, String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions,
+    void requestLoadFromLooseFiles(File newProjectFile, String internalName, File camerasFile, ViewSetLoadOptions viewSetLoadOptions,
         @NotNull Runnable finishedCallback, @NotNull Consumer<Throwable> errorCallback);
 
-    void requestHotSwapLooseFiles(String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions);
+    void requestHotSwapLooseFiles(String internalName, File camerasFile, ViewSetLoadOptions viewSetLoadOptions);
 
     /**
      * Callback overloads report completion after loading, or failure (including cancellation or a blocked request).
      * Callbacks must be non-null and may run on any thread. Exceptions thrown by callbacks are logged.
      */
-    void requestHotSwapLooseFiles(String internalName, File xmlFile, ViewSetLoadOptions viewSetLoadOptions,
+    void requestHotSwapLooseFiles(String internalName, File camerasFile, ViewSetLoadOptions viewSetLoadOptions,
         Runnable finishedCallback, Consumer<Throwable> errorCallback);
 
     void requestLoadFromMetashapeModel(File newProjectFile, MetashapeModel model);
