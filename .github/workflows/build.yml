@@ -209,6 +209,7 @@ jobs:
           BASE=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)
           CDATE=$(git show -s --format=%cs "$GITHUB_SHA")
           VERSION="v$BASE-snapshot.$CDATE.${GITHUB_SHA::7}"
+          mvn versions:set-property -Dproperty=macos.bundle.version -DnewVersion="$BASE" versions:commit
           mvn versions:set -DnewVersion="$VERSION" versions:commit
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
