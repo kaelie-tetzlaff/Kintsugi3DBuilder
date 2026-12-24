@@ -74,6 +74,8 @@ public final class CLIArgsProcessor
     private final List<File> inputFiles = new ArrayList<>(1);
     private final List<File> outputFiles = new ArrayList<>(1);
 
+    private final Map<String, Consumer<String>> specialKeyValueOptions;
+
     /**
      * NOTE: projectRoot and supportingFilesDirectory should be set automatically when importing.
      */
@@ -97,6 +99,22 @@ public final class CLIArgsProcessor
 
     private CLIArgsProcessor()
     {
+        specialKeyValueOptions = Map.of(
+            // Render export not fully implemented, see TODO comment below.
+//            RENDER_ARG, value -> handleRenderArg(value),
+            OUTPUT_ARG, value -> outputFiles.add(new File(value)),
+            MESH_ARG, value -> loadOptions.setGeometryFile(new File(value)),
+            PHOTOS_ARG, value -> loadOptions.getMainDirectories().setFullResImageDirectory(new File(value)),
+            MASKS_ARG, value ->
+            {
+                masksEnabled = true;
+                loadOptions.setMasksDirectory(new File(value));
+            },
+            METASHAPE_MODEL_ARG, value -> metashapeModel = value,
+            METASHAPE_MODEL_ID_ARG, value -> metashapeModelID = Integer.parseInt(value),
+            METASHAPE_CHUNK_ARG, value -> metashapeChunk = value,
+            METASHAPE_CHUNK_ID_ARG, value -> metashapeChunkID = Integer.parseInt(value));
+
         loadOptions.getMainDirectories().setFullResImagesNeedUndistort(true);
     }
 
@@ -292,7 +310,7 @@ public final class CLIArgsProcessor
                 }
             }
 
-            if (type != null) // Non-boolean setting
+            if (type != null || specialKeyValueOptions.containsKey(arg)) // Non-boolean setting
             {
                 // Found a recognized setting, and it's not a boolean.
                 // Wait for the next arg to be the value.
@@ -358,44 +376,10 @@ public final class CLIArgsProcessor
         boolean booleanOptionRegistered = Boolean.parseBoolean(argValue) && tryHandleSpecialBooleanOptions(argName, argValue);
         if (!booleanOptionRegistered)
         {
-            // Render export not fully implemented, see TODO comment below.
-//            if (RENDER_ARG.equals(argName))
-//            {
-//                tryHandleArgValue(argName, argValue, this::handleRenderArg);
-//            }
-//            else
-            if (OUTPUT_ARG.equals(argName))
+            Consumer<String> specialOption = specialKeyValueOptions.get(argName);
+            if (specialOption != null)
             {
-                tryHandleArgValue(argName, argValue, value -> outputFiles.add(new File(value)));
-            }
-            else if (MESH_ARG.equals(argName))
-            {
-                tryHandleArgValue(argName, argValue, value -> loadOptions.setGeometryFile(new File(value)));
-            }
-            else if (PHOTOS_ARG.equals(argName))
-            {
-                tryHandleArgValue(argName, argValue, value -> loadOptions.getMainDirectories().setFullResImageDirectory(new File(value)));
-            }
-            else if (MASKS_ARG.equals(argName))
-            {
-                masksEnabled = true;
-                tryHandleArgValue(argName, argValue, value -> loadOptions.setMasksDirectory(new File(value)));
-            }
-            else if (METASHAPE_MODEL_ARG.equals(argName))
-            {
-                tryHandleArgValue(argName, argValue, value -> metashapeModel = value);
-            }
-            else if (METASHAPE_MODEL_ID_ARG.equals(argName))
-            {
-                tryHandleIntegerArgValue(argName, argValue, intValue -> metashapeModelID = intValue);
-            }
-            else if (METASHAPE_CHUNK_ARG.equals(argName))
-            {
-                tryHandleArgValue(argName, argValue, value -> metashapeChunk = value);
-            }
-            else if (METASHAPE_CHUNK_ID_ARG.equals(argName))
-            {
-                tryHandleIntegerArgValue(argName, argValue, intValue -> metashapeChunkID = intValue);
+                tryHandleArgValue(argName, argValue, specialOption);
             }
             else if (!globalOptionRegistered && !specialOptionRegistered)
             {
