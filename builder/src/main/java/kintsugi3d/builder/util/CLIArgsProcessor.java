@@ -503,7 +503,14 @@ public final class CLIArgsProcessor
 
     private static void logSetting(@NotNull String argName, @Nullable Object value)
     {
-        LOG.info("Recognized setting: {} = {}", argName, value);
+        if (value != null)
+        {
+            LOG.info("Recognized setting: {} = {}", argName, value);
+        }
+        else
+        {
+            LOG.info("Recognized setting: {}", argName);
+        }
     }
 
     // TODO this isn't quite right since it actually opens a render export dialog and isn't fully non-interactive.
