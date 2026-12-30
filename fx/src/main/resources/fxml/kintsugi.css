@@ -568,3 +568,7 @@
 .tab:hover .tab-label {
     -fx-text-fill: -kintsugi3d-palette-3;
 }
+
+.dark-grey-slider .track{
+    -fx-background-color: #202020;
+}
