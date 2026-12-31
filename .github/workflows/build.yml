@@ -36,7 +36,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           ref: ${{ github.sha }}
-          lfs: true
+          fetch-depth: 0
 
       - name: Set up JDK ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@v5
@@ -200,6 +200,18 @@ jobs:
           otool -L "$OSMESA_LIB"
           
           find "$MESA_PREFIX" -name 'libOSMesa*.dylib' -exec ls -l {} \;
+
+      - name: Stamp snapshot version
+        id: snapshot-version
+        if: github.ref_type == 'branch' && github.ref_name == 'main'
+        shell: bash
+        run: |
+          BASE=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)
+          CDATE=$(git show -s --format=%cs "$GITHUB_SHA")
+          VERSION="v$BASE-snapshot.$CDATE.${GITHUB_SHA::7}"
+          mvn versions:set-property -Dproperty=macos.bundle.version -DnewVersion="$BASE" versions:commit
+          mvn versions:set -DnewVersion="$VERSION" versions:commit
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Maven build and install (without tests)
         run: mvn --batch-mode --update-snapshots "-Daether.connector.http.retryHandler.count=5" install "-DskipTests" "-Dcompliance.skip=true"
@@ -629,14 +641,55 @@ jobs:
 
           echo "All macOS smoke tests passed successfully."
 
+      - name: Upload snapshot build
+        shell: bash
+        if: github.ref_type == 'branch' && github.ref_name == 'main'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ARTIFACT_PATH="${{ steps.build-dir.outputs.BUILD_DIR }}/${{ matrix.artifact }}"
+          TAG_NAME="${{ steps.snapshot-version.outputs.version }}"
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" "$ARTIFACT_PATH" --clobber
+          else
+            git fetch --tags --quiet   # requires fetch-depth: 0 from above
+            PREV=$(git describe --tags --match 'v*.*.*-snapshot.*' --abbrev=0 2>/dev/null || true)
+            if [ -n "$PREV" ]; then
+              BASE_ARGS=(--generate-notes --notes-start-tag "$PREV")
+            else
+              BASE_ARGS=(--generate-notes)
+            fi
+          
+            if ! gh release create "$TAG_NAME" "$ARTIFACT_PATH" --target "${{ github.sha }}" \
+                -t "Snapshot $TAG_NAME" "${BASE_ARGS[@]}" --prerelease; then
+              # Assume that we lost a race condition where the release was created concurrently with our check.
+              gh release view "$TAG_NAME" >/dev/null 2>&1 || exit 1
+              gh release upload "$TAG_NAME" "$ARTIFACT_PATH" --clobber
+            fi
+          fi
+
       - name: Upload release
         shell: bash
         if: github.ref_type == 'tag'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          ARTIFACT_PATH="${{ steps.build-dir.outputs.BUILD_DIR }}/${{ matrix.artifact }}"
           if gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
-            gh release upload ${{ github.ref_name }} ${{ steps.build-dir.outputs.BUILD_DIR }}/${{ matrix.artifact }} --clobber
+            gh release upload ${{ github.ref_name }} "$ARTIFACT_PATH" --clobber
           else
-            gh release create ${{ github.ref_name }} ${{ steps.build-dir.outputs.BUILD_DIR }}/${{ matrix.artifact }} -t "${{ github.ref_name }}" -F RELEASE.md --draft
+            git fetch --tags --quiet   # requires fetch-depth: 0 from above
+            PREV=$(git tag -l --merged "$GITHUB_SHA" --sort=-v:refname 'v*' | grep -Ev -- '-snapshot|-rc' | grep -Fxv -- "$GITHUB_REF_NAME" \
+              | head -1 || true)
+            if [ -n "$PREV" ]; then
+              BASE_ARGS=(--generate-notes --notes-start-tag "$PREV")
+            else
+              BASE_ARGS=(--generate-notes)
+            fi
+          
+            if ! gh release create ${{ github.ref_name }} "$ARTIFACT_PATH" -t "${{ github.ref_name }}" "${BASE_ARGS[@]}" --draft; then
+              # Assume that we lost a race condition where the release was created concurrently with our check.
+              gh release view "${{ github.ref_name }}" >/dev/null 2>&1 || exit 1
+              gh release upload ${{ github.ref_name }} "$ARTIFACT_PATH" --clobber
+            fi
           fi

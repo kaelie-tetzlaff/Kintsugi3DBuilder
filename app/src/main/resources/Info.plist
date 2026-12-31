@@ -9,7 +9,7 @@
     <key>CFBundleDisplayName</key>
     <string>Kintsugi 3D Builder</string>
     <key>CFBundleVersion</key>
-    <string>${project.version}</string>
+    <string>${macos.bundle.version}</string>
     <key>CFBundleIconFiles</key>
     <array>
         <string>Kintsugi3D.icns</string>
